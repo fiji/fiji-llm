@@ -521,3 +521,289 @@ test("attach mode connects to existing external Fiji, refuses restart/shutdown, 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("attached mode reconciles to stopped when external Fiji exits and lets fiji_app_restart launch a managed Fiji", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-recover-"));
+  const { install } = createFakeFijiInstall(tmpDir);
+
+  const externalFiji = http.createServer((req, res) => {
+    if (req.method === "GET" && req.url === "/health") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          server: "fiji-mcp-server",
+          version: "0.1.0",
+          ready: true,
+          port,
+          tools: 1,
+          pid: process.pid,
+          managed: false,
+        }),
+      );
+      return;
+    }
+    if (req.url === "/mcp" && req.method === "POST") {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        const msg = JSON.parse(body);
+        res.writeHead(200, {
+          "Content-Type": "application/json",
+          "Mcp-Session-Id": "ext-sess-1",
+        });
+        if (msg.method === "initialize") {
+          res.end(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: msg.id,
+              result: {
+                protocolVersion: "2025-03-26",
+                capabilities: { tools: {} },
+                serverInfo: { name: "fiji-mcp-server", version: "0.1.0" },
+              },
+            }),
+          );
+          return;
+        }
+        res.end(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: {} }));
+      });
+      return;
+    }
+    res.writeHead(200);
+    res.end();
+  });
+
+  await new Promise<void>((resolve) => externalFiji.listen(0, "127.0.0.1", resolve));
+  const address = externalFiji.address();
+  assert.ok(address && typeof address === "object");
+  const port = address.port;
+
+  const config = parseConfig([
+    "--data-dir",
+    tmpDir,
+    "--port",
+    String(port),
+    "--startup-timeout-ms",
+    "15000",
+    "--shutdown-timeout-ms",
+    "5000",
+  ]);
+  const manager = new FijiProcessManager(config, {
+    provisionFn: async () => install,
+    logger: silentLogger,
+  });
+  const clientTransport = new InMemoryTransport();
+  const bridge = new FijiMcpBridge(manager, {
+    clientTransport,
+    logger: silentLogger,
+  });
+
+  try {
+    await bridge.start();
+    assert.equal(manager.getOwnership().kind, "attached");
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "unit-test", version: "1.0.0" },
+      },
+    });
+    await clientTransport.waitForResponse(1);
+    clientTransport.inject({ jsonrpc: "2.0", method: "notifications/initialized" });
+
+    await new Promise<void>((resolve) => externalFiji.close(() => resolve()));
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name: "fiji_app_status", arguments: {} },
+    });
+    const statusResp = (await clientTransport.waitForResponse(2)) as JSONRPCResultResponse;
+    const statusBody = JSON.parse(
+      (statusResp.result.content as Array<{ text: string }>)[0].text,
+    );
+    assert.equal(statusBody.running, false);
+    assert.equal(statusBody.ownership, "stopped");
+    assert.equal(statusBody.can_manage_lifecycle, true);
+    assert.deepEqual(statusBody.recommended_tools, ["fiji_app_restart"]);
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "fiji_echo_image", arguments: {} },
+    });
+    const disconnectedResp = (await clientTransport.waitForResponse(3)) as {
+      error?: { message: string };
+    };
+    assert.match(disconnectedResp.error?.message ?? "", /fiji_app_restart/);
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: { name: "fiji_app_restart", arguments: {} },
+    });
+    const restartResp = (await clientTransport.waitForResponse(4, 15_000)) as JSONRPCResultResponse;
+    assert.equal(restartResp.result.isError, undefined);
+    const restartBody = JSON.parse(
+      (restartResp.result.content as Array<{ text: string }>)[0].text,
+    );
+    assert.equal(restartBody.status, "restarted");
+    assert.equal(manager.getOwnership().kind, "managed");
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 5,
+      method: "tools/call",
+      params: { name: "fiji_echo_image", arguments: {} },
+    });
+    const callResp = (await clientTransport.waitForResponse(5)) as JSONRPCResultResponse;
+    const content = callResp.result.content as Array<{ type: string; text?: string }>;
+    assert.match(content[0].text ?? "", /inst-/);
+  } finally {
+    await bridge.shutdown();
+    externalFiji.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("bridge transparently re-initializes stale upstream session when Fiji restarts with a new session", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-reinit-"));
+  let currentEpoch = 1;
+  let activeSession = "sess-epoch-1";
+
+  const externalFiji = http.createServer((req, res) => {
+    if (req.method === "GET" && req.url === "/health") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          server: "fiji-mcp-server",
+          version: "0.1.0",
+          ready: true,
+          port,
+          tools: 1,
+          pid: process.pid,
+          managed: false,
+        }),
+      );
+      return;
+    }
+    if (req.url === "/mcp" && req.method === "POST") {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        const msg = JSON.parse(body);
+        if (msg.method === "initialize") {
+          activeSession = `sess-epoch-${currentEpoch}`;
+          res.writeHead(200, {
+            "Content-Type": "application/json",
+            "Mcp-Session-Id": activeSession,
+          });
+          res.end(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: msg.id,
+              result: {
+                protocolVersion: "2025-03-26",
+                capabilities: { tools: {} },
+                serverInfo: { name: "fiji-mcp-server", version: "0.1.0" },
+              },
+            }),
+          );
+          return;
+        }
+        if (msg.method === "notifications/initialized") {
+          res.writeHead(202, { "Mcp-Session-Id": activeSession });
+          res.end();
+          return;
+        }
+        if (req.headers["mcp-session-id"] !== activeSession) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Session not found" }));
+          return;
+        }
+        res.writeHead(200, {
+          "Content-Type": "application/json",
+          "Mcp-Session-Id": activeSession,
+        });
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: msg.id,
+            result: {
+              content: [{ type: "text", text: JSON.stringify({ session: activeSession }) }],
+            },
+          }),
+        );
+      });
+      return;
+    }
+    res.writeHead(200);
+    res.end();
+  });
+
+  await new Promise<void>((resolve) => externalFiji.listen(0, "127.0.0.1", resolve));
+  const address = externalFiji.address();
+  assert.ok(address && typeof address === "object");
+  const port = address.port;
+
+  const config = parseConfig([
+    "--data-dir",
+    tmpDir,
+    "--port",
+    String(port),
+    "--startup-timeout-ms",
+    "15000",
+    "--shutdown-timeout-ms",
+    "5000",
+  ]);
+  const manager = new FijiProcessManager(config, {
+    logger: silentLogger,
+  });
+  const clientTransport = new InMemoryTransport();
+  const bridge = new FijiMcpBridge(manager, {
+    clientTransport,
+    logger: silentLogger,
+  });
+
+  try {
+    await bridge.start();
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "unit-test", version: "1.0.0" },
+      },
+    });
+    await clientTransport.waitForResponse(1);
+    clientTransport.inject({ jsonrpc: "2.0", method: "notifications/initialized" });
+
+    currentEpoch = 2;
+    activeSession = "sess-epoch-2-uninitialized";
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name: "fiji_system_read", arguments: {} },
+    });
+    const callResp = (await clientTransport.waitForResponse(2)) as JSONRPCResultResponse;
+    assert.equal(callResp.result.isError, undefined);
+    const body = JSON.parse((callResp.result.content as Array<{ text: string }>)[0].text);
+    assert.equal(body.session, "sess-epoch-2");
+  } finally {
+    await bridge.shutdown();
+    externalFiji.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

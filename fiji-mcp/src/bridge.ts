@@ -8,7 +8,7 @@ import type {
   RequestId,
   Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { FijiProcessManager } from "./fiji-process.js";
+import type { FijiProcessManager, HealthProbeResult } from "./fiji-process.js";
 import { META_TOOLS, executeMetaTool, isMetaTool } from "./meta-tools.js";
 import { stderrLogger } from "./provisioner.js";
 import type { Logger } from "./types.js";
@@ -42,6 +42,7 @@ export class FijiMcpBridge {
     resolve: (protocolVersion?: string) => void;
     reject: (err: Error) => void;
   } | null = null;
+  private reconnectPromise: Promise<void> | null = null;
   private handshakeCounter = 0;
   private closed = false;
 
@@ -184,6 +185,20 @@ export class FijiMcpBridge {
     });
   }
 
+  private async reconnectUpstream(mcpUrl: string, skipHandshake: boolean): Promise<void> {
+    if (skipHandshake) {
+      await this.closeUpstream();
+      await this.attachUpstream(mcpUrl);
+      return;
+    }
+    if (!this.reconnectPromise) {
+      this.reconnectPromise = this.reconnectUpstreamWithHandshake(mcpUrl).finally(() => {
+        this.reconnectPromise = null;
+      });
+    }
+    await this.reconnectPromise;
+  }
+
   private async handleClientMessage(message: JSONRPCMessage): Promise<void> {
     if (isJsonRpcRequest(message)) {
       if (message.method === "initialize") {
@@ -195,6 +210,18 @@ export class FijiMcpBridge {
       }
 
       if (message.method === "tools/list") {
+        if (!this.upstream) {
+          const probe = await this.processManager.syncOwnership();
+          if (isProbeReady(probe)) {
+            try {
+              await this.reconnectUpstream(this.processManager.getMcpUrl(), false);
+            } catch (error) {
+              this.logger.warn(
+                `Failed to reconnect to Fiji MCP server before listing tools: ${(error as Error).message}`,
+              );
+            }
+          }
+        }
         if (!this.upstream) {
           await this.clientTransport.send({
             jsonrpc: "2.0",
@@ -242,40 +269,93 @@ export class FijiMcpBridge {
   }
 
   private async forwardToUpstream(message: JSONRPCMessage): Promise<void> {
+    const isInit = isJsonRpcRequest(message) && message.method === "initialize";
+
     if (!this.upstream) {
-      if (isJsonRpcRequest(message)) {
-        await this.clientTransport.send({
-          jsonrpc: "2.0",
-          id: message.id,
-          error: {
-            code: -32000,
-            message:
-              "Fiji MCP server is not currently connected. Call fiji_app_restart to launch Fiji.",
-          },
-        });
+      const probe = await this.processManager.syncOwnership();
+      if (isProbeReady(probe)) {
+        try {
+          await this.reconnectUpstream(this.processManager.getMcpUrl(), isInit);
+        } catch (error) {
+          await this.sendForwardError(
+            message,
+            `Failed to reconnect to Fiji MCP server: ${(error as Error).message}`,
+          );
+          return;
+        }
+      } else {
+        await this.sendForwardError(
+          message,
+          "Fiji MCP server is not running. Call fiji_app_restart to launch Fiji.",
+        );
+        return;
       }
+    }
+
+    const currentUpstream = this.upstream;
+    if (!currentUpstream) {
+      await this.sendForwardError(
+        message,
+        "Fiji MCP server is not running. Call fiji_app_restart to launch Fiji.",
+      );
       return;
     }
 
     try {
-      await this.upstream.send(message);
+      await currentUpstream.send(message);
     } catch (error) {
-      if (isJsonRpcRequest(message)) {
-        this.pendingInitIds.delete(message.id);
-        this.pendingToolsListIds.delete(message.id);
-        await this.clientTransport.send({
-          jsonrpc: "2.0",
-          id: message.id,
-          error: {
-            code: -32000,
-            message: `Failed to forward request to Fiji MCP server: ${(error as Error).message}`,
-          },
-        });
-      } else {
-        this.logger.warn(
-          `Failed to forward notification to Fiji MCP server: ${(error as Error).message}`,
-        );
+      const probe = await this.processManager.syncOwnership();
+      if (isProbeReady(probe)) {
+        try {
+          await this.reconnectUpstream(this.processManager.getMcpUrl(), isInit);
+          const reconnectedUpstream = this.upstream;
+          if (!reconnectedUpstream) {
+            throw new Error("Upstream transport closed before retry.");
+          }
+          await reconnectedUpstream.send(message);
+          return;
+        } catch (retryError) {
+          await this.sendForwardError(
+            message,
+            `Failed to forward request to Fiji MCP server after reconnecting: ${(retryError as Error).message}`,
+          );
+          return;
+        }
       }
+
+      if (probe.kind === "not_running") {
+        await this.closeUpstream();
+        await this.sendForwardError(
+          message,
+          "Fiji MCP server is not running. Call fiji_app_restart to launch Fiji.",
+        );
+        return;
+      }
+
+      await this.sendForwardError(
+        message,
+        `Failed to forward request to Fiji MCP server: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  private async sendForwardError(
+    message: JSONRPCMessage,
+    errorMessage: string,
+  ): Promise<void> {
+    if (isJsonRpcRequest(message)) {
+      this.pendingInitIds.delete(message.id);
+      this.pendingToolsListIds.delete(message.id);
+      await this.clientTransport.send({
+        jsonrpc: "2.0",
+        id: message.id,
+        error: {
+          code: -32000,
+          message: errorMessage,
+        },
+      });
+    } else {
+      this.logger.warn(errorMessage);
     }
   }
 
@@ -342,6 +422,10 @@ export class FijiMcpBridge {
 
     await this.clientTransport.send(message);
   }
+}
+
+function isProbeReady(probe: HealthProbeResult): boolean {
+  return (probe.kind === "fiji" && probe.health.ready) || probe.kind === "legacy_fiji";
 }
 
 function isJsonRpcRequest(message: JSONRPCMessage): message is JSONRPCRequest {

@@ -157,6 +157,45 @@ export class FijiProcessManager {
   }
 
   /**
+   * Probes live Fiji health and reconciles tracked runtime ownership with the
+   * observed process state. Transitions stale attached or exited managed state
+   * to stopped, and attaches when an external Fiji becomes ready on the port.
+   */
+  async syncOwnership(): Promise<HealthProbeResult> {
+    const probe = await this.probeHealth();
+
+    if (this.ownership.kind === "attached") {
+      if (probe.kind === "not_running") {
+        this.ownership = { kind: "stopped" };
+      } else if (probe.kind === "fiji") {
+        this.ownership = { ...this.ownership, health: probe.health };
+      }
+    } else if (this.ownership.kind === "managed") {
+      if (!isChildAlive(this.ownership.child) && probe.kind === "not_running") {
+        this.ownership = { kind: "stopped" };
+      } else if (probe.kind === "fiji") {
+        this.ownership = { ...this.ownership, health: probe.health };
+      }
+    } else if (this.ownership.kind === "stopped") {
+      if (probe.kind === "fiji" && probe.health.ready) {
+        this.ownership = {
+          kind: "attached",
+          url: this.getMcpUrl(),
+          health: probe.health,
+        };
+      } else if (probe.kind === "legacy_fiji") {
+        this.ownership = {
+          kind: "attached",
+          url: this.getMcpUrl(),
+          health: null,
+        };
+      }
+    }
+
+    return probe;
+  }
+
+  /**
    * Attaches to an already-running Fiji MCP server on the target port, or
    * provisions and launches a managed Fiji instance when none is running.
    */
@@ -214,6 +253,8 @@ export class FijiProcessManager {
    * never force-kills Fiji if a save prompt keeps the app open.
    */
   async gracefulShutdown(): Promise<ShutdownResult> {
+    await this.syncOwnership();
+
     if (this.ownership.kind === "stopped") {
       return { status: "already_stopped", message: "Fiji is not running." };
     }
@@ -298,14 +339,22 @@ export class FijiProcessManager {
 
   /**
    * Gracefully shuts down the managed Fiji instance (if running) and launches a
-   * fresh managed Fiji process on the same port. Refuses when attached to an
-   * externally started Fiji instance.
+   * fresh managed Fiji process on the same port. Refuses while attached to a
+   * running externally started Fiji instance.
    */
   async restart(): Promise<RuntimeOwnership> {
+    const probe = await this.syncOwnership();
+
     if (this.ownership.kind === "attached") {
       throw new Error(
         "Cannot restart Fiji because fiji-mcp attached to an externally started Fiji instance. " +
           "Restart Fiji manually or let fiji-mcp launch Fiji directly.",
+      );
+    }
+    if (probe.kind === "port_in_use") {
+      throw new Error(
+        `Port ${this.config.port} on ${this.config.host} is already in use by another service (${probe.detail}). ` +
+          `Choose a different port with --port <port> or FIJI_MCP_PORT.`,
       );
     }
 

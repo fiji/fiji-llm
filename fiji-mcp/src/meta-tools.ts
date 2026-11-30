@@ -16,7 +16,7 @@ export const META_TOOLS: readonly Tool[] = [
   {
     name: "fiji_app_restart",
     description:
-      "Gracefully quit and relaunch the Fiji application started by fiji-mcp (for example, to apply updates after enabling update sites), then reconnect the MCP session. Refuses when attached to an externally started Fiji instance.",
+      "Gracefully quit and relaunch the Fiji application started by fiji-mcp (or launch Fiji if it is not currently running), then reconnect the MCP session. Refuses while attached to a running externally started Fiji instance.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -113,15 +113,16 @@ export async function executeMetaTool(
 }
 
 async function handleStatus(processManager: FijiProcessManager): Promise<CallToolResult> {
+  const probe = await processManager.syncOwnership();
   const ownership = processManager.getOwnership();
-  const probe = await processManager.probeHealth();
   const install = processManager.getInstallation();
+  const running = probe.kind === "fiji" || probe.kind === "legacy_fiji";
 
   const payload: Record<string, unknown> = {
     ownership: ownership.kind,
     can_manage_lifecycle: ownership.kind !== "attached",
     mcp_url: processManager.getMcpUrl(),
-    running: probe.kind === "fiji" || probe.kind === "legacy_fiji",
+    running,
   };
 
   if (install) {
@@ -139,6 +140,9 @@ async function handleStatus(processManager: FijiProcessManager): Promise<CallToo
   if (ownership.kind === "managed") {
     payload.log_path = ownership.logPath;
   }
+  if (probe.kind === "not_running") {
+    payload.recommended_tools = ["fiji_app_restart"];
+  }
 
   return jsonToolResult(payload, false);
 }
@@ -147,6 +151,7 @@ async function handleRestart(
   processManager: FijiProcessManager,
   hooks: MetaToolHooks,
 ): Promise<CallToolResult> {
+  await processManager.syncOwnership();
   if (processManager.getOwnership().kind === "attached") {
     return jsonToolResult(
       {

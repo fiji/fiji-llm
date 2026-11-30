@@ -92,7 +92,7 @@ Use server name `fiji-mcp` if you also use the bundled `.github/agents/fiji-mcp.
 Fiji's `DefaultMCPService` remains the single source of truth for all interactive Fiji tools. `fiji-mcp` adds four lifecycle and CLI tools that must run outside Fiji's JVM:
 
 - `fiji_app_status` reports ownership (`managed`, `attached`, or `stopped`), `fiji_dir`, `port`, `pid`, tool count, and whether lifecycle actions are allowed.
-- `fiji_app_restart` gracefully quits (`File > Quit`) and relaunches a managed Fiji instance, then transparently re-initializes the upstream Streamable HTTP MCP session. Use it after enabling update sites or applying updates. Refuses when attached to an externally started Fiji.
+- `fiji_app_restart` gracefully quits (`File > Quit`) and relaunches a managed Fiji instance (or launches Fiji if it is not currently running), then transparently re-initializes the upstream Streamable HTTP MCP session. Use it after enabling update sites or applying updates, or after a previously attached Fiji exits. Refuses while attached to a running externally started Fiji.
 - `fiji_app_shutdown` requests graceful `File > Quit` shutdown for a managed Fiji instance. Unsaved-change prompts in Fiji are respected instead of force-killing the process. Refuses when attached to an externally started Fiji.
 - `fiji_headless_run` executes a script (`script_path` with optional `script_args`) or explicit CLI `args` in an isolated headless Fiji subprocess (`--headless`) with `FIJI_MCP_LAUNCH_ON_STARTUP=false`, capturing `exit_code`, `stdout`, `stderr`, and `duration_ms`. On Windows, it invokes Fiji's bundled console `java.exe` via Jaunch's configurator plan so stdout and stderr are captured cleanly.
 
