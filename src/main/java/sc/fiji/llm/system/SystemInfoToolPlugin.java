@@ -31,7 +31,9 @@ package sc.fiji.llm.system;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Locale;
 
 import javax.xml.parsers.ParserConfigurationException;
 
@@ -45,6 +47,7 @@ import org.xml.sax.SAXException;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
+import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import net.imagej.updater.FilesCollection;
 import net.imagej.updater.UpdateSite;
@@ -82,7 +85,8 @@ public class SystemInfoToolPlugin extends AbstractAiToolPlugin {
 				"Unknown" : imageJ1HelperService.getImageJ1Version());
 			result.addProperty("application_version", getApplicationVersion());
 			result.addProperty("java_version", property("java.version"));
-			result.add("active_update_sites", getUpdateSites(true));
+			result.add("active_update_sites", readActiveUpdateSites(
+				getAppBaseDirectory(), logService));
 
 			final Runtime runtime = Runtime.getRuntime();
 			final long maxMemory = runtime.maxMemory();
@@ -111,12 +115,25 @@ public class SystemInfoToolPlugin extends AbstractAiToolPlugin {
 		}
 	}
 
-	@Tool(value = { "List ImageJ update sites configured in the local installation (db.xml.gz) and their active status." }, name = "fiji_system_list_update_sites")
-	public String readUpdateSites() {
+	/**
+	 * Lists ImageJ update sites configured in the local {@code db.xml.gz}.
+	 * Defaults to active sites only and supports optional inactive inclusion and
+	 * case-insensitive name substring filtering.
+	 *
+	 * @param activeOnly when {@code null} or {@code true}, returns only active
+	 *          sites; when {@code false}, includes inactive sites too
+	 * @param nameFilter optional case-insensitive substring matched against site
+	 *          names; {@code null} or blank disables name filtering
+	 * @return JSON describing the matching update sites or an error payload
+	 */
+	@Tool(value = { "List ImageJ update sites configured in the local installation (db.xml.gz) and their active status. Defaults to active sites only. Pass active_only as false to include inactive sites, and optionally pass name_filter for a case-insensitive substring match on site names." }, name = "fiji_system_list_update_sites")
+	public String readUpdateSites(
+		@P(name = "active_only", value = "When true (default), return only active update sites; pass false to include inactive sites as well", required = false) final Boolean activeOnly,
+		@P(name = "name_filter", value = "Optional case-insensitive substring to match against update site names; omit to return all matching sites", required = false) final String nameFilter)
+	{
 		try {
-			final JsonObject result = new JsonObject();
-			result.add("update_sites", getUpdateSites(false));
-			return result.toString();
+			return listUpdateSites(getAppBaseDirectory(), logService, activeOnly,
+				nameFilter).toString();
 		}
 		catch (IOException | ParserConfigurationException | SAXException |
 				RuntimeException e)
@@ -138,43 +155,84 @@ public class SystemInfoToolPlugin extends AbstractAiToolPlugin {
 		return app == null ? null : app.getBaseDirectory();
 	}
 
-	private JsonArray getUpdateSites(final boolean activeOnly)
-		throws IOException, ParserConfigurationException, SAXException
-	{
-		return readUpdateSites(getAppBaseDirectory(), logService, activeOnly);
-	}
-
-	/**
-	 * Reads update site entries from the local {@code db.xml.gz} under
-	 * {@code appDirectory}. Returns an empty array when the directory or
-	 * database file is absent.
-	 */
-	static JsonArray readUpdateSites(final File appDirectory,
-		final LogService logService, final boolean activeOnly)
-		throws IOException, ParserConfigurationException, SAXException
+	private static JsonArray readActiveUpdateSites(final File appDirectory,
+		final LogService logService) throws IOException,
+		ParserConfigurationException, SAXException
 	{
 		final JsonArray sites = new JsonArray();
-		if (appDirectory == null) return sites;
+		for (final UpdateSite site : loadUpdateSites(appDirectory, logService)) {
+			if (site.isActive()) sites.add(toJson(site));
+		}
+		return sites;
+	}
+
+	private static JsonObject listUpdateSites(final File appDirectory,
+		final LogService logService, final Boolean activeOnly,
+		final String nameFilter) throws IOException, ParserConfigurationException,
+		SAXException
+	{
+		final boolean filterActiveOnly = activeOnly == null || activeOnly;
+		final String normalizedFilter = normalizeFilter(nameFilter);
+		final String lowerFilter = normalizedFilter == null ? null
+			: normalizedFilter.toLowerCase(Locale.ROOT);
+
+		final Collection<UpdateSite> allSites = loadUpdateSites(appDirectory,
+			logService);
+		final JsonArray matchingSites = new JsonArray();
+		for (final UpdateSite site : allSites) {
+			if (filterActiveOnly && !site.isActive()) continue;
+			if (lowerFilter != null && !matchesName(site, lowerFilter)) continue;
+			matchingSites.add(toJson(site));
+		}
+
+		final JsonObject result = new JsonObject();
+		result.add("update_sites", matchingSites);
+		result.addProperty("active_only", filterActiveOnly);
+		if (normalizedFilter != null) {
+			result.addProperty("name_filter", normalizedFilter);
+		}
+		result.addProperty("total_update_sites", allSites.size());
+		return result;
+	}
+
+	private static Collection<UpdateSite> loadUpdateSites(final File appDirectory,
+		final LogService logService) throws IOException,
+		ParserConfigurationException, SAXException
+	{
+		if (appDirectory == null) return Collections.emptyList();
 
 		final FilesCollection files = logService == null
 			? new FilesCollection(appDirectory)
 			: new FilesCollection(logService, appDirectory);
 		final File dbFile = files.prefix("db.xml.gz");
-		if (!dbFile.isFile()) return sites;
+		if (!dbFile.isFile()) return Collections.emptyList();
 
 		// FilesCollection pre-populates an active "ImageJ" site; clear it so
 		// the result reflects only entries recorded in db.xml.gz.
 		files.replaceUpdateSites(Collections.emptyList());
 		files.read(dbFile);
+		return files.getUpdateSites(true);
+	}
 
-		for (final UpdateSite site : files.getUpdateSites(!activeOnly)) {
-			final JsonObject entry = new JsonObject();
-			entry.addProperty("active", site.isActive());
-			entry.addProperty("name", site.getName());
-			entry.addProperty("url", site.getURL());
-			sites.add(entry);
-		}
-		return sites;
+	private static JsonObject toJson(final UpdateSite site) {
+		final JsonObject entry = new JsonObject();
+		entry.addProperty("active", site.isActive());
+		entry.addProperty("name", site.getName());
+		entry.addProperty("url", site.getURL());
+		return entry;
+	}
+
+	private static String normalizeFilter(final String nameFilter) {
+		if (nameFilter == null) return null;
+		final String trimmed = nameFilter.trim();
+		return trimmed.isEmpty() ? null : trimmed;
+	}
+
+	private static boolean matchesName(final UpdateSite site,
+		final String lowerFilter)
+	{
+		final String name = site.getName();
+		return name != null && name.toLowerCase(Locale.ROOT).contains(lowerFilter);
 	}
 
 	private static String property(final String name) {

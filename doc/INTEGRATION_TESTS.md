@@ -562,6 +562,10 @@ Fiji instance with the ImageJ legacy layer active.
       versions, the Java version, JVM memory values in bytes, and operating
       system name, version, and architecture. Verify `active_update_sites`
       contains the enabled sites with their names and URLs.
-- [ ] Call `fiji_system_list_update_sites` and verify every returned entry contains
-      `active`, `name`, and `url`, including both active and inactive sites when
-      the update-site configuration contains both.
+- [ ] Call `fiji_system_list_update_sites` with no arguments and verify it
+      returns `active_only: true`, `total_update_sites`, and only active sites
+      (each containing `active`, `name`, and `url`). Call it again with
+      `active_only: false` and a case-insensitive `name_filter` (such as a known
+      inactive site name) and verify that `active_only: false`, `name_filter`,
+      and matching inactive entries are returned without dumping the full
+      catalog.

@@ -197,8 +197,11 @@ version, operating system details, JVM memory values in bytes, and active update
 sites with their names and URLs. Its
 `available_jvm_memory_bytes` value is the estimated remaining JVM heap based on
 the configured maximum heap, not a measurement of physical system RAM.
-`fiji_system_list_update_sites` lists all available update sites with their active
-status, names, and URLs.
+`fiji_system_list_update_sites` reads update sites from the local `db.xml.gz`
+with their active status, names, and URLs, plus `active_only` and
+`total_update_sites`. It returns active sites only by default, and accepts
+optional `active_only` (`false` to include inactive sites) and case-insensitive
+`name_filter` parameters.
 
 ### MCP (Model Context Protocol) Bridge
 

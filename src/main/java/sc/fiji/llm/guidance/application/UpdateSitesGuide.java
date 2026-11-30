@@ -74,9 +74,14 @@ public class UpdateSitesGuide extends AbstractAgentGuide {
 
 			## Inspecting update-site state
 
-			Use the read-only `fiji_system_list_update_sites` tool if you need to determine
-			whether a dependency site is enabled; do not infer the current state from general
-			Fiji documentation or from a conversation.
+			Use the read-only `fiji_system_list_update_sites` tool to check whether a
+			dependency site is enabled. Do not infer the current state from general Fiji
+			documentation or from a conversation.
+
+			By default, `fiji_system_list_update_sites` returns only active sites from the
+			local `db.xml.gz`, along with `total_update_sites`. To check whether an inactive
+			site is configured without fetching the full catalog, pass `active_only: false`
+			with an optional case-insensitive `name_filter`.
 
 			Update sites should not be modified by an agent. Do not recommend changing site
 			configuration merely because an optional site is inactive. First establish that the
