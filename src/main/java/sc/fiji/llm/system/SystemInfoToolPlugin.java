@@ -29,19 +29,25 @@
 
 package sc.fiji.llm.system;
 
+import java.io.File;
 import java.io.IOException;
+import java.util.Collections;
+
+import javax.xml.parsers.ParserConfigurationException;
 
 import org.scijava.app.App;
 import org.scijava.app.AppService;
+import org.scijava.log.LogService;
 import org.scijava.plugin.Parameter;
 import org.scijava.plugin.Plugin;
+import org.xml.sax.SAXException;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import dev.langchain4j.agent.tool.Tool;
+import net.imagej.updater.FilesCollection;
 import net.imagej.updater.UpdateSite;
-import net.imagej.updater.util.AvailableSites;
 import sc.fiji.llm.data.ImageJ1HelperService;
 import sc.fiji.llm.tools.AbstractAiToolPlugin;
 import sc.fiji.llm.tools.AiToolPlugin;
@@ -55,6 +61,9 @@ public class SystemInfoToolPlugin extends AbstractAiToolPlugin {
 
 	@Parameter
 	private ImageJ1HelperService imageJ1HelperService;
+
+	@Parameter(required = false)
+	private LogService logService;
 
 	public SystemInfoToolPlugin() {
 		super(SystemInfoToolPlugin.class);
@@ -95,22 +104,23 @@ public class SystemInfoToolPlugin extends AbstractAiToolPlugin {
 			result.add("operating_system", operatingSystem);
 			return result.toString();
 		}
-		catch (IOException e) {
-			return jsonError("Failed to run fiji_system_read: " + e.getMessage());
-		}
-		catch (RuntimeException e) {
+		catch (IOException | ParserConfigurationException | SAXException |
+				RuntimeException e)
+		{
 			return jsonError("Failed to run fiji_system_read: " + e.getMessage());
 		}
 	}
 
-	@Tool(value = { "List available ImageJ update sites and their current configuration." }, name = "fiji_system_list_update_sites")
+	@Tool(value = { "List ImageJ update sites configured in the local installation (db.xml.gz) and their active status." }, name = "fiji_system_list_update_sites")
 	public String readUpdateSites() {
 		try {
 			final JsonObject result = new JsonObject();
 			result.add("update_sites", getUpdateSites(false));
 			return result.toString();
 		}
-		catch (IOException e) {
+		catch (IOException | ParserConfigurationException | SAXException |
+				RuntimeException e)
+		{
 			return jsonError("Failed to run fiji_system_list_update_sites: " + e
 				.getMessage());
 		}
@@ -122,12 +132,42 @@ public class SystemInfoToolPlugin extends AbstractAiToolPlugin {
 		return app == null || app.getVersion() == null ? "Unknown" : app.getVersion();
 	}
 
-	private static JsonArray getUpdateSites(final boolean activeOnly)
-		throws IOException
+	private File getAppBaseDirectory() {
+		if (appService == null) return null;
+		final App app = appService.getApp();
+		return app == null ? null : app.getBaseDirectory();
+	}
+
+	private JsonArray getUpdateSites(final boolean activeOnly)
+		throws IOException, ParserConfigurationException, SAXException
+	{
+		return readUpdateSites(getAppBaseDirectory(), logService, activeOnly);
+	}
+
+	/**
+	 * Reads update site entries from the local {@code db.xml.gz} under
+	 * {@code appDirectory}. Returns an empty array when the directory or
+	 * database file is absent.
+	 */
+	static JsonArray readUpdateSites(final File appDirectory,
+		final LogService logService, final boolean activeOnly)
+		throws IOException, ParserConfigurationException, SAXException
 	{
 		final JsonArray sites = new JsonArray();
-		for (final UpdateSite site : AvailableSites.getAvailableSites().values()) {
-			if (activeOnly && !site.isActive()) continue;
+		if (appDirectory == null) return sites;
+
+		final FilesCollection files = logService == null
+			? new FilesCollection(appDirectory)
+			: new FilesCollection(logService, appDirectory);
+		final File dbFile = files.prefix("db.xml.gz");
+		if (!dbFile.isFile()) return sites;
+
+		// FilesCollection pre-populates an active "ImageJ" site; clear it so
+		// the result reflects only entries recorded in db.xml.gz.
+		files.replaceUpdateSites(Collections.emptyList());
+		files.read(dbFile);
+
+		for (final UpdateSite site : files.getUpdateSites(!activeOnly)) {
 			final JsonObject entry = new JsonObject();
 			entry.addProperty("active", site.isActive());
 			entry.addProperty("name", site.getName());
