@@ -62,18 +62,21 @@ public class UIInteractionGuide extends AbstractAgentGuide {
 			  so refresh the snapshot after the UI changes.
 			- Use `fiji_ui_menu_read` to inspect top-level Swing menus or the immediate
 			  entries of an open submenu. Open a submenu with `fiji_ui_control_interact`,
-			  poll until complete, then read that submenu using its returned path.
+			  poll only if still running, then read that submenu using its returned path.
 			- Use `fiji_ui_control_interact` for an explicitly requested click, text entry,
-			  checkbox change, or indexed selection. It returns a `run_id`; poll
-			  `fiji_ui_control_interact_status` until terminal. If the run is
-			  `blocked_by_dialog`, inspect and answer the exact dialog, then continue polling.
-				Use `changes.controls` to see changed paths and their resulting states; a `null`
-				state means that path no longer exists. Refresh control paths after UI changes.
-				Only one UI action may run at a time; control interactions and frame closes share
-				that slot. If a start is rejected, poll the active run using the recommended status tool.
+			  checkbox change, or indexed selection. It waits up to 5 seconds for
+			  completion, failure, or a new modal dialog. If the response is `running`
+			  (with `wait_expired: true`) or `blocked_by_dialog`, handle any reported
+			  dialog explicitly and poll `fiji_ui_control_interact_status` with `run_id`
+			  until terminal. Use `changes.controls` to see changed paths and their
+			  resulting states; a `null` state means that path no longer exists. Refresh
+			  control paths after UI changes. Only one UI action may run at a time;
+			  control interactions and frame closes share that slot. If a start is
+			  rejected, poll the active run using the recommended status tool.
 			- Use `fiji_ui_window_close` only when closing a frame is explicitly requested.
-			  It requests normal window-manager close handling; poll
-			  `fiji_ui_window_close_status` and handle any reported save dialog explicitly.
+			  It requests normal window-manager close handling and waits up to 5 seconds
+			  for completion, failure, or a blocking save prompt. Handle any reported save
+			  dialog explicitly and poll `fiji_ui_window_close_status` until terminal.
 			- Use `fiji_ui_dialogs_read` when a dialog may be blocking an operation or when
 			  its message and available buttons must be identified.
 			- Use `fiji_ui_dialog_respond` only after reading the dialogs, with the exact

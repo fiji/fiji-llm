@@ -31,8 +31,11 @@ package sc.fiji.llm.ui;
 
 import java.awt.Rectangle;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -62,17 +65,26 @@ import sc.fiji.llm.tools.ToolRecommendationUtils;
 public class UiToolPlugin extends AbstractAiToolPlugin {
 
 	private static final Gson GSON = new Gson();
+	private static final long DEFAULT_INTERACTION_WAIT_MS = 5000;
 	private static final long INTERACTION_MONITOR_INTERVAL_MS = 50;
+	private static final long ASYNC_CLOSE_SETTLE_MS = 250;
+	private static final long ASYNC_CLOSE_POLL_MS = 20;
 	private static final int MAX_INTERACTION_MENU_ITEMS = 50;
 	private static final String UI_ACTION_CATEGORY = "ui";
 
 	private final AsyncRunRegistry<String, InteractionRun> interactionRuns = new AsyncRunRegistry<>();
+	private final long interactionWaitMs;
 
 	@Parameter
 	private ImageRenderingService imageRenderingService;
 
 	public UiToolPlugin() {
+		this(DEFAULT_INTERACTION_WAIT_MS);
+	}
+
+	UiToolPlugin(final long interactionWaitMs) {
 		super(UiToolPlugin.class);
+		this.interactionWaitMs = interactionWaitMs;
 	}
 
 	@Override
@@ -191,9 +203,9 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 	 * @param text new text for {@code set_text}
 	 * @param checked desired state for {@code set_checked}
 	 * @param index zero-based item or row index for {@code select}
-	 * @return JSON containing a run ID and current interaction status
+	 * @return JSON containing the run ID, current status, and any completed delta or blocking dialogs
 	 */
-	@Tool(value = { "Asynchronously interact with one exact visible control in a uniquely matched AWT or Swing window. Use an exact title; an empty window_title matches a blank-titled window, optionally filtered by window_class_name. Multiple matches fail without acting. Only one UI action may be active at a time; frame closing and control interactions share this limit. If one is active, poll its run ID with the recommended status tool before starting another. Returns a run_id immediately; poll fiji_ui_control_interact_status until completed, failed, or blocked_by_dialog. Actions: click (enabled buttons), set_text (editable non-password text fields or areas, requires text), set_checked (checkboxes or toggle buttons, requires checked), select (choices, combo boxes, lists, tables, or visible tree rows, requires a zero-based index). Completion includes only UI changes observed between the start and end of the action." }, name = "fiji_ui_control_interact")
+	@Tool(value = { "Interact with one exact visible control in a uniquely matched AWT or Swing window. Use an exact title; an empty window_title matches a blank-titled window, optionally filtered by window_class_name. Multiple matches fail without acting. Only one UI action may be active at a time; frame closing and control interactions share this limit. Waits up to 5 seconds for completion, failure, or a new modal dialog. If still running or blocked_by_dialog, poll fiji_ui_control_interact_status with the returned run_id until terminal. Actions: click (enabled buttons), set_text (editable non-password text fields or areas, requires text), set_checked (checkboxes or toggle buttons, requires checked), select (choices, combo boxes, lists, tables, or visible tree rows, requires a zero-based index). Completion includes only UI changes observed between the start and end of the action." }, name = "fiji_ui_control_interact")
 	public String interactWithControl(@P(name = "window_title", value = "Exact window title from fiji_ui_windows_read; pass an empty string for a blank-titled window") final String windowTitle,
 		@P(name = "window_class_name", value = "Exact window class name to filter matching windows, especially when the title is blank or duplicated", required = false) final String windowClassName,
 		@P(name = "component_path", value = "Exact component path from fiji_ui_controls_read for the target control") final String componentPath,
@@ -224,7 +236,7 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 		}
 		startInteraction(run, () -> AWTDialogUtils.interactWithControl(run.windowTitle,
 			run.windowClassName, run.componentPath, run.action, text, checked, index));
-		return interactionRunJson(run).toString();
+		return awaitInteraction(run).toString();
 	}
 
 	@Tool(value = { "Poll a UI control interaction run. Returns running or blocked_by_dialog with visible modal dialogs until the action reaches a terminal state; completed runs include changed control paths with their resulting states (null when a path no longer exists), plus window and dialog changes." }, name = "fiji_ui_control_interact_status")
@@ -237,9 +249,9 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 	 *
 	 * @param windowTitle exact title from {@code fiji_ui_windows_read}
 	 * @param windowClassName optional class name to disambiguate windows with the same title
-	 * @return JSON containing a run ID and current close status
+	 * @return JSON containing the run ID, current status, and any completed delta or blocking dialogs
 	 */
-	@Tool(value = { "Asynchronously request the normal window-manager close action for one exact visible frame. Only one UI action may be active at a time; frame closing and control interactions share this limit. If one is active, poll its run ID with the recommended status tool before starting another. Returns a run_id immediately; poll fiji_ui_window_close_status until completed, failed, or blocked_by_dialog. A blocking save prompt is reported for explicit handling; completion includes the frame visibility change." }, name = "fiji_ui_window_close")
+	@Tool(value = { "Request the normal window-manager close action for one exact visible frame. Only one UI action may be active at a time; frame closing and control interactions share this limit. Waits up to 5 seconds for completion, failure, or a blocking save prompt. If still running or blocked_by_dialog, handle any reported dialog explicitly and poll fiji_ui_window_close_status with the returned run_id until terminal. Completion includes the frame visibility change." }, name = "fiji_ui_window_close")
 	public String closeWindow(@P(name = "window_title", value = "Exact frame title from fiji_ui_windows_read") final String windowTitle,
 		@P(name = "window_class_name", value = "Exact frame class name from fiji_ui_windows_read; use it to distinguish windows with the same title", required = false) final String windowClassName)
 	{
@@ -255,9 +267,14 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 		catch (final AsyncRunRegistry.RunInProgressException e) {
 			return uiRunInProgressError(e);
 		}
-		startInteraction(run, () -> AWTDialogUtils.closeWindow(run.windowTitle,
-			run.windowClassName));
-		return interactionRunJson(run).toString();
+		startInteraction(run, () -> {
+			final AWTDialogUtils.WindowCloseResponse response = AWTDialogUtils
+				.closeWindow(run.windowTitle, run.windowClassName);
+			if (response.isWindowVisibleAfter()) {
+				waitForAsyncWindowClose(run);
+			}
+		});
+		return awaitInteraction(run).toString();
 	}
 
 	@Tool(value = { "Poll an asynchronous frame close request. Returns running or blocked_by_dialog with visible modal dialogs until the close request completes, then reports the UI delta, including whether the frame remains visible." }, name = "fiji_ui_window_close_status")
@@ -272,7 +289,30 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 		final InteractionRun run = interactionRuns.get(runID);
 		if (run == null || !statusToolName.equals(run.statusToolName)) return jsonError(
 			"No UI interaction found for run_id: " + runID);
-		return interactionRunJson(run).toString();
+		return interactionRunJson(run, false).toString();
+	}
+
+	private JsonObject awaitInteraction(final InteractionRun run) {
+		if (SwingUtilities.isEventDispatchThread()) {
+			return interactionRunJson(run, false);
+		}
+		final long deadline = System.currentTimeMillis() + interactionWaitMs;
+		synchronized (run) {
+			while (!run.isTerminal() && !"blocked_by_dialog".equals(run.status)) {
+				final long remaining = deadline - System.currentTimeMillis();
+				if (remaining <= 0) {
+					return interactionRunJson(run, true);
+				}
+				try {
+					run.wait(Math.min(INTERACTION_MONITOR_INTERVAL_MS, remaining));
+				}
+				catch (final InterruptedException e) {
+					Thread.currentThread().interrupt();
+					return interactionRunJson(run, true);
+				}
+			}
+			return interactionRunJson(run, false);
+		}
 	}
 
 	private String uiRunInProgressError(final AsyncRunRegistry.RunInProgressException exception)
@@ -289,20 +329,11 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 	private void startInteraction(final InteractionRun run,
 		final InteractionOperation operation)
 	{
-		final Thread monitor = new Thread(() -> monitorInteraction(run),
-			"Fiji-ui-interaction-monitor-" + run.runID);
-		monitor.setDaemon(true);
-		try {
-			monitor.start();
-		}
-		catch (final RuntimeException e) {
-			failInteraction(run, e.getMessage() == null ? e.toString() : e.getMessage());
-			return;
-		}
-
 		final Thread worker = new Thread(() -> {
 			try {
 				final JsonObject initialState = captureInteractionState(run);
+				run.setBaselineModalDialogKeys(modalDialogKeys(initialState));
+				startInteractionMonitor(run);
 				operation.execute();
 				final JsonObject finalState = captureInteractionState(run);
 				completeInteraction(run, interactionDelta(run, initialState, finalState));
@@ -320,14 +351,33 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 		}
 	}
 
+	private void startInteractionMonitor(final InteractionRun run) {
+		final Thread monitor = new Thread(() -> monitorInteraction(run),
+			"Fiji-ui-interaction-monitor-" + run.runID);
+		monitor.setDaemon(true);
+		monitor.start();
+	}
+
+	private static Set<String> modalDialogKeys(final JsonObject state) {
+		final JsonObject dialogs = state.getAsJsonObject("dialogs");
+		if (dialogs == null || dialogs.size() == 0) return Collections.emptySet();
+		final Set<String> keys = new HashSet<>();
+		for (final String key : dialogs.keySet()) {
+			final JsonObject dialog = dialogs.getAsJsonObject(key);
+			if (dialog != null && dialog.has("modal") && dialog.get("modal")
+				.getAsBoolean()) keys.add(key);
+		}
+		return keys;
+	}
+
 	private void completeInteraction(final InteractionRun run, final JsonObject snapshot) {
-		run.complete(snapshot);
 		interactionRuns.complete(run.runID);
+		run.complete(snapshot);
 	}
 
 	private void failInteraction(final InteractionRun run, final String message) {
-		run.fail(message);
 		interactionRuns.complete(run.runID);
+		run.fail(message);
 	}
 
 	private void monitorInteraction(final InteractionRun run) {
@@ -335,13 +385,7 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 			if (run.snapshotQueued.compareAndSet(false, true)) {
 				SwingUtilities.invokeLater(() -> {
 					try {
-						final JsonArray dialogs = new JsonArray();
-						for (final AWTDialogUtils.DialogInfo dialog : AWTDialogUtils
-							.getVisibleDialogs())
-						{
-							if (dialog.isModal()) dialogs.add(dialogJson(dialog));
-						}
-						run.updateDialogs(dialogs);
+						run.updateDialogs(collectNewModalDialogs(run));
 					}
 					catch (final RuntimeException e) {
 						run.recordMonitorError(e.getMessage());
@@ -361,6 +405,65 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 		}
 	}
 
+	/**
+	 * Waits briefly for asynchronous close handlers (such as ImageJ 1.x
+	 * ImageWindow.windowClosing, which runs Close on a background Executer
+	 * thread) to hide the frame or open a modal save prompt, staying active
+	 * while any new modal dialog remains open.
+	 */
+	private void waitForAsyncWindowClose(final InteractionRun run) {
+		long settleDeadline = System.currentTimeMillis() + ASYNC_CLOSE_SETTLE_MS;
+		while (!run.isTerminal()) {
+			if (!isTargetWindowVisible(run)) return;
+
+			final JsonArray newDialogs = collectNewModalDialogs(run);
+			run.updateDialogs(newDialogs);
+			if (newDialogs.size() > 0) {
+				settleDeadline = System.currentTimeMillis() + ASYNC_CLOSE_SETTLE_MS;
+			}
+			else if (System.currentTimeMillis() >= settleDeadline) {
+				return;
+			}
+
+			try {
+				Thread.sleep(ASYNC_CLOSE_POLL_MS);
+			}
+			catch (final InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return;
+			}
+		}
+	}
+
+	private JsonArray collectNewModalDialogs(final InteractionRun run) {
+		final JsonArray dialogs = new JsonArray();
+		for (final AWTDialogUtils.DialogInfo dialog : AWTDialogUtils
+			.getVisibleDialogs())
+		{
+			if (dialog.isModal() && !run.isBaselineModalDialog(dialogKey(dialog))) {
+				dialogs.add(dialogJson(dialog));
+			}
+		}
+		return dialogs;
+	}
+
+	private boolean isTargetWindowVisible(final InteractionRun run) {
+		for (final AWTDialogUtils.WindowInfo window : AWTDialogUtils
+			.getVisibleWindows())
+		{
+			if (matchesTargetWindow(run, window)) return true;
+		}
+		return false;
+	}
+
+	private boolean matchesTargetWindow(final InteractionRun run,
+		final AWTDialogUtils.WindowInfo window)
+	{
+		return run.windowTitle.equals(window.getTitle()) && (run.windowClassName ==
+			null || run.windowClassName.isBlank() || run.windowClassName.equals(window
+				.getClassName()));
+	}
+
 	private JsonObject captureInteractionState(final InteractionRun run)
 	{
 		final JsonObject state = new JsonObject();
@@ -369,9 +472,7 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 		try {
 			for (final AWTDialogUtils.WindowInfo window : AWTDialogUtils.getVisibleWindows()) {
 				windows.add(windowKey(window), windowJson(window));
-				if (run.windowTitle.equals(window.getTitle()) && (run.windowClassName == null ||
-					run.windowClassName.isBlank() || run.windowClassName.equals(window
-						.getClassName()))) targetWindowVisible = true;
+				if (matchesTargetWindow(run, window)) targetWindowVisible = true;
 			}
 		}
 		catch (final RuntimeException e) {
@@ -628,21 +729,28 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 		return value.length() <= 256 ? value : value.substring(0, 256) + "...";
 	}
 
-	private JsonObject interactionRunJson(final InteractionRun run) {
-		final JsonObject result = new JsonObject();
-		result.addProperty("run_id", run.runID);
-		result.addProperty("status", run.status);
-		if (run.error != null && !run.error.isBlank()) result.addProperty("error", run.error);
-		if (run.monitorError != null && !run.monitorError.isBlank()) result.addProperty(
-			"monitor_error", run.monitorError);
-		if (run.dialogs.size() > 0) result.add("dialogs", run.dialogs.deepCopy());
-		if (run.snapshot != null) result.add("snapshot", run.snapshot.deepCopy());
-		if ("blocked_by_dialog".equals(run.status)) ToolRecommendationUtils
-			.addToolRecommendations(result, "fiji_ui_dialog_respond", "fiji_ui_dialog_close",
-				run.statusToolName);
-		else if ("running".equals(run.status)) ToolRecommendationUtils
-			.addToolRecommendations(result, run.statusToolName);
-		return result;
+	private JsonObject interactionRunJson(final InteractionRun run,
+		final boolean waitExpired)
+	{
+		synchronized (run) {
+			final JsonObject result = new JsonObject();
+			result.addProperty("run_id", run.runID);
+			result.addProperty("status", run.status);
+			if (waitExpired && "running".equals(run.status)) result.addProperty(
+				"wait_expired", true);
+			if (run.error != null && !run.error.isBlank()) result.addProperty("error",
+				run.error);
+			if (run.monitorError != null && !run.monitorError.isBlank()) result
+				.addProperty("monitor_error", run.monitorError);
+			if (run.dialogs.size() > 0) result.add("dialogs", run.dialogs.deepCopy());
+			if (run.snapshot != null) result.add("snapshot", run.snapshot.deepCopy());
+			if ("blocked_by_dialog".equals(run.status)) ToolRecommendationUtils
+				.addToolRecommendations(result, "fiji_ui_dialog_respond",
+					"fiji_ui_dialog_close", run.statusToolName);
+			else if ("running".equals(run.status)) ToolRecommendationUtils
+				.addToolRecommendations(result, run.statusToolName);
+			return result;
+		}
 	}
 
 	private static String newInteractionRunID() {
@@ -884,6 +992,7 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 		private final String action;
 		private final String statusToolName;
 		private final AtomicBoolean snapshotQueued = new AtomicBoolean();
+		private volatile Set<String> baselineModalDialogKeys = Collections.emptySet();
 		private volatile String status = "running";
 		private volatile JsonArray dialogs = new JsonArray();
 		private volatile JsonObject snapshot;
@@ -902,10 +1011,19 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 			this.statusToolName = statusToolName;
 		}
 
+		private void setBaselineModalDialogKeys(final Set<String> keys) {
+			baselineModalDialogKeys = keys == null ? Collections.emptySet() : keys;
+		}
+
+		private boolean isBaselineModalDialog(final String key) {
+			return baselineModalDialogKeys.contains(key);
+		}
+
 		private synchronized void updateDialogs(final JsonArray visibleModalDialogs) {
 			if (isTerminal()) return;
 			dialogs = visibleModalDialogs;
 			status = dialogs.size() > 0 ? "blocked_by_dialog" : "running";
+			if ("blocked_by_dialog".equals(status)) notifyAll();
 		}
 
 		private synchronized void complete(final JsonObject resultSnapshot) {
@@ -913,12 +1031,14 @@ public class UiToolPlugin extends AbstractAiToolPlugin {
 			snapshot = resultSnapshot;
 			dialogs = new JsonArray();
 			status = "completed";
+			notifyAll();
 		}
 
 		private synchronized void fail(final String message) {
 			if (isTerminal()) return;
 			error = message;
 			status = "failed";
+			notifyAll();
 		}
 
 		private synchronized void recordMonitorError(final String message) {

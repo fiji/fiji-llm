@@ -35,17 +35,26 @@ import static org.junit.Assume.assumeFalse;
 
 import java.awt.Canvas;
 import java.awt.Color;
+import java.awt.Dialog;
 import java.awt.Graphics;
 import java.awt.GraphicsEnvironment;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import javax.swing.JButton;
 import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
 
 import org.junit.Test;
 
@@ -116,12 +125,10 @@ public class UiToolPluginTest {
 			assertEquals(className, controls.get("window_class_name").getAsString());
 
 			final String buttonPath = controlPath(controls, "Acknowledge");
-			final JsonObject started = JsonParser.parseString(plugin.interactWithControl("",
+			final JsonObject result = JsonParser.parseString(plugin.interactWithControl("",
 				className, buttonPath, "click", null, null, null)).getAsJsonObject();
-			assertTrue(started.has("run_id"));
-			final JsonObject status = awaitInteraction(plugin, started.get("run_id")
-				.getAsString());
-			assertEquals("completed", status.get("status").getAsString());
+			assertTrue(result.has("run_id"));
+			assertEquals("completed", result.get("status").getAsString());
 			assertFalse(dialog.isShowing());
 		}
 		finally {
@@ -142,13 +149,11 @@ public class UiToolPluginTest {
 			assertTrue(read.get("error").getAsString().contains(
 				"Multiple visible windows"));
 
-			final JsonObject started = JsonParser.parseString(plugin.interactWithControl("",
+			final JsonObject result = JsonParser.parseString(plugin.interactWithControl("",
 				className, "root", "click", null, null, null)).getAsJsonObject();
-			assertTrue(started.has("run_id"));
-			final JsonObject status = awaitInteraction(plugin, started.get("run_id")
-				.getAsString());
-			assertEquals("failed", status.get("status").getAsString());
-			assertTrue(status.get("error").getAsString().contains(
+			assertTrue(result.has("run_id"));
+			assertEquals("failed", result.get("status").getAsString());
+			assertTrue(result.get("error").getAsString().contains(
 				"Multiple visible windows"));
 			assertTrue(first.isShowing());
 			assertTrue(second.isShowing());
@@ -158,6 +163,191 @@ public class UiToolPluginTest {
 				first.dispose();
 				second.dispose();
 			});
+		}
+	}
+
+	@Test(timeout = 10000)
+	public void closeWindowCompletesInlineForUnmodifiedFrame() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		final JFrame[] holder = new JFrame[1];
+		SwingUtilities.invokeAndWait(() -> {
+			final JFrame frame = new JFrame("Inline Close Frame Test");
+			frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+			frame.setSize(200, 100);
+			frame.setVisible(true);
+			holder[0] = frame;
+		});
+		try {
+			final UiToolPlugin plugin = new UiToolPlugin();
+			final JsonObject result = JsonParser.parseString(plugin.closeWindow(
+				"Inline Close Frame Test", JFrame.class.getName())).getAsJsonObject();
+			assertTrue(result.has("run_id"));
+			assertEquals("completed", result.get("status").getAsString());
+			assertFalse(result.has("wait_expired"));
+			assertFalse(result.getAsJsonObject("snapshot").getAsJsonObject("changes")
+				.getAsJsonObject("target_window_visibility").get("after")
+				.getAsBoolean());
+			assertFalse(holder[0].isShowing());
+		}
+		finally {
+			SwingUtilities.invokeAndWait(() -> holder[0].dispose());
+		}
+	}
+
+	@Test(timeout = 10000)
+	public void closeWindowReturnsBlockedByDialogInlineOnSavePrompt()
+		throws Exception
+	{
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		final JFrame[] holder = new JFrame[1];
+		SwingUtilities.invokeAndWait(() -> {
+			final JFrame frame = new JFrame("Prompting Close Frame Test");
+			frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+			frame.addWindowListener(new WindowAdapter() {
+
+				@Override
+				public void windowClosing(final WindowEvent event) {
+					final JDialog prompt = new JDialog(frame, "Save Changes Test?",
+						Dialog.ModalityType.APPLICATION_MODAL);
+					final JButton discard = new JButton("Don't Save");
+					discard.addActionListener(e -> {
+						prompt.dispose();
+						frame.dispose();
+					});
+					prompt.add(discard);
+					prompt.pack();
+					prompt.setVisible(true);
+				}
+			});
+			frame.setSize(200, 100);
+			frame.setVisible(true);
+			holder[0] = frame;
+		});
+		try {
+			final UiToolPlugin plugin = new UiToolPlugin();
+			final JsonObject blocked = JsonParser.parseString(plugin.closeWindow(
+				"Prompting Close Frame Test", JFrame.class.getName()))
+				.getAsJsonObject();
+			assertEquals("blocked_by_dialog", blocked.get("status").getAsString());
+			assertEquals("Save Changes Test?", blocked.getAsJsonArray("dialogs")
+				.get(0).getAsJsonObject().get("dialog_title").getAsString());
+			final String runID = blocked.get("run_id").getAsString();
+
+			final JsonObject responded = JsonParser.parseString(plugin
+				.respondToDialog("Save Changes Test?", "Don't Save"))
+				.getAsJsonObject();
+			assertFalse(responded.get("dialog_visible_after").getAsBoolean());
+
+			final JsonObject completed = awaitStatus(() -> plugin.closeWindowStatus(
+				runID));
+			assertEquals("completed", completed.get("status").getAsString());
+			assertFalse(holder[0].isShowing());
+		}
+		finally {
+			SwingUtilities.invokeAndWait(() -> holder[0].dispose());
+		}
+	}
+
+	@Test(timeout = 10000)
+	public void interactInsideOpenModalDialogDoesNotSelfBlock() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		final JDialog[] dialogHolder = new JDialog[1];
+		final JTextField[] fieldHolder = new JTextField[1];
+		final CountDownLatch dialogShown = new CountDownLatch(1);
+		final Thread modalThread = new Thread(() -> {
+			try {
+				SwingUtilities.invokeAndWait(() -> {
+					final JDialog modal = new JDialog((JFrame) null,
+						"Existing Modal Dialog Test",
+						Dialog.ModalityType.APPLICATION_MODAL);
+					final JPanel panel = new JPanel();
+					final JTextField field = new JTextField("before", 12);
+					final JButton close = new JButton("Done");
+					close.addActionListener(e -> modal.dispose());
+					panel.add(field);
+					panel.add(close);
+					modal.add(panel);
+					modal.pack();
+					dialogHolder[0] = modal;
+					fieldHolder[0] = field;
+					SwingUtilities.invokeLater(dialogShown::countDown);
+					modal.setVisible(true);
+				});
+			}
+			catch (final Exception e) {
+				throw new RuntimeException(e);
+			}
+		});
+		modalThread.setDaemon(true);
+		modalThread.start();
+		assertTrue(dialogShown.await(5, TimeUnit.SECONDS));
+		try {
+			final UiToolPlugin plugin = new UiToolPlugin();
+			final String className = JDialog.class.getName();
+			final JsonObject controls = JsonParser.parseString(plugin.readControls(
+				"Existing Modal Dialog Test", className)).getAsJsonObject();
+			final String fieldPath = controlPathByRole(controls, "text_field");
+
+			final JsonObject result = JsonParser.parseString(plugin
+				.interactWithControl("Existing Modal Dialog Test", className, fieldPath,
+					"set_text", "after", null, null)).getAsJsonObject();
+			assertEquals("completed", result.get("status").getAsString());
+			assertEquals("after", fieldHolder[0].getText());
+		}
+		finally {
+			if (dialogHolder[0] != null) {
+				SwingUtilities.invokeAndWait(() -> dialogHolder[0].dispose());
+			}
+			modalThread.join(5000);
+		}
+	}
+
+	@Test(timeout = 10000)
+	public void interactReturnsWaitExpiredWhenActionExceedsWait()
+		throws Exception
+	{
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		final JFrame[] holder = new JFrame[1];
+		final CountDownLatch releaseAction = new CountDownLatch(1);
+		SwingUtilities.invokeAndWait(() -> {
+			final JFrame frame = new JFrame("Slow Interaction Frame Test");
+			final JButton slow = new JButton("Run Slow");
+			slow.addActionListener(e -> {
+				try {
+					releaseAction.await(5, TimeUnit.SECONDS);
+				}
+				catch (final InterruptedException ex) {
+					Thread.currentThread().interrupt();
+				}
+			});
+			frame.add(slow);
+			frame.pack();
+			frame.setVisible(true);
+			holder[0] = frame;
+		});
+		try {
+			final UiToolPlugin plugin = new UiToolPlugin(100);
+			final String className = JFrame.class.getName();
+			final JsonObject controls = JsonParser.parseString(plugin.readControls(
+				"Slow Interaction Frame Test", className)).getAsJsonObject();
+			final String buttonPath = controlPath(controls, "Run Slow");
+
+			final JsonObject expired = JsonParser.parseString(plugin
+				.interactWithControl("Slow Interaction Frame Test", className,
+					buttonPath, "click", null, null, null)).getAsJsonObject();
+			assertEquals("running", expired.get("status").getAsString());
+			assertTrue(expired.get("wait_expired").getAsBoolean());
+			final String runID = expired.get("run_id").getAsString();
+
+			releaseAction.countDown();
+			final JsonObject completed = awaitStatus(() -> plugin
+				.interactWithControlStatus(runID));
+			assertEquals("completed", completed.get("status").getAsString());
+			assertFalse(completed.has("wait_expired"));
+		}
+		finally {
+			releaseAction.countDown();
+			SwingUtilities.invokeAndWait(() -> holder[0].dispose());
 		}
 	}
 
@@ -210,20 +400,32 @@ public class UiToolPluginTest {
 		private static String controlPath(final JsonObject controls, final String label) {
 			for (final JsonElement element : controls.getAsJsonArray("controls")) {
 				final JsonObject control = element.getAsJsonObject();
-				if (label.equals(control.get("text").getAsString())) return control.get(
-					"component_path").getAsString();
+				if (control.has("text") && label.equals(control.get("text")
+					.getAsString())) return control.get("component_path").getAsString();
 			}
 			throw new AssertionError("No control found with label: " + label);
 		}
 
-		private static JsonObject awaitInteraction(final UiToolPlugin plugin, final String runID)
+		private static String controlPathByRole(final JsonObject controls,
+			final String role)
+		{
+			for (final JsonElement element : controls.getAsJsonArray("controls")) {
+				final JsonObject control = element.getAsJsonObject();
+				if (role.equals(control.get("role").getAsString())) return control.get(
+					"component_path").getAsString();
+			}
+			throw new AssertionError("No control found with role: " + role);
+		}
+
+		private static JsonObject awaitStatus(final Supplier<String> poller)
 			throws InterruptedException
 		{
 			final long deadline = System.nanoTime() + 5_000_000_000L;
 			JsonObject status;
 			do {
-				status = JsonParser.parseString(plugin.interactWithControlStatus(runID)).getAsJsonObject();
-				if (!"running".equals(status.get("status").getAsString())) return status;
+				status = JsonParser.parseString(poller.get()).getAsJsonObject();
+				final String state = status.get("status").getAsString();
+				if ("completed".equals(state) || "failed".equals(state)) return status;
 				Thread.sleep(10);
 			}
 			while (System.nanoTime() < deadline);

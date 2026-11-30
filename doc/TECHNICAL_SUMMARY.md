@@ -157,20 +157,25 @@ Control traversal stops at non-showing components and omits buttons without a
 usable label, accessible name, tooltip, or action command. `fiji_ui_menu_read`
 returns the top-level Swing menus or the immediate entries of one currently open
 submenu; use `fiji_ui_control_interact` to open each submenu before reading it.
-`fiji_ui_control_interact` asynchronously supports `click`, `set_text`,
-`set_checked`, and zero-based `select` actions on compatible enabled, showing
-controls at an exact path in a uniquely matched visible window, including
-frames. Poll `fiji_ui_control_interact_status` for running or
-`blocked_by_dialog` state; it observes modal dialogs without blocking the poll
-call on the EDT. Completion reports only observed changes to controls, windows,
-and dialogs; `changes.controls` lists changed component paths with their resulting
-states, using `null` when a path no longer exists. Opening a submenu reports its
-immediate entries in that list. Control inspection includes bounded
-option values for combo boxes and AWT choices. `fiji_ui_dialog_respond` remains
-the dialog-specific action by exact button text.
-`fiji_ui_window_close` asynchronously dispatches the normal `WINDOW_CLOSING`
-event to one exact visible frame. Poll `fiji_ui_window_close_status`; a save
-prompt is reported as `blocked_by_dialog` and must be handled explicitly.
+`fiji_ui_control_interact` supports `click`, `set_text`, `set_checked`, and
+zero-based `select` actions on compatible enabled, showing controls at an exact
+path in a uniquely matched visible window, including frames. It waits up to 5
+seconds for completion, failure, or a new modal dialog, returning `completed`,
+`failed`, `blocked_by_dialog`, or `running` (with `wait_expired: true`) plus a
+`run_id`. Poll `fiji_ui_control_interact_status` until terminal when the
+initial call returns `running` or `blocked_by_dialog`; it observes new modal
+dialogs without blocking the poll call on the EDT. Completion reports only
+observed changes to controls, windows, and dialogs; `changes.controls` lists
+changed component paths with their resulting states, using `null` when a path
+no longer exists. Opening a submenu reports its immediate entries in that list.
+Control inspection includes bounded option values for combo boxes and AWT
+choices. `fiji_ui_dialog_respond` remains the dialog-specific action by exact
+button text.
+`fiji_ui_window_close` dispatches the normal `WINDOW_CLOSING` event to one
+exact visible frame and waits up to 5 seconds for completion, failure, or a
+blocking save prompt. A save prompt is reported inline as `blocked_by_dialog`
+and must be handled explicitly; poll `fiji_ui_window_close_status` until
+terminal when not yet finished.
 `fiji_ui_screenshot` paints the whole visible window offscreen as an MCP image
 content block without requesting focus or including overlapping windows. It
 repaints visible AWT `Canvas` children into the window image because heavyweight

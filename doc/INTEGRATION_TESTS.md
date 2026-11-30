@@ -236,8 +236,8 @@ With Fiji showing at least one ordinary AWT or Swing window:
 3. In the Script Editor, call `fiji_ui_menu_read` without `parent_path` and
       verify it returns only top-level menu entries with paths, roles, labels,
       and enabled state. Open `Templates` with `fiji_ui_control_interact` using
-      its returned path, then poll `fiji_ui_control_interact_status` until it
-      completes. Verify its delta lists only immediate menu entries as added
+      its returned path (polling `fiji_ui_control_interact_status` only if still
+      running). Verify its delta lists only immediate menu entries as added
       controls. Read
       that menu with `fiji_ui_menu_read` using its path, then repeat for
       `ImageJ 1.x` and verify the `Batch` submenu appears without its
@@ -251,26 +251,29 @@ With Fiji showing at least one ordinary AWT or Swing window:
       Then call `fiji_ui_screen_capture` for an inactive window and verify the
       result contains `capture_method: "screen_pixels"`; focus changes are best
       effort and the pixels may include occluding windows.
-6. With a disposable frame that has no unsaved state, call
-      `fiji_ui_window_close` with its exact title and class. Verify it returns a
-      `run_id`; poll `fiji_ui_window_close_status` until terminal and verify the
-      delta reports the target frame visibility changing from true to false and
+6. With a disposable unmodified frame (test both a Swing frame and an ImageJ
+      1.x `ImageWindow`, such as an unmodified sample image), call
+      `fiji_ui_window_close` with its exact title and class. Verify it returns
+      `status: "completed"` directly (with a `run_id`) and that the delta
+      reports the target frame visibility changing from true to false and
       includes the frame in `windows_closed`.
-7. Open a disposable unsaved Script Editor tab and request its frame close with
-      `fiji_ui_window_close`. Verify the call returns promptly with a `run_id`,
-      polling reports `blocked_by_dialog` with the save prompt, and the frame
+7. Test closing a frame with unsaved state for both a disposable unsaved Script
+      Editor tab and a modified ImageJ 1.x `ImageWindow` (for example, after
+      running `Edit > Invert`). Request each frame close with
+      `fiji_ui_window_close`. Verify the call returns `status: "blocked_by_dialog"`
+      inline with `run_id` and the save prompt in `dialogs`, and that the frame
       remains available while the prompt is unresolved. Respond with the chosen
-      exact button, continue polling, and verify the final delta reports the frame
-      closing after the dialog is dismissed.
-      Discard only the disposable test script during cleanup.
+      exact button, poll `fiji_ui_window_close_status`, and verify the final
+      delta reports the frame closing after the dialog is dismissed.
+      Discard only the disposable test script and test image during cleanup.
 8. Open the N5 importer with a small local test container. Call
       `fiji_ui_windows_read` and `fiji_ui_controls_read` to identify its frame and
       container field. Re-read controls immediately before each action, then use
       `fiji_ui_control_interact` with `action: "set_text"` and the test path as
-      `text`. Poll its status until completion and verify `changes.controls`
-      contains the text field path with its resulting `state.value`. Use a fresh control snapshot to
-      target the enabled `Detect datasets`
-      button with `action: "click"`; poll until completion and verify the dataset
+      `text`. Verify `status: "completed"` (polling only if still running) and
+      that `changes.controls` contains the text field path with its resulting
+      `state.value`. Use a fresh control snapshot to target the enabled
+      `Detect datasets` button with `action: "click"`, verifying the dataset
       tree appears or updates. Confirm `fiji_ui_controls_read` recommends
       `fiji_ui_control_interact` when it reports an interactable control.
 9. In a controlled window with a text field, editable checkbox, `JComboBox`,
@@ -282,7 +285,8 @@ With Fiji showing at least one ordinary AWT or Swing window:
       `data.items` with option indices,
       values, and selection state. Test missing action arguments, an action
       incompatible with the target control, an out-of-range index, a nonexistent
-      path, and an ambiguous window; poll each run to `failed` and verify its error
+      path, and an ambiguous window; verify each run reports `status: "failed"`
+      and its error
       without acting on another control. Verify password fields are not offered for
       interaction. Confirm `fiji_ui_dialog_respond` still handles exact buttons
       in dialogs. For a button that opens a modal dialog, verify the interaction
