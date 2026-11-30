@@ -218,22 +218,28 @@ public class ImageJMacroToolPlugin extends AbstractAiToolPlugin {
 			final ImageJ1HelperService.MacroRecorderState state =
 				imageJ1HelperService == null ? ImageJ1HelperService.MacroRecorderState
 					.closed() : imageJ1HelperService.getMacroRecorderState();
-			final JsonObject result = new JsonObject();
-			result.addProperty("recorder_open", state.isOpen());
-			if (state.isOpen()) {
-				result.addProperty("recording", state.isRecording());
-				result.addProperty("script_mode", state.isScriptMode());
-				if (state.getBuffer() != null && !state.getBuffer().isBlank()) result
-					.addProperty("buffer", state.getBuffer());
-				if (state.getBuffer() != null && !state.getBuffer().isBlank())
-								ToolRecommendationUtils.addToolRecommendations(result,
-						"fiji_macro_create_script");
-			}
-			return result.toString();
+			return buildRecorderStateJson(state.isOpen(), state.isRecording(), state
+				.isScriptMode(), state.getBuffer()).toString();
 		}
 		catch (RuntimeException e) {
 			return jsonError("Failed to run fiji_macro_recorder_state: " + e.getMessage());
 		}
+	}
+
+	static JsonObject buildRecorderStateJson(final boolean open,
+		final boolean recording, final boolean scriptMode, final String buffer)
+	{
+		final JsonObject result = new JsonObject();
+		result.addProperty("recorder_open", open);
+		if (open) {
+			result.addProperty("recording", recording);
+			result.addProperty("script_mode", scriptMode);
+			final boolean hasBuffer = buffer != null && !buffer.isBlank();
+			if (hasBuffer) result.addProperty("buffer", buffer);
+			if (!scriptMode && hasBuffer) ToolRecommendationUtils
+				.addToolRecommendations(result, "fiji_macro_create_script");
+		}
+		return result;
 	}
 
 	@Tool(value = { "Close the ImageJ macro recorder and stop recording. Restore the recorder language that was selected before this workflow switched an empty recorder to Macro (IJM) mode." }, name = "fiji_macro_close_recorder")

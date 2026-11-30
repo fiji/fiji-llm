@@ -1147,7 +1147,7 @@ public final class AWTDialogUtils {
 		final List<String> messages, final List<ButtonInfo> buttons,
 		final Set<Component> visited)
 	{
-		if (!visited.add(component)) return;
+		if (!visited.add(component) || !component.isVisible()) return;
 
 		final String message = messageText(component);
 		if (message != null && !message.isBlank() && !messages.contains(message)) {
@@ -1155,7 +1155,11 @@ public final class AWTDialogUtils {
 		}
 
 		final ButtonInfo button = buttonInfo(component);
-		if (button != null) buttons.add(button);
+		if (button != null && !isAnonymousButton(button.getText(), button
+			.getActionCommand()))
+		{
+			buttons.add(button);
+		}
 
 		if (component instanceof Container container) {
 			for (final Component child : container.getComponents()) {

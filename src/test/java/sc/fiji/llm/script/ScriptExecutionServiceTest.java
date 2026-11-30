@@ -38,6 +38,8 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.Test;
 
@@ -197,6 +199,133 @@ public class ScriptExecutionServiceTest {
 		assertFalse(json.has("errors"));
 		assertEquals(warning, json.getAsJsonObject("environment_impact")
 			.get("console_stderr").getAsString());
+	}
+
+	@Test
+	public void testFinishPublishesTerminalStatusOnlyAfterEnvironmentFinish()
+		throws Exception
+	{
+		final DefaultScriptExecutionService service =
+			new DefaultScriptExecutionService();
+		final Constructor<?> executionCtor = Class.forName(
+			"sc.fiji.llm.script.DefaultScriptExecutionService$Execution")
+			.getDeclaredConstructor(String.class, ScriptID.class,
+				ScriptExecutionService.RunKind.class);
+		executionCtor.setAccessible(true);
+		final Object execution = executionCtor.newInstance("run-sync", new ScriptID(
+			0, 0), ScriptExecutionService.RunKind.MACRO);
+
+		final EnvironmentSnapshotService.EnvironmentImpact deferredImpact =
+			environmentImpactWithPixelChanges("deferred");
+		final EnvironmentSnapshotService.EnvironmentImpact finalImpact =
+			environmentImpactWithPixelChanges("changed");
+		final CountDownLatch finishEntered = new CountDownLatch(1);
+		final CountDownLatch allowFinish = new CountDownLatch(1);
+
+		setOptionalField(execution, "environment", deferredImpact);
+		setOptionalField(execution, "environmentCapture",
+			new EnvironmentSnapshotService.EnvironmentCapture()
+			{
+
+				@Override
+				public EnvironmentSnapshotService.EnvironmentImpact current() {
+					return deferredImpact;
+				}
+
+				@Override
+				public EnvironmentSnapshotService.EnvironmentImpact finish() {
+					finishEntered.countDown();
+					try {
+						allowFinish.await(5, TimeUnit.SECONDS);
+					}
+					catch (final InterruptedException e) {
+						Thread.currentThread().interrupt();
+					}
+					return finalImpact;
+				}
+
+				@Override
+				public void close() {
+					// no-op
+				}
+			});
+
+		final Field statusField = execution.getClass().getDeclaredField("status");
+		statusField.setAccessible(true);
+		final Method finishMethod = DefaultScriptExecutionService.class
+			.getDeclaredMethod("finish", execution.getClass(),
+				ScriptExecutionService.Status.class, String.class, TextLogs.class);
+		finishMethod.setAccessible(true);
+
+		final Thread finisher = new Thread(() -> {
+			try {
+				finishMethod.invoke(service, execution,
+					ScriptExecutionService.Status.SUCCESS, null, new TextLogs("", ""));
+			}
+			catch (final Exception e) {
+				throw new RuntimeException(e);
+			}
+		});
+		finisher.start();
+		assertTrue(finishEntered.await(5, TimeUnit.SECONDS));
+		assertEquals(ScriptExecutionService.Status.RUNNING, statusField.get(
+			execution));
+
+		allowFinish.countDown();
+		finisher.join(5000);
+		assertEquals(ScriptExecutionService.Status.SUCCESS, statusField.get(
+			execution));
+
+		final Method refreshLiveState = DefaultScriptExecutionService.class
+			.getDeclaredMethod("refreshLiveState", execution.getClass());
+		refreshLiveState.setAccessible(true);
+		refreshLiveState.invoke(service, execution);
+
+		final Method snapshot = execution.getClass().getDeclaredMethod("snapshot");
+		snapshot.setAccessible(true);
+		final ScriptExecutionService.ExecutionResult result =
+			(ScriptExecutionService.ExecutionResult) snapshot.invoke(execution);
+		assertEquals("changed", result.toJson().getAsJsonObject(
+			"environment_impact").get("pixel_changes").getAsString());
+	}
+
+	private static EnvironmentSnapshotService.EnvironmentImpact environmentImpactWithPixelChanges(
+		final String pixelChanges)
+	{
+		return new EnvironmentSnapshotService.EnvironmentImpact() {
+
+			@Override
+			public List<AWTDialogUtils.DialogInfo> getNewModalDialogs() {
+				return Collections.emptyList();
+			}
+
+			@Override
+			public String getImageJLog() {
+				return "";
+			}
+
+			@Override
+			public String getSciJavaLog() {
+				return "";
+			}
+
+			@Override
+			public String getConsoleStdout() {
+				return "";
+			}
+
+			@Override
+			public String getConsoleStderr() {
+				return "";
+			}
+
+			@Override
+			public JsonObject toJson() {
+				final JsonObject json = new JsonObject();
+				json.addProperty("pixel_changes", pixelChanges);
+				return json;
+			}
+		};
 	}
 
 	private static EnvironmentSnapshotService.EnvironmentImpact environmentImpactWithStderr(

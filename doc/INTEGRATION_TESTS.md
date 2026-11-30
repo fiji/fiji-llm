@@ -174,7 +174,7 @@ would:
 13. Open a real multi-channel composite image with distinct channel labels,
       LUTs, display ranges, and non-unit spatial calibration. Call
       `fiji_image_details` and `fiji_image_view` for the same `image_id`.
-      Verify that both results have matching `dimensions`, `indexing`,
+      Verify that both results have matching `dimensions`, `index_base`,
       `plane_position`, `channel_index`, `channel_count`, `is_composite`,
       `display_mode`, `channels`, and `spatial_calibration` values. Check that
       channel entries report the expected zero-based `channel_index`, label, active
@@ -388,7 +388,7 @@ Run it only against a disposable Fiji session.
       event thread so no UI action is needed while Fiji is busy.
 
    ```groovy
-   def editor = org.scijava.ui.swing.script.TextEditor.instances.get(0)
+   def editor = org.scijava.ui.swing.script.TextEditor.instances.find { it.isVisible() }
    def panes = []
    def visit
    visit = { component ->

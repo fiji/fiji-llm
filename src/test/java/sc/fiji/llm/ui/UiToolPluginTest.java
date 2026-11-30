@@ -161,6 +161,36 @@ public class UiToolPluginTest {
 		}
 	}
 
+	@Test
+	public void visibleDialogsOmitAnonymousAndHiddenButtons() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		final JDialog[] holder = new JDialog[1];
+		SwingUtilities.invokeAndWait(() -> {
+			final JDialog dialog = new JDialog();
+			dialog.setTitle("Dialog Button Filter Test");
+			final JPanel panel = new JPanel();
+			panel.add(new JButton("OK"));
+			panel.add(new JButton());
+			final JButton hidden = new JButton("Hidden");
+			hidden.setVisible(false);
+			panel.add(hidden);
+			dialog.add(panel);
+			dialog.pack();
+			dialog.setVisible(true);
+			holder[0] = dialog;
+		});
+		try {
+			final AWTDialogUtils.DialogInfo info = AWTDialogUtils.getVisibleDialogs()
+				.stream().filter(d -> "Dialog Button Filter Test".equals(d.getTitle()))
+				.findFirst().orElseThrow();
+			assertEquals(1, info.getButtons().size());
+			assertEquals("OK", info.getButtons().get(0).getText());
+		}
+		finally {
+			SwingUtilities.invokeAndWait(() -> holder[0].dispose());
+		}
+	}
+
 	private static void assertPrivacyDisabled(final List<Content> result) {
 		assertEquals(1, result.size());
 		assertTrue(result.get(0) instanceof TextContent);

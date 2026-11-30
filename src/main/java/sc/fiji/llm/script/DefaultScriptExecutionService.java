@@ -280,7 +280,8 @@ public final class DefaultScriptExecutionService extends AbstractService impleme
 		return execution.textEditor.getExecutingTasks().contains(execution.executer);
 	}
 
-	private void refreshLiveState(final Execution execution) {
+	private synchronized void refreshLiveState(final Execution execution) {
+		if (isTerminal(execution.status)) return;
 		if (execution.textEditor != null && execution.tab != null) {
 			try {
 				execution.logs = readLogs(execution).deltaFrom(execution.logsBefore)
@@ -419,7 +420,6 @@ public final class DefaultScriptExecutionService extends AbstractService impleme
 		final Status status, final String diagnostic, final TextLogs logs)
 	{
 		if (isTerminal(execution.status)) return;
-		execution.status = status;
 		execution.diagnostic = diagnostic;
 		if (logs != null) execution.logs = logs;
 		else if (execution.logs == null && execution.textEditor != null) {
@@ -434,6 +434,7 @@ public final class DefaultScriptExecutionService extends AbstractService impleme
 		if (execution.environmentCapture != null) execution.environment = execution
 			.environmentCapture.finish();
 		executions.complete(execution.runID);
+		execution.status = status;
 		synchronized (execution) {
 			execution.notifyAll();
 		}
@@ -460,9 +461,10 @@ public final class DefaultScriptExecutionService extends AbstractService impleme
 
 		@Override
 		public JsonObject toJson() {
+			final Status status = execution.status;
 			final JsonObject result = new JsonObject();
 			result.addProperty("run_id", execution.runID);
-			result.addProperty("status", execution.status.toString());
+			result.addProperty("status", status.toString());
 			if (waitExpired) result.addProperty("wait_expired", true);
 			result.addProperty("script_id", execution.scriptID.toString());
 			addTextProperty(result, "script_name", execution.scriptName);
@@ -518,16 +520,16 @@ public final class DefaultScriptExecutionService extends AbstractService impleme
 				if (environmentJson.size() > 0) result.add("environment_impact", environmentJson);
 			}
 			addTextProperty(result, "diagnostic", execution.diagnostic);
-			if (execution.status == Status.FINISHED_WITH_ERRORS || execution.status ==
+			if (status == Status.FINISHED_WITH_ERRORS || status ==
 				Status.INFRASTRUCTURE_ERROR)
 			{
 				addGuideRecommendation(result, execution.kind == RunKind.MACRO ?
 					"creating-macros" : "scripting");
 			}
-			if (execution.status == Status.BLOCKED_BY_DIALOG) ToolRecommendationUtils
+			if (status == Status.BLOCKED_BY_DIALOG) ToolRecommendationUtils
 				.addToolRecommendations(result, "fiji_ui_dialog_respond",
 					"fiji_ui_dialog_close");
-			if (waitExpired && execution.status == Status.RUNNING) {
+			if (waitExpired && status == Status.RUNNING) {
 				ToolRecommendationUtils.addToolRecommendations(result, execution.kind ==
 					RunKind.MACRO ? "fiji_macro_run_status" : "fiji_script_run_status");
 			}
@@ -602,9 +604,9 @@ public final class DefaultScriptExecutionService extends AbstractService impleme
 		private ExecutionResult snapshotWith(final Status status,
 			final String diagnostic)
 		{
-			this.status = status;
 			this.diagnostic = diagnostic;
 			if (environmentCapture != null) environment = environmentCapture.finish();
+			this.status = status;
 			return snapshot();
 		}
 	}
