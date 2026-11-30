@@ -37,7 +37,10 @@ Fiji-LLM was developed to help users access Fiji's capabilities through natural-
 ## Table of Contents
 - [Fiji Chat Quick Start](#fiji-chat-quick-start)
 - [MCP Server](#mcp-server)
-  - [VS Code](#vs-code)
+  - [Recommended setup with MCPB and `fiji-mcp`](#recommended-setup-with-mcpb-and-fiji-mcp)
+  - [Manual connection to a running Fiji](#manual-connection-to-a-running-fiji)
+  - [Choosing between MCPB and manual connection](#choosing-between-mcpb-and-manual-connection)
+  - [Bundled agent and workflow skills](#bundled-agent-and-workflow-skills)
 - [User Guide](#user-guide)
   - [Basic Concepts](#basic-concepts)
   - [Supported AI Providers](#supported-ai-providers)
@@ -91,81 +94,79 @@ Fiji-LLM was developed to help users access Fiji's capabilities through natural-
 
 ## MCP Server
 
-### Quick Start
+Fiji exposes its agent tools through a local [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server. External AI clients can inspect images, run commands, edit scripts, and read Fiji guidance using your existing client subscription or local model. Tools marked with `ToolScope.CHAT` stay private to the integrated chat window and are not exposed over MCP.
 
-To use the Fiji LLM tools from an external harness:
-1. From an open Fiji, run `Help > Assistants > Manage Fiji MCP Server...`
-1. Change the port from default 9090 if necessary
-1. Click `Start Server` if it's not already running
-1. Turn on `Launch MCP on Startup`
-1. Add the Fiji MCP server configuration to the harness of your choices
-1. Optionally, use the `Copy` selector appropriate to your use case. If you're not sure how to set this up, the agent in your particular harness application can often help.
+Fiji runs its MCP server over localhost Streamable HTTP at `http://localhost:9090/mcp` by default. You can connect through the recommended `fiji-mcp` bundle or connect manually to an already-open Fiji window.
 
-### Overview
+### Recommended setup with MCPB and `fiji-mcp`
 
-Most LLM tools in Fiji are accessible via an [MCP Server](https://en.wikipedia.org/wiki/Model_Context_Protocol). Tools scoped for integrated chat only are not exposed to external MCP clients. This can allow access to hosted models through external harness applications, potentially bypassing the need for an API key or local model.
+Use the standalone [`fiji-mcp/`](fiji-mcp/README.md) entry point for most setups. It downloads `Fiji-latest` with a bundled JDK, enables the `https://sites.imagej.net/Fiji-chat/` update site, and reuses that installation on later runs. When a client connects, `fiji-mcp` attaches to a running Fiji MCP server if one is open. Otherwise it starts Fiji on demand and forwards MCP messages directly to Fiji's Streamable HTTP server.
 
-The MCP server is tied to a live Fiji application, which is where any tools will execute. When Fiji and the MCP server are running, it can be accessed at `http://localhost:9090/mcp` (using the default port 9090)
+When `fiji-mcp` starts Fiji itself, closing the client sends a graceful **File > Quit** shutdown request so Fiji can prompt about unsaved changes. Agents also receive four supervisor tools outside Fiji's JVM:
 
-In the `Manage Fiji MCP Server...` dialog, the following settings and actions are available
-- **Set Port** (or set preferences key `sc.fiji.mcp.port`)
-- **Start Server**
-- **Launch on startup** (or set preferences key `sc.fiji.mcp.launchOnStartup` to true)
-- **View Tools...**: browse available tools, grouped by category
-- **Copy Connection Details**: Copy the URL, a Claude Code registration command, or a VS Code `mcp.json` configuration, as needed for your environment
+- `fiji_app_status` reports ownership mode (`managed`, `attached`, or `stopped`), installation path, port, PID, and tool count.
+- `fiji_app_restart` gracefully quits and relaunches a managed Fiji instance, then reconnects the MCP session. Use it after applying updates or enabling update sites.
+- `fiji_app_shutdown` requests a graceful **File > Quit** shutdown for a managed Fiji instance.
+- `fiji_headless_run` runs a script or CLI arguments in an isolated headless Fiji subprocess without disturbing the interactive Fiji window.
 
-### VS Code
+#### Install as an MCPB bundle (desktop clients)
 
-You can connect your VS Code LLMs to the Fiji MCP server! This allows your agents to run tasks in a local Fiji. The quickest setup is to open the Command Palette, run `MCP: Add Server`, and follow the guided HTTP-server setup. See the [VS Code MCP server documentation](https://code.visualstudio.com/docs/agent-customization/mcp-servers) for workspace and user configuration details.
+1. Build `fiji-mcp.mcpb` from [`fiji-mcp/`](fiji-mcp/README.md) (`cd fiji-mcp && npm install && npm run mcpb:pack`), or download a release `.mcpb` archive.
+2. Open `fiji-mcp.mcpb` in an MCPB-compatible client such as Claude Desktop.
+3. Leave the optional settings blank to use a managed Fiji installation, enable **Prefer Existing Local Fiji Installation** to search standard OS paths, or enter an existing `Fiji` folder or macOS `Fiji.app` path.
 
-For manual setup, start Fiji, choose `VS Code Config` from the `Copy:` selector in the `Manage Fiji MCP Server...` dialog, and paste the copied configuration into your `.vscode/mcp.json` or user MCP configuration. The copied URL reflects any custom port configured for Fiji.
+Claude Desktop runs `.mcpb` bundles with its built-in Node.js runtime, so you do not need Node.js, Java, or Fiji preinstalled. The first run downloads 540 to 675 MB of `Fiji-latest` and runs Fiji's updater. If your client times out on a slow first download, retry after the cached archive finishes.
 
-In your chat `Configure Tools` dialog, you should see a new `fiji-mcp-server` option that you can toggle on or off.
+#### Run through `npx` (IDE and CLI clients)
 
-You may also want to update your `settings.json` and add:
-```json
-	"chat.mcp.autostart": "newAndOutdated"
-```
+Use `npx` if your client configures stdio MCP servers instead of `.mcpb` bundles. This path requires Node.js 20 or newer.
 
-Because the Fiji MCP server is dynamic, being tied to a running Fiji instance, your agent will receive errors trying to use Fiji tools when Fiji is closed. But this setting should allow it to reconnect when Fiji is running again. It also will restart its MCP connection after the tool definition cache is cleared. If you prefer to manually manage this connection, set `autostart` to `never`.
+1. Optionally pre-provision Fiji in a terminal to watch download progress:
+   ```bash
+   npx -y @fiji/fiji-mcp setup
+   ```
+2. Register `npx -y @fiji/fiji-mcp` as a stdio MCP server in your client's MCP configuration.
 
-You should run `MCP: Reset Tool Caches` any time deployed tools are revised.
+See [`fiji-mcp/README.md`](fiji-mcp/README.md) for CLI flags, environment variables, and client configuration snippets. See [`doc/MCPB_TESTING.md`](doc/MCPB_TESTING.md) for the end-to-end validation checklist.
 
-You can manually check and manage MCP server status with `MCP: List Servers`, as well.
+### Manual connection to a running Fiji
 
-**NB**: Your local Fiji application must be running first for the MCP server to be findable by VS Code. For best results, (re)start the server from `mcp.json` after launching Fiji.
+If you prefer not to install `fiji-mcp`, connect any Streamable HTTP MCP client directly to a running Fiji instance.
 
-### Claude Code
+1. Install Fiji and add the `Fiji-chat` update site as described in [Fiji Chat Quick Start](#fiji-chat-quick-start).
+2. Open Fiji and run **Help > Assistants > Manage Fiji MCP Server...**.
+3. Change **Port Configuration** from `9090` if another local service uses that port. This setting maps to preference key `sc.fiji.mcp.port`.
+4. Click **Start Server** if the server is not running.
+5. Enable **Launch MCP on Startup** if you want Fiji to start the server whenever Fiji opens. This setting maps to preference key `sc.fiji.mcp.launchOnStartup`.
+6. Open the **Copy:** menu to copy **Server URL** (`http://localhost:9090/mcp`), **VS Code Config**, or **Claude Code Command**, then paste the configuration into your client.
 
-Claude Code can register the running Fiji server from a terminal, or in a local `.mcp.json`, or `~/.claude.json`. See the [Claude Code MCP documentation](https://code.claude.com/docs/en/mcp) for HTTP server setup, configuration scopes, and server management.
+Click **View Tools...** in the dialog to inspect the tools exposed by the running server.
 
-#### Custom Agent and Skill
+When using a manual HTTP connection, start Fiji before connecting your client. After updating plugins or revising tools, refresh your client's tool cache (for example, run **MCP: Reset Tool Caches** in VS Code) and reconnect.
 
-This repository includes a VS Code agent and Fiji workflow skills in
-`.github`, where VS Code can discover project-scoped customizations when this
-repository is opened:
+### Choosing between MCPB and manual connection
+
+| Aspect | MCPB and `fiji-mcp` (recommended) | Manual HTTP connection |
+|---|---|---|
+| Fiji and `Fiji-chat` setup | Automated on first run and reused afterward. | You install Fiji and add `Fiji-chat` manually. |
+| Starting and stopping Fiji | Launches Fiji on demand, attaches if already open, and sends graceful **File > Quit** on exit for managed instances. | You open and close Fiji yourself. Tool calls fail while Fiji is closed. |
+| Restarting for updates and headless runs | Provides `fiji_app_restart`, `fiji_app_shutdown`, and `fiji_headless_run`. | Not available. Restart Fiji manually and run headless CLI commands separately. |
+| Extra components | Requires the `.mcpb` bundle, or Node.js 20 or newer for `npx`, and downloads 540 to 675 MB on first managed setup. | No wrapper package or Node.js required. Connects straight to `http://localhost:9090/mcp`. |
+| Existing custom Fiji installations | Supported through the optional `Fiji` path setting or **Prefer Existing Local Fiji Installation** auto-discovery. Checks for Java 17+ compatibility and never modifies your installation without opt-in. | Uses your active Fiji window and installed update sites directly. |
+
+### Bundled agent and workflow skills
+
+This repository includes an MCP agent definition and workflow skills in `.github/` for clients that discover project-scoped customizations, such as VS Code:
 
 - [`.github/agents/fiji-mcp.agent.md`](.github/agents/fiji-mcp.agent.md)
 - [`.github/skills/fiji-script-workflow/`](.github/skills/fiji-script-workflow/)
 - [`.github/skills/fiji-macro-workflow/`](.github/skills/fiji-macro-workflow/)
 - [`.github/skills/provider-health-review/`](.github/skills/provider-health-review/)
 
-Discovery makes the agent and skill available to this workspace; it does not
-automatically select the agent or load the skill for every conversation.
+To use these customizations outside this repository in VS Code, symlink them to your user-level discovery paths, or copy them when symlinks are unavailable:
 
-For personal use across workspaces, prefer symlinking these project files into
-the VS Code user-level discovery paths:
-
-- `.github/agents/fiji-mcp.agent.md` -> `<VS Code user profile>/prompts/fiji-mcp.agent.md`
-- `.github/skills/fiji-script-workflow/` -> `~/.copilot/skills/fiji-script-workflow/`
-- `.github/skills/fiji-macro-workflow/` -> `~/.copilot/skills/fiji-macro-workflow/`
-- `.github/skills/provider-health-review/` -> `~/.copilot/skills/provider-health-review/`
-
-Prefer symlinking these destinations to the files in this checkout when the
-platform supports it, so updates are picked up immediately. Copy the files when
-symlinking is unavailable. The skills guide Fiji script and macro authoring,
-execution, diagnosis, repair, verification, and hosted provider health review
-workflows.
+- `.github/agents/fiji-mcp.agent.md` to `<VS Code user profile>/prompts/fiji-mcp.agent.md`
+- `.github/skills/<skill-name>/` to `~/.copilot/skills/<skill-name>/`
 
 ## User Guide
 
@@ -349,6 +350,7 @@ coding agent so integration tests are run deliberately.
 
 Related human-facing evaluation material:
 
+- [MCPB and Launcher Testing Guide](doc/MCPB_TESTING.md) for standalone `fiji-mcp` provisioning, lifecycle, and `.mcpb` verification.
 - [Prompt Suite](doc/PROMPT_SUITE.md) for exploratory Fiji-aware prompts.
 - [Guidance Evaluation](doc/GUIDANCE_EVALUATION.md) for structured guidance
   retrieval and workflow evaluation.

@@ -34,3 +34,9 @@ architecture.
   safeguards.
 - Do not embed model-specific assumptions in tool implementations.
 - `AiToolPlugin` implementations are the single source of tools, but can have distinct views through MCP or integrated chat.
+
+## Installing the MCP Server
+- If the user wants to connect Fiji's MCP server to their local IDE or client, read `fiji-mcp/README.md` (and the `MCP Server` section of `README.md` for manual HTTP tradeoffs and bundled `.github/` agent/skills) and pick the installation option that fits their client (`.mcpb` bundle, stdio wrapper from a local `fiji-mcp/` build or published `npx`, or manual direct HTTP).
+- Before editing client configuration, interview the user on the key decision points:
+  - **Fiji installation**: wrap an existing Java 17+ `Fiji-latest` install (`--fiji-dir` or `--prefer-existing`; run `status` first to inspect detected installs) vs. download a managed fresh copy (~540-675 MB). If wrapping an existing install without `Fiji-chat`, ask whether to opt into `--auto-install-plugin` instead of modifying it silently.
+  - **Client and runtime options**: project-scoped vs. user-global MCP config, custom `--port` (default `9090`), extra Fiji flags (e.g. `--mem=4g`), running `setup` up front to avoid first-download client timeouts, and whether to link the bundled `.github/agents/` and `.github/skills/`.

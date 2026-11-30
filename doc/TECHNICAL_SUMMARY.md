@@ -208,6 +208,10 @@ This self-loopback MCP pattern allows the same tools to be accessed by external 
 
 MCP registration excludes tools with the `CHAT` scope. Those tools remain available to the integrated assistant through `AiToolService` but are not exposed to external clients.
 
+`DefaultMCPService` also honors per-launch JVM system property and environment variable overrides (`sc.fiji.mcp.launchOnStartup` / `FIJI_MCP_LAUNCH_ON_STARTUP`, `sc.fiji.mcp.port` / `FIJI_MCP_PORT`, and `sc.fiji.mcp.controlToken` / `FIJI_MCP_CONTROL_TOKEN`) without mutating saved `PrefService` preferences. The loopback Jetty server exposes a read-only `GET /health` readiness endpoint and a token-authenticated `POST /shutdown` endpoint that triggers Fiji's graceful `File > Quit` path (`IJ1Helper.appQuit()` in legacy mode or `AppEventService.quit()`) only when a control token was configured at launch.
+
+The standalone external launcher in [`fiji-mcp/`](../fiji-mcp/README.md) (Node.js/TypeScript, packaged as both `@fiji/fiji-mcp` and a cross-platform `.mcpb` bundle) provisions `Fiji-latest` with the `Fiji-chat` update site, attaches to an already-running Fiji or spawns a managed one with those overrides, forwards interactive Fiji tools directly over localhost Streamable HTTP without duplicating schemas, and adds supervisor meta-tools (`fiji_app_status`, `fiji_app_restart`, `fiji_app_shutdown`, and `fiji_headless_run`).
+
 The MCP server instructions retain only MCP and live-session behavior and
 direct clients to read the shared `onboarding` guidance document for
 unfamiliar Fiji workflows. The integrated chat system message uses the same

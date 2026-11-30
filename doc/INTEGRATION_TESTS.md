@@ -2,7 +2,10 @@
 
 This is the repeatable live regression checklist for script and ImageJ macro
 execution through Fiji-LLM. These are integration tests: run them against a
-live Fiji instance with the Script Editor and MCP tools available.
+live Fiji instance with the Script Editor and MCP tools available. For testing
+the standalone external `fiji-mcp` launcher and `.mcpb` bundle (provisioning,
+cached reuse, attach mode, graceful restart/shutdown, and headless runs), see
+[MCPB_TESTING.md](MCPB_TESTING.md).
 
 ## Test Setup
 
