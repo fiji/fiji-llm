@@ -31,15 +31,19 @@ package sc.fiji.llm.mcp;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 import org.eclipse.jetty.server.Connector;
 import org.eclipse.jetty.server.Server;
@@ -48,11 +52,14 @@ import org.eclipse.jetty.servlet.FilterHolder;
 import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.eclipse.jetty.servlet.ServletHolder;
 import org.scijava.log.LogService;
+import org.scijava.platform.AppEventService;
 import org.scijava.plugin.Parameter;
 import org.scijava.plugin.Plugin;
 import org.scijava.prefs.PrefService;
 import org.scijava.service.AbstractService;
 import org.scijava.service.Service;
+
+import com.google.gson.JsonObject;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
@@ -88,8 +95,12 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import net.imagej.legacy.IJ1Helper;
+import net.imagej.legacy.LegacyService;
+import sc.fiji.llm.data.ImageJ1HelperService;
 import sc.fiji.llm.guidance.GuidancePromptFragments;
 import sc.fiji.llm.tools.AiToolService;
 import sc.fiji.llm.tools.ToolScope;
@@ -109,9 +120,12 @@ public class DefaultMCPService extends AbstractService implements MCPService
 	private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(3);
 	private static final Duration RESTART_DELAY = Duration.ofSeconds(1);
 	private static final Duration SERVER_POLL_INTERVAL = Duration.ofMillis(100);
+	private static final long GRACEFUL_SHUTDOWN_DISPATCH_DELAY_MS = 50;
 	private static final int MAX_RESTART_ATTEMPTS = 3;
 	private static final String LOOPBACK_HOST = "127.0.0.1";
+	private static final String FIJI_MCP_SERVER_NAME = "fiji-mcp-server";
 	private static final String FIJI_MCP_VERSION = "0.1.0";
+	private static final String BEARER_PREFIX = "Bearer ";
 	private static final String MCP_INSTRUCTIONS =
 		"""
 This server exposes tools for inspecting and interacting with a live Fiji/ImageJ image analysis application.
@@ -146,6 +160,15 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 	@Parameter
 	private AiToolService aiToolService;
 
+	@Parameter(required = false)
+	private ImageJ1HelperService imageJ1HelperService;
+
+	@Parameter(required = false)
+	private LegacyService legacyService;
+
+	@Parameter(required = false)
+	private AppEventService appEventService;
+
 	private volatile Server jettyServer;
 	private volatile Thread serverThread;
 	private volatile int toolCount = 0;
@@ -154,6 +177,17 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 	private final AtomicBoolean disposed = new AtomicBoolean(false);
 	private final AtomicBoolean stopServer = new AtomicBoolean(false);
 	private CountDownLatch serverReady;
+	private Function<String, String> envReader = System::getenv;
+	private Runnable shutdownHandler = this::requestApplicationShutdown;
+
+	void setEnvReader(final Function<String, String> envReader) {
+		this.envReader = envReader == null ? System::getenv : envReader;
+	}
+
+	void setShutdownHandler(final Runnable shutdownHandler) {
+		this.shutdownHandler = shutdownHandler == null
+			? this::requestApplicationShutdown : shutdownHandler;
+	}
 
 	@Override
 	public synchronized void startServer() {
@@ -191,18 +225,70 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 				}
 			}
 		}
+		return resolveConfiguredPort();
+	}
+
+	private int resolveConfiguredPort() {
+		final String override = readLaunchOverride(MCPService.PORT_KEY,
+			MCPService.PORT_ENV);
+		if (override != null) {
+			return parsePort(override);
+		}
 		return prefService.getInt(MCPService.class, MCPService.PORT_KEY,
 			MCPService.DEFAULT_PORT);
 	}
 
-	/**
-	 * Gets whether the MCP server should launch on startup.
-	 *
-	 * @return true if server should launch automatically, false otherwise
-	 */
 	private boolean launchOnStartup() {
+		final String override = readLaunchOverride(MCPService.LAUNCH_ON_START_KEY,
+			MCPService.LAUNCH_ON_START_ENV);
+		if (override != null) {
+			return parseBooleanOverride(override, MCPService.LAUNCH_ON_START_KEY);
+		}
 		return prefService.getBoolean(MCPService.class, MCPService.LAUNCH_ON_START_KEY,
 			MCPService.DEFAULT_LAUNCH_ON_START);
+	}
+
+	private String resolveControlToken() {
+		return readLaunchOverride(MCPService.CONTROL_TOKEN_KEY,
+			MCPService.CONTROL_TOKEN_ENV);
+	}
+
+	private String readLaunchOverride(final String propertyKey,
+		final String envKey)
+	{
+		final String propertyValue = System.getProperty(propertyKey);
+		if (propertyValue != null && !propertyValue.isBlank()) {
+			return propertyValue.trim();
+		}
+		final String envValue = envReader.apply(envKey);
+		if (envValue != null && !envValue.isBlank()) {
+			return envValue.trim();
+		}
+		return null;
+	}
+
+	private static int parsePort(final String rawPort) {
+		try {
+			final int parsed = Integer.parseInt(rawPort);
+			if (parsed < 0 || parsed > 65535) {
+				throw new IllegalArgumentException("MCP port override out of range " +
+					"(expected 0-65535): " + rawPort);
+			}
+			return parsed;
+		}
+		catch (final NumberFormatException e) {
+			throw new IllegalArgumentException("Invalid MCP port override: " +
+				rawPort, e);
+		}
+	}
+
+	private static boolean parseBooleanOverride(final String rawValue,
+		final String key)
+	{
+		if ("true".equalsIgnoreCase(rawValue)) return true;
+		if ("false".equalsIgnoreCase(rawValue)) return false;
+		throw new IllegalArgumentException("Invalid boolean override for " + key +
+			": " + rawValue + " (expected true or false)");
 	}
 
 	/**
@@ -398,7 +484,7 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 
 		// Create MCP server with tools support
 		final McpSyncServer mcpServer = McpServer.sync(transportServlet)
-			.serverInfo("fiji-mcp-server", FIJI_MCP_VERSION)
+			.serverInfo(FIJI_MCP_SERVER_NAME, FIJI_MCP_VERSION)
 			.instructions(buildMCPInstructions())
 			.capabilities(ServerCapabilities.builder()
 				.tools(true)
@@ -417,10 +503,14 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 		context.setContextPath("/");
 		jettyServer.setHandler(context);
 
-		// Register the MCP servlet
 		final ServletHolder holder = new ServletHolder(transportServlet);
 		holder.setAsyncSupported(true);
 		context.addServlet(holder, "/mcp/*");
+		final String controlToken = resolveControlToken();
+		context.addServlet(new ServletHolder(new HealthServlet(controlToken != null)),
+			MCPService.HEALTH_ENDPOINT);
+		context.addServlet(new ServletHolder(new ShutdownServlet(controlToken)),
+			MCPService.SHUTDOWN_ENDPOINT);
 		final FilterHolder originFilter = new FilterHolder(new OriginValidationFilter());
 		originFilter.setAsyncSupported(true);
 		context.addFilter(originFilter, "/*", EnumSet.of(DispatcherType.REQUEST));
@@ -448,11 +538,11 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 			logService.debug("MCP server started with " + tools.size() + " tools");
 
 			// Signal that the server is ready for client connections
-			if (serverReady != null) {
-				serverReady.countDown();
-			}
 			if (!disposed.get()) {
 				initialized.set(true);
+			}
+			if (serverReady != null) {
+				serverReady.countDown();
 			}
 
 			// Keep server running until stop is requested
@@ -491,6 +581,136 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 	private String buildMCPInstructions()
 	{
 		return MCP_INSTRUCTIONS;
+	}
+
+	/**
+	 * Dispatches graceful application shutdown on a background thread after a
+	 * brief delay so Jetty finishes flushing the HTTP 202 response first.
+	 */
+	private void dispatchGracefulShutdown() {
+		final Thread thread = new Thread(() -> {
+			try {
+				Thread.sleep(GRACEFUL_SHUTDOWN_DISPATCH_DELAY_MS);
+			}
+			catch (final InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return;
+			}
+			try {
+				shutdownHandler.run();
+			}
+			catch (final RuntimeException e) {
+				logService.error("Failed to dispatch graceful Fiji shutdown", e);
+			}
+		}, "MCP-Graceful-Shutdown");
+		thread.setDaemon(true);
+		thread.start();
+	}
+
+	/**
+	 * Triggers Fiji's normal File > Quit path so dirty images or scripts can
+	 * prompt and SciJava services dispose cleanly without calling System.exit.
+	 */
+	private void requestApplicationShutdown() {
+		if (imageJ1HelperService != null && legacyService != null &&
+			legacyService.isLegacyMode())
+		{
+			final Optional<IJ1Helper> helper = imageJ1HelperService.getIJ1Helper();
+			if (helper.isPresent()) {
+				logService.debug("Requesting graceful ImageJ1/Fiji quit via IJ1Helper");
+				helper.get().appQuit();
+				return;
+			}
+		}
+		if (appEventService != null) {
+			logService.debug("Requesting graceful application quit via AppEventService");
+			appEventService.quit();
+			return;
+		}
+		logService.debug("No application quit service available; disposing MCPService");
+		dispose();
+	}
+
+	private static void writeJsonResponse(final HttpServletResponse response,
+		final int statusCode, final JsonObject body) throws IOException
+	{
+		response.setStatus(statusCode);
+		response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+		response.setContentType("application/json");
+		response.setHeader("Cache-Control", "no-store");
+		response.getWriter().write(body.toString());
+	}
+
+	private final class HealthServlet extends HttpServlet {
+
+		private static final long serialVersionUID = 1L;
+		private final boolean managed;
+
+		private HealthServlet(final boolean managed) {
+			this.managed = managed;
+		}
+
+		@Override
+		protected void doGet(final HttpServletRequest request,
+			final HttpServletResponse response) throws IOException
+		{
+			final JsonObject body = new JsonObject();
+			body.addProperty("server", FIJI_MCP_SERVER_NAME);
+			body.addProperty("version", FIJI_MCP_VERSION);
+			body.addProperty("ready", isServerRunning());
+			body.addProperty("port", getServerPort());
+			body.addProperty("tools", getToolCount());
+			body.addProperty("pid", ProcessHandle.current().pid());
+			body.addProperty("managed", managed);
+			writeJsonResponse(response, HttpServletResponse.SC_OK, body);
+		}
+	}
+
+	private final class ShutdownServlet extends HttpServlet {
+
+		private static final long serialVersionUID = 1L;
+		private final byte[] expectedTokenBytes;
+
+		private ShutdownServlet(final String controlToken) {
+			this.expectedTokenBytes = controlToken == null ? null
+				: controlToken.getBytes(StandardCharsets.UTF_8);
+		}
+
+		@Override
+		protected void doPost(final HttpServletRequest request,
+			final HttpServletResponse response) throws IOException
+		{
+			if (expectedTokenBytes == null) {
+				final JsonObject error = new JsonObject();
+				error.addProperty("error",
+					"Managed shutdown is not enabled for this Fiji instance");
+				writeJsonResponse(response, HttpServletResponse.SC_FORBIDDEN, error);
+				return;
+			}
+
+			final String authHeader = request.getHeader("Authorization");
+			if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
+				final JsonObject error = new JsonObject();
+				error.addProperty("error", "Missing Bearer control token");
+				writeJsonResponse(response, HttpServletResponse.SC_UNAUTHORIZED, error);
+				return;
+			}
+
+			final byte[] suppliedBytes = authHeader.substring(BEARER_PREFIX.length())
+				.getBytes(StandardCharsets.UTF_8);
+			if (!MessageDigest.isEqual(expectedTokenBytes, suppliedBytes)) {
+				final JsonObject error = new JsonObject();
+				error.addProperty("error", "Invalid control token");
+				writeJsonResponse(response, HttpServletResponse.SC_UNAUTHORIZED, error);
+				return;
+			}
+
+			final JsonObject body = new JsonObject();
+			body.addProperty("status", "shutdown_requested");
+			writeJsonResponse(response, HttpServletResponse.SC_ACCEPTED, body);
+			response.flushBuffer();
+			dispatchGracefulShutdown();
+		}
 	}
 
 	private static class OriginValidationFilter implements Filter

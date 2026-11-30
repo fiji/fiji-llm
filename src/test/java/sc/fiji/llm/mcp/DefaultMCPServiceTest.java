@@ -41,7 +41,13 @@ import java.io.PrintWriter;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.net.Socket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -56,6 +62,9 @@ import org.scijava.log.AbstractLogService;
 import org.scijava.log.LogLevel;
 import org.scijava.log.LogMessage;
 import org.scijava.prefs.PrefService;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import dev.langchain4j.agent.tool.ToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -235,6 +244,150 @@ public class DefaultMCPServiceTest {
 		// Then: the server should expose the discovered tools
 		assertTrue(mcpService.isServerRunning());
 		assertTrue(mcpService.getToolCount() > 0);
+	}
+
+	@Test
+	public void testHealthEndpointReportsUnmanagedServer() throws Exception {
+		((DefaultMCPService) mcpService).setEnvReader(key -> null);
+		startMcpServer();
+
+		final HttpResponse<String> response = httpGet(MCPService.HEALTH_ENDPOINT);
+		assertEquals(200, response.statusCode());
+		final JsonObject json = JsonParser.parseString(response.body())
+			.getAsJsonObject();
+		assertEquals("fiji-mcp-server", json.get("server").getAsString());
+		assertTrue(json.get("ready").getAsBoolean());
+		assertEquals(testPort, json.get("port").getAsInt());
+		assertEquals(mcpService.getToolCount(), json.get("tools").getAsInt());
+		assertTrue(json.get("pid").getAsLong() > 0);
+		assertFalse(json.get("managed").getAsBoolean());
+	}
+
+	@Test
+	public void testShutdownForbiddenWhenUnmanaged() throws Exception {
+		final DefaultMCPService service = (DefaultMCPService) mcpService;
+		service.setEnvReader(key -> null);
+		final AtomicInteger shutdownCalls = new AtomicInteger();
+		service.setShutdownHandler(shutdownCalls::incrementAndGet);
+		startMcpServer();
+
+		final HttpResponse<String> response = httpPost(MCPService.SHUTDOWN_ENDPOINT,
+			null);
+		assertEquals(403, response.statusCode());
+		assertEquals(0, shutdownCalls.get());
+	}
+
+	@Test
+	public void testShutdownRequiresValidControlTokenAndDispatchesGracefully()
+		throws Exception
+	{
+		final String token = "secret-control-token-123";
+		final DefaultMCPService service = (DefaultMCPService) mcpService;
+		service.setEnvReader(key -> MCPService.CONTROL_TOKEN_ENV.equals(key) ? token
+			: null);
+		final CountDownLatch shutdownInvoked = new CountDownLatch(1);
+		service.setShutdownHandler(shutdownInvoked::countDown);
+		startMcpServer();
+
+		final HttpResponse<String> health = httpGet(MCPService.HEALTH_ENDPOINT);
+		assertEquals(200, health.statusCode());
+		assertTrue(JsonParser.parseString(health.body()).getAsJsonObject()
+			.get("managed").getAsBoolean());
+		assertFalse(health.body().contains(token));
+
+		assertEquals(401, httpPost(MCPService.SHUTDOWN_ENDPOINT, null).statusCode());
+		assertEquals(401, httpPost(MCPService.SHUTDOWN_ENDPOINT, "Bearer wrong")
+			.statusCode());
+		assertEquals(1, shutdownInvoked.getCount());
+
+		final HttpResponse<String> accepted = httpPost(MCPService.SHUTDOWN_ENDPOINT,
+			"Bearer " + token);
+		assertEquals(202, accepted.statusCode());
+		assertTrue(shutdownInvoked.await(5, TimeUnit.SECONDS));
+	}
+
+	@Test
+	public void testLaunchOnStartupEnvOverrideStartsServerWithoutMutatingPrefs() {
+		final DefaultMCPService service = (DefaultMCPService) mcpService;
+		prefService.put(MCPService.class, MCPService.LAUNCH_ON_START_KEY, false);
+		service.setEnvReader(Map.of(
+			MCPService.LAUNCH_ON_START_ENV, "true",
+			MCPService.PORT_ENV, "0"
+		)::get);
+
+		service.initialize();
+
+		assertTrue(service.isServerRunning());
+		assertTrue(service.getServerPort() > 0);
+		assertFalse(prefService.getBoolean(MCPService.class,
+			MCPService.LAUNCH_ON_START_KEY, false));
+	}
+
+	@Test
+	public void testSystemPropertyOverridesEnvAndRejectsInvalidValues() {
+		final DefaultMCPService service = (DefaultMCPService) mcpService;
+		service.setEnvReader(Map.of(MCPService.PORT_ENV, "12345")::get);
+		final String previousPortProp = System.getProperty(MCPService.PORT_KEY);
+		final String previousLaunchProp = System.getProperty(
+			MCPService.LAUNCH_ON_START_KEY);
+		try {
+			System.setProperty(MCPService.PORT_KEY, "0");
+			assertEquals(0, service.getServerPort());
+
+			System.setProperty(MCPService.PORT_KEY, "99999");
+			boolean portFailed = false;
+			try {
+				service.getServerPort();
+			}
+			catch (final IllegalArgumentException expected) {
+				portFailed = true;
+			}
+			assertTrue(portFailed);
+
+			System.setProperty(MCPService.PORT_KEY, "0");
+			System.setProperty(MCPService.LAUNCH_ON_START_KEY, "maybe");
+			boolean launchFailed = false;
+			try {
+				service.initialize();
+			}
+			catch (final IllegalArgumentException expected) {
+				launchFailed = true;
+			}
+			assertTrue(launchFailed);
+		}
+		finally {
+			restoreProperty(MCPService.PORT_KEY, previousPortProp);
+			restoreProperty(MCPService.LAUNCH_ON_START_KEY, previousLaunchProp);
+		}
+	}
+
+	private static void restoreProperty(final String key, final String previous) {
+		if (previous == null) {
+			System.clearProperty(key);
+		}
+		else {
+			System.setProperty(key, previous);
+		}
+	}
+
+	private HttpResponse<String> httpGet(final String path) throws Exception {
+		final HttpRequest request = HttpRequest.newBuilder(
+			URI.create("http://127.0.0.1:" + testPort + path)).GET().build();
+		return HttpClient.newHttpClient().send(request,
+			HttpResponse.BodyHandlers.ofString());
+	}
+
+	private HttpResponse<String> httpPost(final String path,
+		final String authorization) throws Exception
+	{
+		final HttpRequest.Builder builder = HttpRequest.newBuilder(
+			URI.create("http://127.0.0.1:" + testPort + path))
+			.POST(HttpRequest.BodyPublishers.noBody());
+		if (authorization != null) {
+			builder.header("Authorization", authorization);
+		}
+		return HttpClient.newHttpClient().send(builder.build(),
+			HttpResponse.BodyHandlers.ofString());
 	}
 
 	private void startMcpServer() {

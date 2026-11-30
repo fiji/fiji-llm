@@ -48,6 +48,11 @@ public interface MCPService extends ImageJService {
 	String PORT_KEY = "sc.fiji.mcp.port";
 
 	/**
+	 * Environment variable override for the MCP server port configuration.
+	 */
+	String PORT_ENV = "FIJI_MCP_PORT";
+
+	/**
 	 * Default port for the MCP server.
 	 */
 	int DEFAULT_PORT = 9090;
@@ -58,9 +63,34 @@ public interface MCPService extends ImageJService {
 	String LAUNCH_ON_START_KEY = "sc.fiji.mcp.launchOnStartup";
 
 	/**
+	 * Environment variable override for the MCP launch on startup setting.
+	 */
+	String LAUNCH_ON_START_ENV = "FIJI_MCP_LAUNCH_ON_STARTUP";
+
+	/**
 	 * Default value for launch on startup (false).
 	 */
 	boolean DEFAULT_LAUNCH_ON_START = false;
+
+	/**
+	 * System property key for the per-launch managed shutdown control token.
+	 */
+	String CONTROL_TOKEN_KEY = "sc.fiji.mcp.controlToken";
+
+	/**
+	 * Environment variable for the per-launch managed shutdown control token.
+	 */
+	String CONTROL_TOKEN_ENV = "FIJI_MCP_CONTROL_TOKEN";
+
+	/**
+	 * Loopback HTTP path for server readiness and identity checks.
+	 */
+	String HEALTH_ENDPOINT = "/health";
+
+	/**
+	 * Loopback HTTP path for token-authenticated graceful application shutdown.
+	 */
+	String SHUTDOWN_ENDPOINT = "/shutdown";
 
 	/**
 	 * Starts the MCP server if it is not already running.
