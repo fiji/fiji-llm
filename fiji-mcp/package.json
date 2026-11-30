@@ -1,0 +1,51 @@
+{
+  "name": "@fiji/fiji-mcp",
+  "version": "0.1.0",
+  "description": "Self-contained MCP entry point that provisions Fiji with Fiji-chat, manages the Fiji process lifecycle, and bridges MCP clients to Fiji's Streamable HTTP MCP server.",
+  "license": "BSD-2-Clause",
+  "type": "module",
+  "bin": {
+    "fiji-mcp": "./dist/fiji-mcp.mjs"
+  },
+  "files": [
+    "dist/fiji-mcp.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fiji/fiji-llm.git",
+    "directory": "fiji-mcp"
+  },
+  "keywords": [
+    "fiji",
+    "imagej",
+    "mcp",
+    "mcpb",
+    "model-context-protocol",
+    "bioimage-analysis"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js",
+    "mcpb:stage": "npm run build && node scripts/stage-mcpb.mjs",
+    "mcpb:validate": "npm run mcpb:stage && mcpb validate .mcpb-stage/manifest.json",
+    "mcpb:pack": "npm run mcpb:stage && mcpb validate .mcpb-stage/manifest.json && mcpb pack .mcpb-stage fiji-mcp.mcpb",
+    "clean": "node -e \"import('node:fs').then(fs => { for (const p of ['dist', '.test-dist', '.mcpb-stage', 'fiji-mcp.mcpb']) fs.rmSync(p, { recursive: true, force: true }); })\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "yauzl": "^3.2.0"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.0.0",
+    "@types/node": "^22.15.0",
+    "@types/yauzl": "^2.10.3",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}

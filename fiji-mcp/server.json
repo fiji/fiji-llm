@@ -1,0 +1,38 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "sc.fiji/fiji-mcp",
+  "description": "Self-contained MCP entry point that provisions Fiji with Fiji-chat and bridges MCP clients to Fiji's Streamable HTTP MCP server.",
+  "repository": {
+    "url": "https://github.com/fiji/fiji-llm",
+    "source": "github",
+    "subfolder": "fiji-mcp"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@fiji/fiji-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "FIJI_MCP_FIJI_DIR",
+          "description": "Optional path to an existing Fiji-latest folder or macOS Fiji.app bundle.",
+          "isRequired": false
+        },
+        {
+          "name": "FIJI_MCP_PREFER_EXISTING",
+          "description": "Set to true to search standard OS paths and PATH for a compatible local Fiji before downloading.",
+          "isRequired": false
+        },
+        {
+          "name": "FIJI_MCP_PORT",
+          "description": "Localhost port for Fiji's Streamable HTTP MCP server (default: 9090).",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

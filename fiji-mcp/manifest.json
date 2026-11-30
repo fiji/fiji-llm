@@ -1,0 +1,112 @@
+{
+  "manifest_version": "0.4",
+  "name": "fiji-mcp",
+  "display_name": "Fiji MCP",
+  "version": "0.1.0",
+  "description": "Provisions and connects Fiji (ImageJ) to MCP clients via Fiji's local Streamable HTTP MCP server.",
+  "long_description": "Self-contained MCP entry point for Fiji. Automatically downloads Fiji-latest with a bundled JDK and installs the Fiji-chat update site on first run, reuses the provisioned installation on subsequent runs, attaches to an already-running Fiji MCP server when present, supports graceful File > Quit shutdown and restart for managed instances, and exposes headless Fiji script execution.",
+  "author": {
+    "name": "Fiji developers",
+    "url": "https://fiji.sc/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fiji/fiji-llm.git"
+  },
+  "homepage": "https://fiji.sc/",
+  "documentation": "https://github.com/fiji/fiji-llm#mcp-server",
+  "support": "https://forum.image.sc/tag/llm",
+  "icon": "icon.png",
+  "license": "BSD-2-Clause",
+  "server": {
+    "type": "node",
+    "entry_point": "server/fiji-mcp.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/fiji-mcp.mjs"
+      ],
+      "env": {
+        "FIJI_MCP_FIJI_DIR": "${user_config.fiji_dir}",
+        "FIJI_MCP_PREFER_EXISTING": "${user_config.prefer_existing_fiji}",
+        "FIJI_MCP_PORT": "${user_config.port}",
+        "FIJI_MCP_AUTO_INSTALL_PLUGIN": "${user_config.auto_install_plugin}",
+        "FIJI_MCP_EXTRA_ARGS": "${user_config.extra_args}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "fiji_app_status",
+      "description": "Inspect the status and ownership mode of the Fiji application managed or attached by fiji-mcp."
+    },
+    {
+      "name": "fiji_app_restart",
+      "description": "Gracefully quit and relaunch the managed Fiji instance, then reconnect the MCP session."
+    },
+    {
+      "name": "fiji_app_shutdown",
+      "description": "Request graceful shutdown (File > Quit) of the managed Fiji instance."
+    },
+    {
+      "name": "fiji_headless_run",
+      "description": "Run Fiji in an isolated headless subprocess to execute a script or CLI arguments."
+    }
+  ],
+  "tools_generated": true,
+  "keywords": [
+    "fiji",
+    "imagej",
+    "bioimage-analysis",
+    "microscopy",
+    "mcp"
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  },
+  "user_config": {
+    "fiji_dir": {
+      "type": "directory",
+      "title": "Existing Fiji Directory (Optional)",
+      "description": "Path to an existing Fiji-latest folder or macOS Fiji.app bundle. Leave empty to use auto-discovery (when enabled below) or a managed Fiji installation.",
+      "required": false
+    },
+    "prefer_existing_fiji": {
+      "type": "boolean",
+      "title": "Prefer Existing Local Fiji Installation",
+      "description": "Search standard OS install folders and PATH for a compatible local Fiji-latest installation before downloading a managed copy.",
+      "default": false,
+      "required": false
+    },
+    "port": {
+      "type": "number",
+      "title": "Fiji MCP Port",
+      "description": "Localhost port used by Fiji's Streamable HTTP MCP server.",
+      "default": 9090,
+      "min": 1,
+      "max": 65535,
+      "required": false
+    },
+    "auto_install_plugin": {
+      "type": "boolean",
+      "title": "Auto-Install Fiji-chat into Existing Fiji",
+      "description": "Allow fiji-mcp to add and sync the Fiji-chat update site into an existing local Fiji installation.",
+      "default": false,
+      "required": false
+    },
+    "extra_args": {
+      "type": "string",
+      "title": "Extra Fiji Launcher Arguments",
+      "description": "Optional arguments passed when launching Fiji (for example: --mem=4g).",
+      "default": "",
+      "required": false
+    }
+  }
+}

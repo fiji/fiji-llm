@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.test-dist/
+.tsc-out/
+.mcpb-stage/
+*.mcpb
+*.log

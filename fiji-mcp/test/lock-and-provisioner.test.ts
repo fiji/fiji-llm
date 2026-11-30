@@ -1,0 +1,383 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { parseConfig } from "../src/config.js";
+import { withFileLock } from "../src/lock.js";
+import type { FijiPlatformSpec } from "../src/platform.js";
+import { ensureFijiProvisioned, extractZipSecurely } from "../src/provisioner.js";
+import type { Logger } from "../src/types.js";
+
+const silentLogger: Logger = {
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+};
+
+function buildZipBuffer(entries: Array<{ name: string; content: string | Buffer }>): Buffer {
+  const localParts: Buffer[] = [];
+  const centralParts: Buffer[] = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBytes = Buffer.from(entry.name, "utf8");
+    const dataBytes = Buffer.isBuffer(entry.content)
+      ? entry.content
+      : Buffer.from(entry.content, "utf8");
+    const crc = crc32(dataBytes);
+
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(0, 6);
+    localHeader.writeUInt16LE(0, 8);
+    localHeader.writeUInt16LE(0, 10);
+    localHeader.writeUInt16LE(0, 12);
+    localHeader.writeUInt32LE(crc >>> 0, 14);
+    localHeader.writeUInt32LE(dataBytes.length, 18);
+    localHeader.writeUInt32LE(dataBytes.length, 22);
+    localHeader.writeUInt16LE(nameBytes.length, 26);
+    localHeader.writeUInt16LE(0, 28);
+
+    localParts.push(localHeader, nameBytes, dataBytes);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0);
+    centralHeader.writeUInt16LE(0x031e, 4);
+    centralHeader.writeUInt16LE(20, 6);
+    centralHeader.writeUInt16LE(0, 8);
+    centralHeader.writeUInt16LE(0, 10);
+    centralHeader.writeUInt16LE(0, 12);
+    centralHeader.writeUInt16LE(0, 14);
+    centralHeader.writeUInt32LE(crc >>> 0, 16);
+    centralHeader.writeUInt32LE(dataBytes.length, 20);
+    centralHeader.writeUInt32LE(dataBytes.length, 24);
+    centralHeader.writeUInt16LE(nameBytes.length, 28);
+    centralHeader.writeUInt16LE(0, 30);
+    centralHeader.writeUInt16LE(0, 32);
+    centralHeader.writeUInt16LE(0, 34);
+    centralHeader.writeUInt16LE(0, 36);
+    centralHeader.writeUInt32LE((0o100755 << 16) >>> 0, 38);
+    centralHeader.writeUInt32LE(offset, 42);
+
+    centralParts.push(centralHeader, nameBytes);
+    offset += localHeader.length + nameBytes.length + dataBytes.length;
+  }
+
+  const centralDir = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralDir.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...localParts, centralDir, eocd]);
+}
+
+function crc32(buf: Buffer): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    crc ^= buf[i];
+    for (let j = 0; j < 8; j++) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+test("withFileLock serializes access and recovers from stale dead-PID lockfiles", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-lock-"));
+  const lockPath = path.join(tmpDir, "provision.lock");
+  try {
+    fs.writeFileSync(lockPath, JSON.stringify({ pid: 999999999, createdAt: "2020-01-01T00:00:00Z" }));
+
+    const order: string[] = [];
+    await Promise.all([
+      withFileLock(
+        lockPath,
+        async () => {
+          order.push("start-1");
+          await new Promise((r) => setTimeout(r, 80));
+          order.push("end-1");
+        },
+        { pollMs: 10 },
+      ),
+      withFileLock(
+        lockPath,
+        async () => {
+          order.push("start-2");
+          await new Promise((r) => setTimeout(r, 20));
+          order.push("end-2");
+        },
+        { pollMs: 10 },
+      ),
+    ]);
+
+    assert.equal(fs.existsSync(lockPath), false);
+    assert.ok(
+      (order[0] === "start-1" && order[1] === "end-1" && order[2] === "start-2") ||
+        (order[0] === "start-2" && order[1] === "end-2" && order[2] === "start-1"),
+      `Expected serialized execution order, got: ${order.join(", ")}`,
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("extractZipSecurely blocks zip-slip path traversal", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-zip-"));
+  try {
+    const evilZip = path.join(tmpDir, "evil.zip");
+    fs.writeFileSync(evilZip, buildZipBuffer([{ name: "../escaped.txt", content: "bad" }]));
+
+    await assert.rejects(
+      () => extractZipSecurely(evilZip, path.join(tmpDir, "out")),
+      /Unsafe zip entry|invalid relative path/,
+    );
+    assert.equal(fs.existsSync(path.join(tmpDir, "escaped.txt")), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("ensureFijiProvisioned refuses silent mutation of user-supplied Fiji without fiji-llm and rejects Java 8", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-user-"));
+  try {
+    const launcherName = process.platform === "win32" ? "fiji.bat" : "fiji";
+    const latestDir = path.join(tmpDir, "Fiji");
+    fs.mkdirSync(path.join(latestDir, "config", "jaunch"), { recursive: true });
+    fs.writeFileSync(path.join(latestDir, "config", "jaunch", "fiji.toml"), "jaunch-version = 2\n");
+    fs.writeFileSync(path.join(latestDir, launcherName), "echo ok\n");
+    const spec: FijiPlatformSpec = {
+      shortName: "test",
+      longName: "test",
+      archiveFilename: "fiji-test.zip",
+      launcherCandidates: [launcherName],
+    };
+
+    const cfg = parseConfig(["--fiji-dir", latestDir]);
+    await assert.rejects(
+      () => ensureFijiProvisioned(cfg, { platformSpec: spec, logger: silentLogger }),
+      /--auto-install-plugin/,
+    );
+
+    fs.mkdirSync(path.join(latestDir, "jars"), { recursive: true });
+    fs.writeFileSync(path.join(latestDir, "jars", "fiji-llm-0.2.0.jar"), "jar");
+    const result = await ensureFijiProvisioned(cfg, {
+      platformSpec: spec,
+      logger: silentLogger,
+    });
+    assert.equal(result.kind, "user_existing");
+    if (result.kind === "user_existing") {
+      assert.equal(result.source, "explicit");
+    }
+    assert.equal(result.hasFijiLlm, true);
+
+    const java8Dir = path.join(tmpDir, "OldFiji");
+    fs.mkdirSync(path.join(java8Dir, "java", "test", "zulu8.82-jdk8"), { recursive: true });
+    fs.writeFileSync(path.join(java8Dir, launcherName), "echo old\n");
+    const java8Cfg = parseConfig(["--fiji-dir", java8Dir]);
+    await assert.rejects(
+      () => ensureFijiProvisioned(java8Cfg, { platformSpec: spec, logger: silentLogger }),
+      /incompatible.*Java 8/i,
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("ensureFijiProvisioned prefers discovered local Fiji with fiji-llm and falls back safely when plugin is absent", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-pref-"));
+  try {
+    const launcherName = process.platform === "win32" ? "fiji.cmd" : "fiji";
+    const spec: FijiPlatformSpec = {
+      shortName: "test",
+      longName: "test",
+      archiveFilename: "fiji-test.zip",
+      launcherCandidates: [launcherName],
+    };
+
+    const existingDir = path.join(tmpDir, "ExistingFiji");
+    fs.mkdirSync(path.join(existingDir, "config", "jaunch"), { recursive: true });
+    fs.mkdirSync(path.join(existingDir, "jars"), { recursive: true });
+    fs.writeFileSync(path.join(existingDir, "config", "jaunch", "fiji.toml"), "jaunch-version = 2\n");
+    const launcherPath = path.join(existingDir, launcherName);
+    fs.writeFileSync(launcherPath, "echo ok\n");
+    fs.writeFileSync(path.join(existingDir, "jars", "fiji-llm-0.2.0.jar"), "jar");
+
+    let fetchCalled = false;
+    const cfg = parseConfig([
+      "--prefer-existing",
+      "--data-dir",
+      path.join(tmpDir, "managed"),
+    ]);
+
+    const reusedExisting = await ensureFijiProvisioned(cfg, {
+      platformSpec: spec,
+      logger: silentLogger,
+      fetchFn: (async () => {
+        fetchCalled = true;
+        throw new Error("Should not download when compatible existing Fiji has fiji-llm");
+      }) as typeof fetch,
+      discoverFn: () => [
+        {
+          fijiDir: existingDir,
+          launcherPath,
+          hasFijiLlm: true,
+          isJaunch: true,
+          javaMajorVersion: 21,
+          compatible: true,
+          source: "standard_dir",
+        },
+      ],
+    });
+
+    assert.equal(fetchCalled, false);
+    assert.equal(reusedExisting.kind, "user_existing");
+    if (reusedExisting.kind === "user_existing") {
+      assert.equal(reusedExisting.source, "discovered");
+      assert.equal(reusedExisting.fijiDir, existingDir);
+    }
+
+    let fallbackFetchAttempted = false;
+    await assert.rejects(
+      () =>
+        ensureFijiProvisioned(cfg, {
+          platformSpec: spec,
+          logger: silentLogger,
+          fetchFn: (async () => {
+            fallbackFetchAttempted = true;
+            throw new Error("expected-fallback-download");
+          }) as typeof fetch,
+          discoverFn: () => [
+            {
+              fijiDir: existingDir,
+              launcherPath,
+              hasFijiLlm: false,
+              isJaunch: true,
+              javaMajorVersion: 21,
+              compatible: true,
+              source: "standard_dir",
+            },
+          ],
+        }),
+      /expected-fallback-download/,
+    );
+    assert.equal(fallbackFetchAttempted, true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("ensureFijiProvisioned downloads, verifies SHA-256, syncs update site, and reuses on second run", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-prov-"));
+  const launcherName = process.platform === "win32" ? "fiji.cmd" : "fiji";
+  const fakeScript =
+    process.platform === "win32"
+      ? [
+          "@echo off",
+          "echo %* >> updater-invocations.log",
+          "if not exist jars mkdir jars",
+          "echo %* | findstr /C:\"update\" >nul && echo jar > jars\\fiji-llm-0.2.0-SNAPSHOT.jar",
+          "exit /b 0",
+          "",
+        ].join("\r\n")
+      : [
+          "#!/bin/sh",
+          "echo \"$@\" >> updater-invocations.log",
+          "mkdir -p jars",
+          "case \"$*\" in *update*) echo jar > jars/fiji-llm-0.2.0-SNAPSHOT.jar ;; esac",
+          "exit 0",
+          "",
+        ].join("\n");
+
+  const zipBuffer = buildZipBuffer([
+    { name: `Fiji/${launcherName}`, content: fakeScript },
+  ]);
+  const zipSha256 = crypto.createHash("sha256").update(zipBuffer).digest("hex");
+
+  let downloadRequests = 0;
+  let serveCorruptHash = false;
+
+  const server = http.createServer((req, res) => {
+    if (req.url === "/fiji-test.zip") {
+      downloadRequests++;
+      res.writeHead(200, {
+        "Content-Type": "application/zip",
+        "Content-Length": String(zipBuffer.length),
+      });
+      res.end(zipBuffer);
+      return;
+    }
+    if (req.url === "/fiji-test.zip.sha256") {
+      res.writeHead(200, { "Content-Type": "text/plain" });
+      res.end(`${serveCorruptHash ? "0".repeat(64) : zipSha256}  fiji-test.zip\n`);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  const spec: FijiPlatformSpec = {
+    shortName: "test",
+    longName: "test",
+    archiveFilename: "fiji-test.zip",
+    launcherCandidates: [launcherName],
+  };
+
+  try {
+    serveCorruptHash = true;
+    const corruptCfg = parseConfig([
+      "--data-dir",
+      path.join(tmpDir, "corrupt"),
+      "--download-url",
+      baseUrl,
+    ]);
+    await assert.rejects(
+      () => ensureFijiProvisioned(corruptCfg, { platformSpec: spec, logger: silentLogger }),
+      /SHA-256 verification failed/,
+    );
+
+    serveCorruptHash = false;
+    downloadRequests = 0;
+    const dataDir = path.join(tmpDir, "managed");
+    const cfg = parseConfig(["--data-dir", dataDir, "--download-url", baseUrl]);
+
+    const first = await ensureFijiProvisioned(cfg, {
+      platformSpec: spec,
+      logger: silentLogger,
+    });
+    assert.equal(first.kind, "managed_provisioned");
+    assert.equal(downloadRequests, 1);
+
+    const logContent = fs.readFileSync(
+      path.join(first.fijiDir, "updater-invocations.log"),
+      "utf8",
+    );
+    assert.match(logContent, /add-update-site Fiji-chat https:\/\/sites\.imagej\.net\/Fiji-chat\//);
+    assert.match(logContent, /--update update/);
+
+    const second = await ensureFijiProvisioned(cfg, {
+      platformSpec: spec,
+      logger: silentLogger,
+    });
+    assert.equal(second.kind, "managed_reused");
+    assert.equal(second.fijiDir, first.fijiDir);
+    assert.equal(downloadRequests, 1);
+  } finally {
+    server.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
