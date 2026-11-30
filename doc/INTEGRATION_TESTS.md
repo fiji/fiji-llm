@@ -320,6 +320,9 @@ available language when practical.
       Verify that an invalid or out-of-range range returns a useful error.
 - [ ] After a run, call `fiji_script_read_logs` and verify that retained output
       and errors are reported without internal start banners.
+- [ ] Create a script with `fiji_script_create` using no arguments (blank tab)
+      and with optional `script_name` and `content` arguments; verify the tab
+      name, language extension, initial content, and `total_lines`.
 - [ ] On a disposable script, use `fiji_script_insert_content`,
       `fiji_script_delete_lines`, and `fiji_script_replace_content`, reading
       the content after each operation to verify the requested source change
@@ -327,10 +330,11 @@ available language when practical.
 
 For each script case, repeat this tool sequence:
 
-1. Call `fiji_script_open_editor` if no Script Editor is open.
-2. Call `fiji_script_create` or open the test script, then use
-      `fiji_script_rename` to give it the language-specific extension and
-      `fiji_script_activate` to select it.
+1. Call `fiji_script_open_editor` if no Script Editor is open (or pass
+      `script_name` and `content` directly to `fiji_script_create`).
+2. Call `fiji_script_create` (with optional `script_name` / `content`, or
+      followed by `fiji_script_rename` to set the language-specific extension)
+      and `fiji_script_activate` to select the test script.
 3. Call `fiji_script_list` and `fiji_script_read_content` to verify the active
       editor tab and the exact source under test.
 4. For cases that should produce SciJava diagnostics, start a capture with

@@ -99,26 +99,7 @@ public class ScriptEditorToolPlugin extends AbstractAiToolPlugin {
 			TextEditor textEditor = TextEditorUtils.getMostRecentVisibleEditor();
 
 			if (textEditor == null) {
-				// Open the editor on EDT
-				if (SwingUtilities.isEventDispatchThread()) {
-					commandService.run(ScriptEditor.class, true);
-				}
-				else {
-					SwingUtilities.invokeAndWait(() -> commandService.run(
-						ScriptEditor.class, true));
-				}
-
-				// Poll for up to 5 seconds for editor to become available
-				final long startTime = System.currentTimeMillis();
-				final long timeoutMs = 5000;
-				while (System.currentTimeMillis() - startTime < timeoutMs) {
-					textEditor = TextEditorUtils.getMostRecentVisibleEditor();
-					if (textEditor != null) {
-						break;
-					}
-					Thread.sleep(100);
-				}
-
+				textEditor = launchEditor();
 				if (textEditor == null) {
 					return jsonError("Failed to run fiji_script_open_editor");
 				}
@@ -134,6 +115,30 @@ public class ScriptEditorToolPlugin extends AbstractAiToolPlugin {
 		catch (Exception e) {
 			return jsonError("Failed to run fiji_script_open_editor: " + e.getMessage());
 		}
+	}
+
+	/** Launches the Script Editor on the EDT and waits until a visible window appears. */
+	private TextEditor launchEditor() throws Exception {
+		if (SwingUtilities.isEventDispatchThread()) {
+			commandService.run(ScriptEditor.class, true);
+		}
+		else {
+			SwingUtilities.invokeAndWait(() -> commandService.run(
+				ScriptEditor.class, true));
+		}
+
+		// Poll for up to 5 seconds for editor to become available
+		final long startTime = System.currentTimeMillis();
+		final long timeoutMs = 5000;
+		while (System.currentTimeMillis() - startTime < timeoutMs) {
+			final TextEditor textEditor = TextEditorUtils
+				.getMostRecentVisibleEditor();
+			if (textEditor != null) {
+				return textEditor;
+			}
+			Thread.sleep(100);
+		}
+		return null;
 	}
 
 	@Tool(value = { "Select a script as active. Tools operating on an unspecified script use the active script." }, name = "fiji_script_activate")
@@ -278,27 +283,42 @@ public class ScriptEditorToolPlugin extends AbstractAiToolPlugin {
 		}
 	}
 
-	@Tool(value = { "Create and activate a new blank script; no-op if an unmodified blank script is currently active. The new script becomes the active script." }, name = "fiji_script_create")
-	public String createScript() {
+	/**
+	 * Creates and activates a script tab in the Script Editor, opening the editor
+	 * first if needed, and optionally sets its filename and initial content.
+	 *
+	 * @param scriptName optional script name including file extension; null or
+	 *          blank keeps the default name
+	 * @param content optional initial script content; null or empty leaves the
+	 *          tab blank
+	 * @return JSON describing the active created script or an error payload
+	 */
+	@Tool(value = { "Create and activate a new script in the Script Editor, opening the editor if needed. Optionally set its name (including file extension to select the language) and initial content. Reuses an unmodified blank active tab if one is already active. The new script becomes the active script." }, name = "fiji_script_create")
+	public String createScript(
+		@P(name = "script_name", value = "Optional script name including its file extension (for example, analysis.groovy or macro.ijm); omit to keep the default blank tab name. See fiji_script_list_languages for supported extensions", required = false) final String scriptName,
+		@P(name = "content", value = "Optional initial script content; omit to create a blank script", required = false) final String content)
+	{
 		try {
-			// Check if editor is open
-			final TextEditor textEditor = TextEditorUtils
-				.getLastFocusedVisibleEditor();
+			final String normalizedName = normalizeOptionalScriptName(scriptName);
+
+			// Check if editor is open; launch it if not
+			TextEditor textEditor = TextEditorUtils.getLastFocusedVisibleEditor();
 			if (textEditor == null) {
-				// Start the editor, returning a blank script.
-				return startEditor();
+				textEditor = launchEditor();
+				if (textEditor == null) {
+					return jsonError("Failed to run fiji_script_create");
+				}
 			}
 
-			// Create new tab with default empty content
-			// NB: delegates to TextEditor.newTab, which does nothing if the current
-			// tab is an unmodified blank script.
+			// Create new tab (or reuse an unmodified blank active tab) on EDT
+			final TextEditor editor = textEditor;
 			final String[] result = new String[1];
 			if (SwingUtilities.isEventDispatchThread()) {
-				result[0] = performCreateNewTab(textEditor);
+				result[0] = performCreateNewTab(editor, normalizedName, content);
 			}
 			else {
 				SwingUtilities.invokeAndWait(() -> {
-					result[0] = performCreateNewTab(textEditor);
+					result[0] = performCreateNewTab(editor, normalizedName, content);
 				});
 			}
 			return result[0];
@@ -308,22 +328,52 @@ public class ScriptEditorToolPlugin extends AbstractAiToolPlugin {
 		}
 	}
 
-	private String performCreateNewTab(final TextEditor textEditor) {
+	private String performCreateNewTab(final TextEditor textEditor,
+		final String scriptName, final String content)
+	{
 		try {
-			// Create new tab with default empty content and no extension
+			// Create new tab with default empty content and no extension.
+			// NB: TextEditor.newTab reuses the active tab if it is unmodified and blank.
 			final TextEditorTab tab = textEditor.newTab("", "");
 			TextEditorUtils.recordLastFocusedEditor(textEditor);
 
-			// Get the editor and tab indices
-			int editorIndex = TextEditor.instances.indexOf(textEditor);
-			int tabIndex = TextEditorUtils.getTabIndex(textEditor, tab);
+			final int editorIndex = TextEditor.instances.indexOf(textEditor);
+			final int tabIndex = TextEditorUtils.getTabIndex(textEditor, tab);
 
-			return activeScriptString(editorIndex, tabIndex);
+			if (scriptName != null) {
+				textEditor.switchTo(tabIndex);
+				applyScriptName(textEditor, tab, scriptName);
+			}
+			final boolean hasContent = hasInitialContent(content);
+			if (hasContent) {
+				final EditorPane editorPane = (EditorPane) tab.getEditorPane();
+				editorPane.setText(content);
+			}
+
+			final JsonObject activeTabJson = activeScriptJson(editorIndex, tabIndex);
+			if (hasContent) {
+				activeTabJson.addProperty("total_lines", countLines(content));
+			}
+			return activeTabJson.toString();
 		}
 		catch (Exception e) {
 			return jsonError("Failed to perform fiji_script_create: " + e
 				.getMessage());
 		}
+	}
+
+	static String normalizeOptionalScriptName(final String scriptName) {
+		if (scriptName == null) return null;
+		final String trimmed = scriptName.trim();
+		return trimmed.isEmpty() ? null : trimmed;
+	}
+
+	static boolean hasInitialContent(final String content) {
+		return content != null && !content.isEmpty();
+	}
+
+	static int countLines(final String content) {
+		return content.split("\\R", -1).length;
 	}
 
 	@Tool(value = { "Start the active non-macro script through the visible Script Editor and return output and errors produced by this run, plus console stdout/stderr and ImageJ/SciJava logs. Only one non-macro script run may be active; if one is active, poll its run ID with fiji_script_run_status before starting another. This call waits up to 30 seconds for the script to finish or pause on a new modal dialog." }, name = "fiji_script_run")
@@ -415,8 +465,7 @@ public class ScriptEditorToolPlugin extends AbstractAiToolPlugin {
 			final TextEditorTab tab = textEditor.getTab(scriptID.tabIndex);
 
 			String oldName = ScriptContextUtilities.buildScriptContextItem(scriptID.editorIndex, scriptID.tabIndex).getScriptName();
-			textEditor.setEditorPaneFileName(new File(name));
-			textEditor.stateChanged(new ChangeEvent(tab));
+			applyScriptName(textEditor, tab, name);
 
 			JsonObject renameState = new JsonObject();
 			renameState.addProperty(ScriptContextItem.SCRIPT_ID_KEY, scriptID.toString());
@@ -766,10 +815,21 @@ public class ScriptEditorToolPlugin extends AbstractAiToolPlugin {
 		return tabJson;
 	}
 
-	private String activeScriptString(int editorIndex, int tabIndex) {
+	private void applyScriptName(final TextEditor textEditor,
+		final TextEditorTab tab, final String name)
+	{
+		textEditor.setEditorPaneFileName(new File(name));
+		textEditor.stateChanged(new ChangeEvent(tab));
+	}
+
+	private JsonObject activeScriptJson(int editorIndex, int tabIndex) {
 		JsonObject activeTabJson = getTabJson(editorIndex, tabIndex);
 		activeTabJson.addProperty(IS_ACTIVE_KEY, true);
-		return activeTabJson.toString();
+		return activeTabJson;
+	}
+
+	private String activeScriptString(int editorIndex, int tabIndex) {
+		return activeScriptJson(editorIndex, tabIndex).toString();
 	}
 
 }
