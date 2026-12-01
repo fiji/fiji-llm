@@ -52,6 +52,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -312,6 +313,93 @@ public class DefaultMCPServiceTest {
 	}
 
 	@Test
+	public void testShutdownDisposesServerAfterCompletingAcceptedResponse()
+		throws Exception
+	{
+		final String token = "secret-control-token-dispose";
+		final DefaultMCPService service = (DefaultMCPService) mcpService;
+		final CapturingLogService logCapture = installCapturingLogService(service);
+		service.setEnvReader(key -> MCPService.CONTROL_TOKEN_ENV.equals(key) ? token
+			: null);
+		service.setShutdownHandler(service::dispose);
+		startMcpServer();
+
+		final HttpResponse<String> accepted = httpPost(MCPService.SHUTDOWN_ENDPOINT,
+			"Bearer " + token);
+		assertEquals(202, accepted.statusCode());
+		final JsonObject json = JsonParser.parseString(accepted.body())
+			.getAsJsonObject();
+		assertEquals("shutdown_requested", json.get("status").getAsString());
+		waitForServerState(false);
+		assertFalse(logCapture.hasWarnContaining("did not shut down gracefully"));
+	}
+
+	@Test
+	public void testDisposeDrainsInFlightRequestBeforeStopping() throws Exception {
+		final CountDownLatch requestInFlight = new CountDownLatch(1);
+		final CountDownLatch releaseRequest = new CountDownLatch(1);
+		final DefaultMCPService service = new DefaultMCPService() {
+
+			@Override
+			public int getToolCount() {
+				requestInFlight.countDown();
+				try {
+					releaseRequest.await(5, TimeUnit.SECONDS);
+				}
+				catch (final InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+				return super.getToolCount();
+			}
+		};
+		context.inject(service);
+		mcpService = service;
+
+		final CapturingLogService logCapture = installCapturingLogService(service);
+		service.setEnvReader(key -> null);
+		startMcpServer();
+
+		final CompletableFuture<HttpResponse<String>> responseFuture =
+			CompletableFuture.supplyAsync(() -> {
+				try {
+					return httpGet(MCPService.HEALTH_ENDPOINT);
+				}
+				catch (final Exception e) {
+					throw new RuntimeException(e);
+				}
+			});
+
+		assertTrue(requestInFlight.await(5, TimeUnit.SECONDS));
+
+		final CountDownLatch disposeFinished = new CountDownLatch(1);
+		final Thread disposeThread = new Thread(() -> {
+			service.dispose();
+			disposeFinished.countDown();
+		}, "Test-Dispose");
+		disposeThread.start();
+
+		try {
+			assertFalse("dispose() should wait for in-flight HTTP request to finish",
+				disposeFinished.await(250, TimeUnit.MILLISECONDS));
+		}
+		finally {
+			releaseRequest.countDown();
+		}
+
+		final HttpResponse<String> response = responseFuture.get(5,
+			TimeUnit.SECONDS);
+		assertEquals(200, response.statusCode());
+		final JsonObject json = JsonParser.parseString(response.body())
+			.getAsJsonObject();
+		assertEquals("fiji-mcp-server", json.get("server").getAsString());
+		assertTrue(json.get("ready").getAsBoolean());
+
+		assertTrue(disposeFinished.await(5, TimeUnit.SECONDS));
+		assertFalse(service.isServerRunning());
+		assertFalse(logCapture.hasWarnContaining("did not shut down gracefully"));
+	}
+
+	@Test
 	public void testLaunchOnStartupEnvOverrideStartsServerWithoutMutatingPrefs() {
 		final DefaultMCPService service = (DefaultMCPService) mcpService;
 		prefService.put(MCPService.class, MCPService.LAUNCH_ON_START_KEY, false);
@@ -503,6 +591,17 @@ public class DefaultMCPServiceTest {
 		}
 	}
 
+	private static CapturingLogService installCapturingLogService(
+		final DefaultMCPService service) throws Exception
+	{
+		final CapturingLogService logCapture = new CapturingLogService();
+		final Field logServiceField = DefaultMCPService.class
+			.getDeclaredField("logService");
+		logServiceField.setAccessible(true);
+		logServiceField.set(service, logCapture);
+		return logCapture;
+	}
+
 	private static void restoreProperty(final String key, final String previous) {
 		if (previous == null) {
 			System.clearProperty(key);
@@ -596,6 +695,11 @@ public class DefaultMCPServiceTest {
 
 		synchronized boolean hasInfoContaining(final String snippet) {
 			return messages.stream().anyMatch(m -> m.level() == LogLevel.INFO &&
+				m.text() != null && m.text().contains(snippet));
+		}
+
+		synchronized boolean hasWarnContaining(final String snippet) {
+			return messages.stream().anyMatch(m -> m.level() == LogLevel.WARN &&
 				m.text() != null && m.text().contains(snippet));
 		}
 

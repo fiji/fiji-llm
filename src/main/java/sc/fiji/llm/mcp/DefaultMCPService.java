@@ -53,6 +53,7 @@ import java.util.function.Function;
 import org.eclipse.jetty.server.Connector;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
+import org.eclipse.jetty.server.handler.StatisticsHandler;
 import org.eclipse.jetty.servlet.FilterHolder;
 import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.eclipse.jetty.servlet.ServletHolder;
@@ -123,9 +124,9 @@ public class DefaultMCPService extends AbstractService implements MCPService
 
 	private static final Duration STARTUP_TIMEOUT = Duration.ofSeconds(30);
 	private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(3);
+	private static final Duration JETTY_STOP_TIMEOUT = Duration.ofSeconds(2);
 	private static final Duration RESTART_DELAY = Duration.ofSeconds(1);
 	private static final Duration SERVER_POLL_INTERVAL = Duration.ofMillis(100);
-	private static final long GRACEFUL_SHUTDOWN_DISPATCH_DELAY_MS = 50;
 	private static final int MAX_RESTART_ATTEMPTS = 3;
 	private static final String LOOPBACK_HOST = "127.0.0.1";
 	private static final String FIJI_MCP_SERVER_NAME = "fiji-mcp-server";
@@ -552,6 +553,7 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 
 		// Create and start Jetty server
 		final Server jettyServer = new Server();
+		jettyServer.setStopTimeout(JETTY_STOP_TIMEOUT.toMillis());
 		final ServerConnector connector = new ServerConnector(jettyServer);
 		connector.setHost(LOOPBACK_HOST);
 		connector.setPort(port);
@@ -560,7 +562,9 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 		final ServletContextHandler context = new ServletContextHandler(
 			ServletContextHandler.SESSIONS);
 		context.setContextPath("/");
-		jettyServer.setHandler(context);
+		final StatisticsHandler statisticsHandler = new StatisticsHandler();
+		statisticsHandler.setHandler(context);
+		jettyServer.setHandler(statisticsHandler);
 
 		final ServletHolder holder = new ServletHolder(transportServlet);
 		holder.setAsyncSupported(true);
@@ -685,18 +689,11 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 	}
 
 	/**
-	 * Dispatches graceful application shutdown on a background thread after a
-	 * brief delay so Jetty finishes flushing the HTTP 202 response first.
+	 * Dispatches graceful application shutdown on a background thread so the
+	 * HTTP 202 response can complete while Jetty drains active requests.
 	 */
 	private void dispatchGracefulShutdown() {
 		final Thread thread = new Thread(() -> {
-			try {
-				Thread.sleep(GRACEFUL_SHUTDOWN_DISPATCH_DELAY_MS);
-			}
-			catch (final InterruptedException e) {
-				Thread.currentThread().interrupt();
-				return;
-			}
 			try {
 				shutdownHandler.run();
 			}
@@ -808,8 +805,8 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 
 			final JsonObject body = new JsonObject();
 			body.addProperty("status", "shutdown_requested");
+			response.setHeader("Connection", "close");
 			writeJsonResponse(response, HttpServletResponse.SC_ACCEPTED, body);
-			response.flushBuffer();
 			dispatchGracefulShutdown();
 		}
 	}
