@@ -210,7 +210,7 @@ optional `active_only` (`false` to include inactive sites) and case-insensitive
 
 ### MCP (Model Context Protocol) Bridge
 
-`DefaultMCPService` runs an **embedded Jetty HTTP server** (default port 9090) that exposes `AiToolPlugin` tools as a Streamable HTTP MCP server using `io.modelcontextprotocol.sdk` (`1.1.2`). External MCP clients (such as Claude Desktop, VS Code, or `fiji-mcp`) connect over localhost HTTP, while the integrated chat window invokes `AiToolService` directly without looping back over HTTP. The MCP bridge preserves text and base64-backed image tool results as MCP content blocks; `fiji_image_view` returns a display-faithful PNG plus structured render metadata for Fiji display adjustments, visible ROI, and overlay state, while `fiji_image_preview` returns minimal image-only PNG content.
+`DefaultMCPService` runs an **embedded Jetty HTTP server** (default port 9090) that exposes `AiToolPlugin` tools as a Streamable HTTP MCP server using `io.modelcontextprotocol.sdk` (`2.1.0`). The SDK checks each tool's input schema against JSON Schema 2020-12 at registration and rejects tool calls whose arguments do not match that schema before the tool runs. External MCP clients (such as Claude Desktop, VS Code, or `fiji-mcp`) connect over localhost HTTP, while the integrated chat window invokes `AiToolService` directly without looping back over HTTP. The MCP bridge preserves text and base64-backed image tool results as MCP content blocks; `fiji_image_view` returns a display-faithful PNG plus structured render metadata for Fiji display adjustments, visible ROI, and overlay state, while `fiji_image_preview` returns minimal image-only PNG content.
 
 MCP registration excludes tools with the `CHAT` scope. Those tools remain available to the integrated assistant through `AiToolService` but are not exposed to external clients.
 
@@ -294,7 +294,7 @@ While a response streams, `ChatMessagePanel` shows a `ThinkingIndicator` (animat
 | Library | Version | Role |
 |---|---|---|
 | `langchain4j` | 1.21.0 | LLM abstraction, tool use, memory, streaming |
-| `io.modelcontextprotocol.sdk:mcp` | 1.1.2 | MCP server implementation |
+| `io.modelcontextprotocol.sdk:mcp` | 2.1.0 | MCP server implementation |
 | `langchain4j-mcp` | 1.13.1-beta23 | MCP client + `McpToolProvider` |
 | `scijava-common` | (pom-scijava) | Plugin system, services, DI |
 | `imagej-legacy` | (pom-scijava) | ImageJ1 macro/command interop |
