@@ -92,9 +92,14 @@ public class Manage_MCP extends DynamicCommand {
 	@Parameter(label = "View tools...", persist = false, callback = "showTools")
 	private Button viewToolsButton;
 
-	@Parameter(label = "Port Configuration", description = "Port for MCP server",
+	@Parameter(label = "Port Configuration",
+		description = "Port for MCP server (1-65535)", min = "1", max = "65535",
 		persist = false)
 	private int port;
+
+	@Parameter(label = "Port Configuration", visibility = ItemVisibility.MESSAGE,
+		persist = false, required = false)
+	private String portOverrideMessage = "";
 
 	@Parameter(label = "Copy:", description = "Select an item to copy it to the clipboard",
 		choices = { COPY_PLACEHOLDER, COPY_SERVER_URL, COPY_VS_CODE_CONFIG,
@@ -103,11 +108,19 @@ public class Manage_MCP extends DynamicCommand {
 	private String copySelection = COPY_PLACEHOLDER;
 
 	@Parameter(label = "Launch MCP on Startup",
-		description = "Automatically launch MCP server when Fiji starts")
+		description = "Automatically launch MCP server when Fiji starts",
+		persist = false)
 	private boolean launchOnStartup;
+
+	@Parameter(label = "Launch MCP on Startup",
+		visibility = ItemVisibility.MESSAGE, persist = false, required = false)
+	private String launchOnStartupOverrideMessage = "";
 
 	@Parameter(label = "Start Server", persist = false, callback = "startServer")
 	private Button startServerButton;
+
+	private MCPService.ConfigValue<Integer> portConfig;
+	private MCPService.ConfigValue<Boolean> launchOnStartupConfig;
 
 	@Override
 	public void initialize() {
@@ -123,16 +136,91 @@ public class Manage_MCP extends DynamicCommand {
 		welcomeMsg.append("</body>");
 		welcomeMessage = welcomeMsg.toString();
 
-		// Load current port from preferences
-		port = prefService.getInt(MCPService.class, MCPService.PORT_KEY,
-			MCPService.DEFAULT_PORT);
+		portConfig = mcpService.getPortConfig();
+		launchOnStartupConfig = mcpService.getLaunchOnStartupConfig();
 
-		// Load current launch on startup setting from preferences
-		launchOnStartup = prefService.getBoolean(MCPService.class, MCPService.LAUNCH_ON_START_KEY,
-			MCPService.DEFAULT_LAUNCH_ON_START);
+		final int savedPort = prefService.getInt(MCPService.class,
+			MCPService.PORT_KEY, MCPService.DEFAULT_PORT);
+		port = (savedPort >= 1 && savedPort <= 65535) ? savedPort
+			: MCPService.DEFAULT_PORT;
 
-		// Update server status display
+		launchOnStartup = prefService.getBoolean(MCPService.class,
+			MCPService.LAUNCH_ON_START_KEY, MCPService.DEFAULT_LAUNCH_ON_START);
+
+		configureOverrideVisibility();
 		updateServerStatus();
+		updateOverrideMessages();
+	}
+
+	private void configureOverrideVisibility() {
+		if (portConfig.isLaunchOverride()) {
+			resolveInput("port");
+			getInfo().getMutableInput("port", Integer.class).setVisibility(
+				ItemVisibility.INVISIBLE);
+		}
+		else {
+			resolveInput("portOverrideMessage");
+			getInfo().getMutableInput("portOverrideMessage", String.class)
+				.setVisibility(ItemVisibility.INVISIBLE);
+		}
+
+		if (launchOnStartupConfig.isLaunchOverride()) {
+			resolveInput("launchOnStartup");
+			getInfo().getMutableInput("launchOnStartup", Boolean.class).setVisibility(
+				ItemVisibility.INVISIBLE);
+		}
+		else {
+			resolveInput("launchOnStartupOverrideMessage");
+			getInfo().getMutableInput("launchOnStartupOverrideMessage", String.class)
+				.setVisibility(ItemVisibility.INVISIBLE);
+		}
+	}
+
+	private void updateOverrideMessages() {
+		if (portConfig != null && portConfig.isLaunchOverride()) {
+			final int savedPort = prefService.getInt(MCPService.class,
+				MCPService.PORT_KEY, MCPService.DEFAULT_PORT);
+			final String activePortText;
+			if (portConfig.value() == 0) {
+				activePortText = mcpService.isServerRunning()
+					? "Auto-assigned (port " + mcpService.getServerPort() + ")"
+					: "Auto-assigned on start";
+			}
+			else {
+				activePortText = String.valueOf(portConfig.value());
+			}
+			portOverrideMessage = "<body style='width: " + WIDTH + "px'><p><b>" +
+				activePortText + "</b> (set by " + formatOverrideSource(portConfig) +
+				")</p><p style='color: gray;'>Saved preference: " + savedPort +
+				". Unset <code>" + portConfig.sourceKey() +
+				"</code> to edit here.</p></body>";
+			getInfo().getMutableInput("portOverrideMessage", String.class).setValue(
+				this, portOverrideMessage);
+		}
+
+		if (launchOnStartupConfig != null && launchOnStartupConfig
+			.isLaunchOverride())
+		{
+			final boolean savedLaunch = prefService.getBoolean(MCPService.class,
+				MCPService.LAUNCH_ON_START_KEY, MCPService.DEFAULT_LAUNCH_ON_START);
+			launchOnStartupOverrideMessage = "<body style='width: " + WIDTH +
+				"px'><p><b>" + (launchOnStartupConfig.value() ? "Enabled" : "Disabled") +
+				"</b> (set by " + formatOverrideSource(launchOnStartupConfig) +
+				")</p><p style='color: gray;'>Saved preference: " +
+				(savedLaunch ? "Enabled" : "Disabled") + ". Unset <code>" +
+				launchOnStartupConfig.sourceKey() + "</code> to edit here.</p></body>";
+			getInfo().getMutableInput("launchOnStartupOverrideMessage", String.class)
+				.setValue(this, launchOnStartupOverrideMessage);
+		}
+	}
+
+	private static String formatOverrideSource(
+		final MCPService.ConfigValue<?> config)
+	{
+		if (config.source() == MCPService.ConfigSource.SYSTEM_PROPERTY) {
+			return "JVM property <code>-D" + config.sourceKey() + "</code>";
+		}
+		return "environment variable <code>" + config.sourceKey() + "</code>";
 	}
 
 	/**
@@ -185,27 +273,35 @@ public class Manage_MCP extends DynamicCommand {
 
 	@Override
 	public void run() {
-		// Check if port has changed
-		final int previousPort = prefService.getInt(MCPService.class, MCPService.PORT_KEY,
-			MCPService.DEFAULT_PORT);
-		if (port != previousPort) {
-			prefService.put(MCPService.class, MCPService.PORT_KEY, port);
+		final boolean portOverridden = portConfig != null && portConfig
+			.isLaunchOverride();
+		if (!portOverridden) {
+			final int previousPort = prefService.getInt(MCPService.class,
+				MCPService.PORT_KEY, MCPService.DEFAULT_PORT);
+			if (port != previousPort) {
+				prefService.put(MCPService.class, MCPService.PORT_KEY, port);
 
-			// Notify user if server is running
-			if (mcpService.isServerRunning()) {
-				uiService.showDialog(
-					"Port configuration updated to " + port + ".\n\n"
-						+ "Please restart Fiji for the new port to take effect.",
-					"MCP Server Port Changed");
+				if (mcpService.isServerRunning() &&
+					mcpService.getServerPort() != port)
+				{
+					uiService.showDialog(
+						"Port configuration updated to " + port + ".\n\n"
+							+ "Please restart Fiji for the new port to take effect.",
+						"MCP Server Port Changed");
+				}
 			}
 		}
 
-		// Check if launch on startup setting has changed
-		final boolean previousLaunchOnStartup = prefService.getBoolean(MCPService.class,
-			MCPService.LAUNCH_ON_START_KEY, MCPService.DEFAULT_LAUNCH_ON_START);
-		if (launchOnStartup != previousLaunchOnStartup) {
-			prefService.put(MCPService.class, MCPService.LAUNCH_ON_START_KEY,
-				launchOnStartup);
+		final boolean launchOverridden = launchOnStartupConfig != null &&
+			launchOnStartupConfig.isLaunchOverride();
+		if (!launchOverridden) {
+			final boolean previousLaunchOnStartup = prefService.getBoolean(
+				MCPService.class, MCPService.LAUNCH_ON_START_KEY,
+				MCPService.DEFAULT_LAUNCH_ON_START);
+			if (launchOnStartup != previousLaunchOnStartup) {
+				prefService.put(MCPService.class, MCPService.LAUNCH_ON_START_KEY,
+					launchOnStartup);
+			}
 		}
 	}
 
@@ -220,10 +316,22 @@ public class Manage_MCP extends DynamicCommand {
 			return;
 		}
 
+		final boolean portOverridden = portConfig != null && portConfig
+			.isLaunchOverride();
+		if (!portOverridden && port >= 1 && port <= 65535) {
+			final int previousPort = prefService.getInt(MCPService.class,
+				MCPService.PORT_KEY, MCPService.DEFAULT_PORT);
+			if (port != previousPort) {
+				prefService.put(MCPService.class, MCPService.PORT_KEY, port);
+			}
+		}
+
 		try {
 			mcpService.startServer();
 			updateServerStatus();
-			uiService.showDialog("MCP Server started successfully on port " + port);
+			updateOverrideMessages();
+			uiService.showDialog("MCP Server started successfully on port " +
+				mcpService.getServerPort());
 		} catch (final Exception e) {
 			uiService.showDialog("Failed to start MCP Server: " + e.getMessage(),
 				"Error");

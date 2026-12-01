@@ -30,8 +30,13 @@
 package sc.fiji.llm.mcp;
 
 import java.io.IOException;
+import java.net.BindException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -199,7 +204,7 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 		if (!isServerRunning() &&
 			(serverThread == null || !serverThread.isAlive()))
 		{
-			initializeServer();
+			initializeServer(true);
 		}
 
 		if (!isServerRunning()) {
@@ -225,60 +230,90 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 				}
 			}
 		}
-		return resolveConfiguredPort();
+		return getPortConfig().value();
 	}
 
-	private int resolveConfiguredPort() {
-		final String override = readLaunchOverride(MCPService.PORT_KEY,
+	@Override
+	public ConfigValue<Integer> getPortConfig() {
+		final ConfigValue<String> override = readLaunchOverride(MCPService.PORT_KEY,
 			MCPService.PORT_ENV);
 		if (override != null) {
-			return parsePort(override);
+			return new ConfigValue<>(parsePort(override.value()), override.source(),
+				override.sourceKey());
 		}
-		return prefService.getInt(MCPService.class, MCPService.PORT_KEY,
-			MCPService.DEFAULT_PORT);
+		final String savedPref = prefService.get(MCPService.class,
+			MCPService.PORT_KEY);
+		if (savedPref != null) {
+			return new ConfigValue<>(prefService.getInt(MCPService.class,
+				MCPService.PORT_KEY, MCPService.DEFAULT_PORT), ConfigSource.PREFERENCE,
+				MCPService.PORT_KEY);
+		}
+		return new ConfigValue<>(MCPService.DEFAULT_PORT, ConfigSource.DEFAULT,
+			MCPService.PORT_KEY);
 	}
 
-	private boolean launchOnStartup() {
-		final String override = readLaunchOverride(MCPService.LAUNCH_ON_START_KEY,
-			MCPService.LAUNCH_ON_START_ENV);
+	@Override
+	public ConfigValue<Boolean> getLaunchOnStartupConfig() {
+		final ConfigValue<String> override = readLaunchOverride(
+			MCPService.LAUNCH_ON_START_KEY, MCPService.LAUNCH_ON_START_ENV);
 		if (override != null) {
-			return parseBooleanOverride(override, MCPService.LAUNCH_ON_START_KEY);
+			return new ConfigValue<>(parseBooleanOverride(override.value(),
+				override.sourceKey()), override.source(), override.sourceKey());
 		}
-		return prefService.getBoolean(MCPService.class, MCPService.LAUNCH_ON_START_KEY,
-			MCPService.DEFAULT_LAUNCH_ON_START);
+		final String savedPref = prefService.get(MCPService.class,
+			MCPService.LAUNCH_ON_START_KEY);
+		if (savedPref != null) {
+			return new ConfigValue<>(prefService.getBoolean(MCPService.class,
+				MCPService.LAUNCH_ON_START_KEY, MCPService.DEFAULT_LAUNCH_ON_START),
+				ConfigSource.PREFERENCE, MCPService.LAUNCH_ON_START_KEY);
+		}
+		return new ConfigValue<>(MCPService.DEFAULT_LAUNCH_ON_START,
+			ConfigSource.DEFAULT, MCPService.LAUNCH_ON_START_KEY);
 	}
 
 	private String resolveControlToken() {
-		return readLaunchOverride(MCPService.CONTROL_TOKEN_KEY,
-			MCPService.CONTROL_TOKEN_ENV);
+		final ConfigValue<String> override = readLaunchOverride(
+			MCPService.CONTROL_TOKEN_KEY, MCPService.CONTROL_TOKEN_ENV);
+		return override == null ? null : override.value();
 	}
 
-	private String readLaunchOverride(final String propertyKey,
+	private Path resolvePortFile() {
+		final ConfigValue<String> override = readLaunchOverride(
+			MCPService.PORT_FILE_KEY, MCPService.PORT_FILE_ENV);
+		return override == null ? null : Path.of(override.value());
+	}
+
+	private ConfigValue<String> readLaunchOverride(final String propertyKey,
 		final String envKey)
 	{
 		final String propertyValue = System.getProperty(propertyKey);
 		if (propertyValue != null && !propertyValue.isBlank()) {
-			return propertyValue.trim();
+			return new ConfigValue<>(propertyValue.trim(),
+				ConfigSource.SYSTEM_PROPERTY, propertyKey);
 		}
 		final String envValue = envReader.apply(envKey);
 		if (envValue != null && !envValue.isBlank()) {
-			return envValue.trim();
+			return new ConfigValue<>(envValue.trim(), ConfigSource.ENVIRONMENT,
+				envKey);
 		}
 		return null;
 	}
 
 	private static int parsePort(final String rawPort) {
+		if ("auto".equalsIgnoreCase(rawPort)) {
+			return 0;
+		}
 		try {
 			final int parsed = Integer.parseInt(rawPort);
 			if (parsed < 0 || parsed > 65535) {
 				throw new IllegalArgumentException("MCP port override out of range " +
-					"(expected 0-65535): " + rawPort);
+					"(expected 0-65535 or auto): " + rawPort);
 			}
 			return parsed;
 		}
 		catch (final NumberFormatException e) {
 			throw new IllegalArgumentException("Invalid MCP port override: " +
-				rawPort, e);
+				rawPort + " (expected 0-65535 or auto)", e);
 		}
 	}
 
@@ -308,8 +343,8 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 
 	@Override
 	public void initialize() {
-		if (!initialized.get() && launchOnStartup()) {
-			initializeServer();
+		if (!initialized.get() && getLaunchOnStartupConfig().value()) {
+			initializeServer(false);
 		}
 	}
 
@@ -342,7 +377,7 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 		}
 	}
 
-	private synchronized void initializeServer() {
+	private synchronized void initializeServer(final boolean failOnBindError) {
 		if (isServerRunning() || disposed.get() ||
 			(serverThread != null && serverThread.isAlive()))
 		{
@@ -373,9 +408,15 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 
 			if (startupException[0] != null) {
 				stopServerThread(startupThread);
-				final String startupMessage = startupException[0].getMessage();
-				if (startupMessage != null && startupMessage.contains("Failed to bind")) {
-					logService.error("Fiji MCP server failed to startup: another instance of the server may be running");
+				if (isBindFailure(startupException[0])) {
+					final String bindMessage = "Fiji MCP server failed to bind port " +
+						port + ": another process may already be using it. Configure a " +
+						"different port in Manage Fiji MCP Server..., FIJI_MCP_PORT, or " +
+						"-Dsc.fiji.mcp.port.";
+					logService.error(bindMessage);
+					if (failOnBindError) {
+						throw new IllegalStateException(bindMessage, startupException[0]);
+					}
 					return;
 				}
 				throw new RuntimeException(
@@ -390,11 +431,29 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 
 			initialized.set(true);
 			logService.debug("Fiji MCP server initialized successfully");
+		} catch (final IllegalStateException e) {
+			initialized.set(false);
+			throw e;
 		} catch (final Exception e) {
 			initialized.set(false);
 			logService.error("Failed to initialize Fiji MCP server", e);
 			throw new RuntimeException("Failed to initialize Fiji MCP server", e);
 		}
+	}
+
+	private static boolean isBindFailure(final Throwable error) {
+		Throwable current = error;
+		while (current != null) {
+			if (current instanceof BindException) {
+				return true;
+			}
+			final String message = current.getMessage();
+			if (message != null && message.contains("Failed to bind")) {
+				return true;
+			}
+			current = current.getCause();
+		}
+		return false;
 	}
 
 	private void stopServerThread(final Thread thread) {
@@ -515,10 +574,10 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 		originFilter.setAsyncSupported(true);
 		context.addFilter(originFilter, "/*", EnumSet.of(DispatcherType.REQUEST));
 
+		final Path portFile = resolvePortFile();
 		try {
 			jettyServer.start();
-			logService.debug("Jetty server started on http://localhost:" +
-				connector.getLocalPort());
+			final int boundPort = connector.getLocalPort();
 
 			// Register each tool from AiToolService with the MCP server
 			for (final Map.Entry<ToolSpecification, ToolExecutor> entry : tools
@@ -535,12 +594,15 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 			toolCount = tools.size();
 			toolNames = tools.keySet().stream().map(ToolSpecification::name).sorted()
 				.toList();
+			logService.debug("Fiji MCP server listening on http://" + LOOPBACK_HOST +
+				":" + boundPort + "/mcp");
 			logService.debug("MCP server started with " + tools.size() + " tools");
 
 			// Signal that the server is ready for client connections
 			if (!disposed.get()) {
 				initialized.set(true);
 			}
+			writePortFile(portFile, boundPort);
 			if (serverReady != null) {
 				serverReady.countDown();
 			}
@@ -558,6 +620,7 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 				logService.warn("Jetty server stopped unexpectedly");
 			}
 		} finally {
+			deletePortFile(portFile);
 			logService.debug("Shutting down MCP server");
 			try {
 				mcpServer.close();
@@ -575,6 +638,44 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 			if (this.jettyServer == jettyServer) {
 				this.jettyServer = null;
 			}
+		}
+	}
+
+	private void writePortFile(final Path portFile, final int boundPort)
+		throws IOException
+	{
+		if (portFile == null) return;
+		final Path normalized = portFile.toAbsolutePath().normalize();
+		final Path parent = normalized.getParent();
+		if (parent != null) {
+			Files.createDirectories(parent);
+		}
+		final Path tempFile = Files.createTempFile(
+			parent != null ? parent : Path.of("."), ".fiji-mcp-port-", ".tmp");
+		try {
+			Files.writeString(tempFile, boundPort + "\n", StandardCharsets.UTF_8);
+			try {
+				Files.move(tempFile, normalized, StandardCopyOption.REPLACE_EXISTING,
+					StandardCopyOption.ATOMIC_MOVE);
+			}
+			catch (final AtomicMoveNotSupportedException e) {
+				Files.move(tempFile, normalized, StandardCopyOption.REPLACE_EXISTING);
+			}
+		}
+		catch (final IOException e) {
+			Files.deleteIfExists(tempFile);
+			throw e;
+		}
+	}
+
+	private void deletePortFile(final Path portFile) {
+		if (portFile == null) return;
+		try {
+			Files.deleteIfExists(portFile);
+		}
+		catch (final IOException e) {
+			logService.debug("Could not remove MCP port file " + portFile + ": " +
+				e.getMessage());
 		}
 	}
 

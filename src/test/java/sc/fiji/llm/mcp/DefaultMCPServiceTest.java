@@ -40,12 +40,17 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -331,7 +336,18 @@ public class DefaultMCPServiceTest {
 		final String previousLaunchProp = System.getProperty(
 			MCPService.LAUNCH_ON_START_KEY);
 		try {
-			System.setProperty(MCPService.PORT_KEY, "0");
+			final MCPService.ConfigValue<Integer> envConfig = service.getPortConfig();
+			assertEquals(Integer.valueOf(12345), envConfig.value());
+			assertEquals(MCPService.ConfigSource.ENVIRONMENT, envConfig.source());
+			assertEquals(MCPService.PORT_ENV, envConfig.sourceKey());
+			assertTrue(envConfig.isLaunchOverride());
+
+			System.setProperty(MCPService.PORT_KEY, "auto");
+			final MCPService.ConfigValue<Integer> propConfig = service.getPortConfig();
+			assertEquals(Integer.valueOf(0), propConfig.value());
+			assertEquals(MCPService.ConfigSource.SYSTEM_PROPERTY, propConfig.source());
+			assertEquals(MCPService.PORT_KEY, propConfig.sourceKey());
+			assertTrue(propConfig.isLaunchOverride());
 			assertEquals(0, service.getServerPort());
 
 			System.setProperty(MCPService.PORT_KEY, "99999");
@@ -358,6 +374,132 @@ public class DefaultMCPServiceTest {
 		finally {
 			restoreProperty(MCPService.PORT_KEY, previousPortProp);
 			restoreProperty(MCPService.LAUNCH_ON_START_KEY, previousLaunchProp);
+		}
+	}
+
+	@Test
+	public void testConfigReportsPreferenceAndDefaultSources() {
+		final DefaultMCPService service = (DefaultMCPService) mcpService;
+		service.setEnvReader(key -> null);
+		final String previousPortProp = System.getProperty(MCPService.PORT_KEY);
+		final String previousLaunchProp = System.getProperty(
+			MCPService.LAUNCH_ON_START_KEY);
+		final String originalLaunchPref = prefService.get(MCPService.class,
+			MCPService.LAUNCH_ON_START_KEY);
+		try {
+			System.clearProperty(MCPService.PORT_KEY);
+			System.clearProperty(MCPService.LAUNCH_ON_START_KEY);
+
+			prefService.put(MCPService.class, MCPService.PORT_KEY, 9123);
+			final MCPService.ConfigValue<Integer> prefPort = service.getPortConfig();
+			assertEquals(Integer.valueOf(9123), prefPort.value());
+			assertEquals(MCPService.ConfigSource.PREFERENCE, prefPort.source());
+			assertFalse(prefPort.isLaunchOverride());
+
+			prefService.remove(MCPService.class, MCPService.PORT_KEY);
+			final MCPService.ConfigValue<Integer> defaultPort = service.getPortConfig();
+			assertEquals(Integer.valueOf(MCPService.DEFAULT_PORT),
+				defaultPort.value());
+			assertEquals(MCPService.ConfigSource.DEFAULT, defaultPort.source());
+			assertFalse(defaultPort.isLaunchOverride());
+
+			prefService.remove(MCPService.class, MCPService.LAUNCH_ON_START_KEY);
+			final MCPService.ConfigValue<Boolean> defaultLaunch = service
+				.getLaunchOnStartupConfig();
+			assertEquals(Boolean.valueOf(MCPService.DEFAULT_LAUNCH_ON_START),
+				defaultLaunch.value());
+			assertEquals(MCPService.ConfigSource.DEFAULT, defaultLaunch.source());
+			assertFalse(defaultLaunch.isLaunchOverride());
+
+			service.setEnvReader(Map.of(MCPService.LAUNCH_ON_START_ENV, "true")::get);
+			final MCPService.ConfigValue<Boolean> envLaunch = service
+				.getLaunchOnStartupConfig();
+			assertEquals(Boolean.TRUE, envLaunch.value());
+			assertEquals(MCPService.ConfigSource.ENVIRONMENT, envLaunch.source());
+			assertEquals(MCPService.LAUNCH_ON_START_ENV, envLaunch.sourceKey());
+			assertTrue(envLaunch.isLaunchOverride());
+		}
+		finally {
+			restoreProperty(MCPService.PORT_KEY, previousPortProp);
+			restoreProperty(MCPService.LAUNCH_ON_START_KEY, previousLaunchProp);
+			if (originalLaunchPref == null) {
+				prefService.remove(MCPService.class, MCPService.LAUNCH_ON_START_KEY);
+			}
+			else {
+				prefService.put(MCPService.class, MCPService.LAUNCH_ON_START_KEY,
+					Boolean.parseBoolean(originalLaunchPref));
+			}
+		}
+	}
+
+	@Test
+	public void testAutoPortLogsDebugAndWritesPortFile() throws Exception {
+		final DefaultMCPService service = (DefaultMCPService) mcpService;
+		final CapturingLogService logCapture = new CapturingLogService();
+		final Field logServiceField = DefaultMCPService.class
+			.getDeclaredField("logService");
+		logServiceField.setAccessible(true);
+		logServiceField.set(service, logCapture);
+
+		final Path tempDir = Files.createTempDirectory("fiji-mcp-port-file-");
+		final Path portFile = tempDir.resolve("bound.port");
+		try {
+			service.setEnvReader(Map.of(
+				MCPService.PORT_ENV, "auto",
+				MCPService.PORT_FILE_ENV, portFile.toString()
+			)::get);
+
+			service.startServer();
+			final int boundPort = service.getServerPort();
+			assertTrue(boundPort > 0);
+			assertTrue(Files.exists(portFile));
+			assertEquals(String.valueOf(boundPort),
+				Files.readString(portFile, StandardCharsets.UTF_8).trim());
+			assertTrue(logCapture.hasDebugContaining("http://127.0.0.1:" + boundPort +
+				"/mcp"));
+			assertFalse(logCapture.hasInfoContaining("http://127.0.0.1:" + boundPort +
+				"/mcp"));
+
+			service.dispose();
+			assertFalse(Files.exists(portFile));
+		}
+		finally {
+			Files.deleteIfExists(portFile);
+			Files.deleteIfExists(tempDir);
+		}
+	}
+
+	@Test
+	public void testBindFailureReportsPortOnStartServerAndDoesNotCrashInitialize()
+		throws Exception
+	{
+		final DefaultMCPService service = (DefaultMCPService) mcpService;
+		final CapturingLogService logCapture = new CapturingLogService();
+		final Field logServiceField = DefaultMCPService.class
+			.getDeclaredField("logService");
+		logServiceField.setAccessible(true);
+		logServiceField.set(service, logCapture);
+
+		try (ServerSocket occupied = new ServerSocket(0)) {
+			final int occupiedPort = occupied.getLocalPort();
+			service.setEnvReader(Map.of(
+				MCPService.PORT_ENV, String.valueOf(occupiedPort),
+				MCPService.LAUNCH_ON_START_ENV, "true"
+			)::get);
+
+			service.initialize();
+			assertFalse(service.isServerRunning());
+			assertTrue(logCapture.hasErrorContaining(String.valueOf(occupiedPort)));
+
+			boolean failedWithPort = false;
+			try {
+				service.startServer();
+			}
+			catch (final IllegalStateException e) {
+				failedWithPort = e.getMessage() != null && e.getMessage().contains(
+					String.valueOf(occupiedPort));
+			}
+			assertTrue(failedWithPort);
 		}
 	}
 
@@ -432,6 +574,35 @@ public class DefaultMCPServiceTest {
 
 		@Override
 		protected void messageLogged(final LogMessage message) {}
+	}
+
+	private static class CapturingLogService extends AbstractLogService {
+
+		private final List<LogMessage> messages = new ArrayList<>();
+
+		CapturingLogService() {
+			setLevel(LogLevel.DEBUG);
+		}
+
+		@Override
+		protected synchronized void messageLogged(final LogMessage message) {
+			messages.add(message);
+		}
+
+		synchronized boolean hasDebugContaining(final String snippet) {
+			return messages.stream().anyMatch(m -> m.level() == LogLevel.DEBUG &&
+				m.text() != null && m.text().contains(snippet));
+		}
+
+		synchronized boolean hasInfoContaining(final String snippet) {
+			return messages.stream().anyMatch(m -> m.level() == LogLevel.INFO &&
+				m.text() != null && m.text().contains(snippet));
+		}
+
+		synchronized boolean hasErrorContaining(final String snippet) {
+			return messages.stream().anyMatch(m -> m.level() == LogLevel.ERROR &&
+				m.text() != null && m.text().contains(snippet));
+		}
 	}
 
 	private int getMcpResponseCode(final String origin)

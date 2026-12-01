@@ -83,6 +83,18 @@ public interface MCPService extends ImageJService {
 	String CONTROL_TOKEN_ENV = "FIJI_MCP_CONTROL_TOKEN";
 
 	/**
+	 * System property key for an optional file path where the bound MCP server
+	 * port is written once the server is ready.
+	 */
+	String PORT_FILE_KEY = "sc.fiji.mcp.portFile";
+
+	/**
+	 * Environment variable for an optional file path where the bound MCP server
+	 * port is written once the server is ready.
+	 */
+	String PORT_FILE_ENV = "FIJI_MCP_PORT_FILE";
+
+	/**
 	 * Loopback HTTP path for server readiness and identity checks.
 	 */
 	String HEALTH_ENDPOINT = "/health";
@@ -91,6 +103,39 @@ public interface MCPService extends ImageJService {
 	 * Loopback HTTP path for token-authenticated graceful application shutdown.
 	 */
 	String SHUTDOWN_ENDPOINT = "/shutdown";
+
+	/**
+	 * Origin of a resolved MCP configuration setting.
+	 */
+	enum ConfigSource {
+		SYSTEM_PROPERTY,
+		ENVIRONMENT,
+		PREFERENCE,
+		DEFAULT
+	}
+
+	/**
+	 * Resolved MCP configuration value together with where it came from.
+	 *
+	 * @param <T> the value type
+	 * @param value the resolved value
+	 * @param source where the value was resolved from
+	 * @param sourceKey the system property name, environment variable name, or
+	 *          preference key associated with the value
+	 */
+	record ConfigValue<T>(T value, ConfigSource source, String sourceKey) {
+
+		/**
+		 * Returns true when this setting came from a per-launch system property or
+		 * environment variable override rather than saved preferences or defaults.
+		 *
+		 * @return true if overridden for the current launch
+		 */
+		public boolean isLaunchOverride() {
+			return source == ConfigSource.SYSTEM_PROPERTY ||
+				source == ConfigSource.ENVIRONMENT;
+		}
+	}
 
 	/**
 	 * Starts the MCP server if it is not already running.
@@ -108,11 +153,38 @@ public interface MCPService extends ImageJService {
 	boolean isServerRunning();
 
 	/**
-	 * Gets the port on which the MCP server is running.
+	 * Gets the port on which the MCP server is running, or the configured port
+	 * when the server is stopped.
 	 *
-	 * @return the server port (default 9090)
+	 * @return the live bound server port when running, or the configured port
+	 *         (default 9090; 0 requests an OS-assigned free port)
 	 */
 	int getServerPort();
+
+	/**
+	 * Resolves the configured MCP server port and where it came from.
+	 * <p>
+	 * Resolution precedence is JVM system property ({@link #PORT_KEY}),
+	 * environment variable ({@link #PORT_ENV}), saved user preference, and
+	 * {@link #DEFAULT_PORT}. A resolved value of {@code 0} requests an
+	 * OS-assigned free port when the server starts.
+	 * </p>
+	 *
+	 * @return the configured port and its source
+	 */
+	ConfigValue<Integer> getPortConfig();
+
+	/**
+	 * Resolves the configured launch-on-startup setting and where it came from.
+	 * <p>
+	 * Resolution precedence is JVM system property ({@link #LAUNCH_ON_START_KEY}),
+	 * environment variable ({@link #LAUNCH_ON_START_ENV}), saved user preference,
+	 * and {@link #DEFAULT_LAUNCH_ON_START}.
+	 * </p>
+	 *
+	 * @return the configured launch-on-startup flag and its source
+	 */
+	ConfigValue<Boolean> getLaunchOnStartupConfig();
 
 	/**
 	 * Gets the number of tools currently available in the MCP server.
