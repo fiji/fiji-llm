@@ -17,7 +17,8 @@ Options:
   --fiji-dir <path>            Use an existing Fiji folder, macOS Fiji.app, or launcher
   --prefer-existing            Try to wrap a discovered local Fiji before downloading
   --data-dir <path>            Managed directory for Fiji, cache, logs, and lock
-  --port <port>                Fiji MCP HTTP port (default: 9090)
+  --port <port|auto>           Fiji MCP HTTP port (1-65535 or "auto", default: 9090)
+  --auto-port                  Let Fiji pick an unused localhost port automatically
   --download-url <url>         Base URL for Fiji-latest archives
   --update-site-name <name>    Update site name (default: Fiji-chat)
   --update-site-url <url>      Update site URL (default: https://sites.imagej.net/Fiji-chat/)
@@ -56,6 +57,7 @@ async function main(): Promise<void> {
       process.stdout.write(
         JSON.stringify(
           {
+            portMode: config.portSpec.mode,
             mcpUrl: manager.getMcpUrl(),
             dataDir: config.dataDir,
             fijiDir: config.fijiDir ?? null,

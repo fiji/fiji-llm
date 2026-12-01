@@ -15,6 +15,7 @@ import {
   type LauncherConfig,
   type Logger,
   MAX_HEADLESS_TIMEOUT_MS,
+  type PortSpec,
   type ProvisionedInstallation,
   type RuntimeOwnership,
 } from "./types.js";
@@ -58,9 +59,13 @@ export class FijiProcessManager {
 
   private installation: ProvisionedInstallation | null = null;
   private ownership: RuntimeOwnership = { kind: "stopped" };
+  private targetPortSpec: PortSpec;
+  private activePort: number | null;
 
   constructor(config: LauncherConfig, deps: ProcessManagerDeps = {}) {
     this.config = config;
+    this.targetPortSpec = config.portSpec;
+    this.activePort = config.portSpec.mode === "fixed" ? config.portSpec.port : null;
     this.provisionFn =
       deps.provisionFn ??
       ((cfg, log) => ensureFijiProvisioned(cfg, { logger: log, fetchFn: deps.fetchFn }));
@@ -69,12 +74,22 @@ export class FijiProcessManager {
     this.logger = deps.logger ?? stderrLogger;
   }
 
-  getBaseUrl(): string {
-    return `http://${this.config.host}:${this.config.port}`;
+  getPortSpec(): PortSpec {
+    return this.targetPortSpec;
   }
 
-  getMcpUrl(): string {
-    return `${this.getBaseUrl()}/mcp`;
+  getActivePort(): number | null {
+    return this.activePort;
+  }
+
+  getBaseUrl(port?: number): string | null {
+    const resolvedPort = port ?? this.activePort;
+    return resolvedPort === null ? null : `http://${this.config.host}:${resolvedPort}`;
+  }
+
+  getMcpUrl(port?: number): string | null {
+    const baseUrl = this.getBaseUrl(port);
+    return baseUrl === null ? null : `${baseUrl}/mcp`;
   }
 
   getOwnership(): RuntimeOwnership {
@@ -86,12 +101,16 @@ export class FijiProcessManager {
   }
 
   /**
-   * Probes the configured loopback port to identify whether Fiji's MCP server
+   * Probes the target loopback port to identify whether Fiji's MCP server
    * is running, an older Fiji MCP build without /health is running, nothing is
    * listening, or an unrelated service occupies the port.
    */
-  async probeHealth(): Promise<HealthProbeResult> {
-    const baseUrl = this.getBaseUrl();
+  async probeHealth(port?: number): Promise<HealthProbeResult> {
+    const targetPort = port ?? this.activePort;
+    if (targetPort === null) {
+      return { kind: "not_running" };
+    }
+    const baseUrl = `http://${this.config.host}:${targetPort}`;
     try {
       const response = await this.fetchFn(`${baseUrl}/health`, {
         method: "GET",
@@ -108,7 +127,7 @@ export class FijiProcessManager {
                 server: data.server,
                 version: typeof data.version === "string" ? data.version : "unknown",
                 ready: Boolean(data.ready),
-                port: typeof data.port === "number" ? data.port : this.config.port,
+                port: typeof data.port === "number" ? data.port : targetPort,
                 tools: typeof data.tools === "number" ? data.tools : 0,
                 pid: typeof data.pid === "number" ? data.pid : undefined,
                 managed: typeof data.managed === "boolean" ? data.managed : undefined,
@@ -159,7 +178,7 @@ export class FijiProcessManager {
   /**
    * Probes live Fiji health and reconciles tracked runtime ownership with the
    * observed process state. Transitions stale attached or exited managed state
-   * to stopped, and attaches when an external Fiji becomes ready on the port.
+   * to stopped, and attaches when an external Fiji becomes ready on a fixed port.
    */
   async syncOwnership(): Promise<HealthProbeResult> {
     const probe = await this.probeHealth();
@@ -173,20 +192,28 @@ export class FijiProcessManager {
     } else if (this.ownership.kind === "managed") {
       if (!isChildAlive(this.ownership.child) && probe.kind === "not_running") {
         this.ownership = { kind: "stopped" };
+        if (this.targetPortSpec.mode === "auto") {
+          this.activePort = null;
+        }
       } else if (probe.kind === "fiji") {
         this.ownership = { ...this.ownership, health: probe.health };
       }
-    } else if (this.ownership.kind === "stopped") {
+    } else if (this.ownership.kind === "stopped" && this.targetPortSpec.mode === "fixed") {
+      const targetPort = this.targetPortSpec.port;
       if (probe.kind === "fiji" && probe.health.ready) {
+        this.activePort = probe.health.port;
         this.ownership = {
           kind: "attached",
-          url: this.getMcpUrl(),
+          port: probe.health.port,
+          url: `http://${this.config.host}:${probe.health.port}/mcp`,
           health: probe.health,
         };
       } else if (probe.kind === "legacy_fiji") {
+        this.activePort = targetPort;
         this.ownership = {
           kind: "attached",
-          url: this.getMcpUrl(),
+          port: targetPort,
+          url: `http://${this.config.host}:${targetPort}/mcp`,
           health: null,
         };
       }
@@ -196,48 +223,57 @@ export class FijiProcessManager {
   }
 
   /**
-   * Attaches to an already-running Fiji MCP server on the target port, or
-   * provisions and launches a managed Fiji instance when none is running.
+   * Attaches to an already-running Fiji MCP server on a fixed target port, or
+   * provisions and launches a managed Fiji instance when none is running (or
+   * when automatic free-port selection is enabled).
    */
   async ensureRunning(): Promise<RuntimeOwnership> {
     if (this.ownership.kind === "managed" && isChildAlive(this.ownership.child)) {
-      const probe = await this.probeHealth();
+      const probe = await this.probeHealth(this.ownership.port);
       if (probe.kind === "fiji" && probe.health.ready) {
         this.ownership = { ...this.ownership, health: probe.health };
         return this.ownership;
       }
     }
 
-    const probe = await this.probeHealth();
-    if (probe.kind === "fiji" && probe.health.ready) {
-      this.logger.info(
-        `Attached to existing Fiji MCP server at ${this.getMcpUrl()} (${probe.health.tools} tools)`,
-      );
-      this.ownership = {
-        kind: "attached",
-        url: this.getMcpUrl(),
-        health: probe.health,
-      };
-      return this.ownership;
-    }
-    if (probe.kind === "legacy_fiji") {
-      this.logger.info(`Attached to existing Fiji MCP server at ${this.getMcpUrl()}`);
-      this.ownership = {
-        kind: "attached",
-        url: this.getMcpUrl(),
-        health: null,
-      };
-      return this.ownership;
-    }
-    if (probe.kind === "port_in_use") {
-      throw new Error(
-        `Port ${this.config.port} on ${this.config.host} is already in use by another service (${probe.detail}). ` +
-          `Choose a different port with --port <port> or FIJI_MCP_PORT.`,
-      );
+    if (this.targetPortSpec.mode === "fixed") {
+      const targetPort = this.targetPortSpec.port;
+      this.activePort = targetPort;
+      const probe = await this.probeHealth(targetPort);
+      if (probe.kind === "fiji" && probe.health.ready) {
+        const mcpUrl = `http://${this.config.host}:${probe.health.port}/mcp`;
+        this.logger.info(
+          `Attached to existing Fiji MCP server at ${mcpUrl} (${probe.health.tools} tools)`,
+        );
+        this.ownership = {
+          kind: "attached",
+          port: probe.health.port,
+          url: mcpUrl,
+          health: probe.health,
+        };
+        return this.ownership;
+      }
+      if (probe.kind === "legacy_fiji") {
+        const mcpUrl = `http://${this.config.host}:${targetPort}/mcp`;
+        this.logger.info(`Attached to existing Fiji MCP server at ${mcpUrl}`);
+        this.ownership = {
+          kind: "attached",
+          port: targetPort,
+          url: mcpUrl,
+          health: null,
+        };
+        return this.ownership;
+      }
+      if (probe.kind === "port_in_use") {
+        throw new Error(
+          `Port ${targetPort} on ${this.config.host} is already in use by another service (${probe.detail}). ` +
+            `Choose a different port with --port <port>, --auto-port, or FIJI_MCP_PORT.`,
+        );
+      }
     }
 
     const install = await this.ensureInstallation();
-    return this.launchManagedFiji(install);
+    return this.launchManagedFiji(install, this.targetPortSpec);
   }
 
   async ensureInstallation(): Promise<ProvisionedInstallation> {
@@ -269,6 +305,9 @@ export class FijiProcessManager {
     const managed = this.ownership;
     if (!isChildAlive(managed.child)) {
       this.ownership = { kind: "stopped" };
+      if (this.targetPortSpec.mode === "auto") {
+        this.activePort = null;
+      }
       return {
         status: "already_stopped",
         message: "Managed Fiji process had already exited.",
@@ -280,13 +319,16 @@ export class FijiProcessManager {
     const exitPromise = waitForChildExit(managed.child, this.config.shutdownTimeoutMs);
 
     try {
-      const response = await this.fetchFn(`${this.getBaseUrl()}/shutdown`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${managed.controlToken}`,
+      const response = await this.fetchFn(
+        `http://${this.config.host}:${managed.port}/shutdown`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${managed.controlToken}`,
+          },
+          signal: AbortSignal.timeout(5_000),
         },
-        signal: AbortSignal.timeout(5_000),
-      });
+      );
 
       if (response.status === 404) {
         return {
@@ -312,6 +354,9 @@ export class FijiProcessManager {
     const exited = await exitPromise;
     if (exited.exited) {
       this.ownership = { kind: "stopped" };
+      if (this.targetPortSpec.mode === "auto") {
+        this.activePort = null;
+      }
       return {
         status: "stopped",
         message: "Fiji shut down gracefully.",
@@ -320,9 +365,12 @@ export class FijiProcessManager {
     }
 
     // Check if the health endpoint went away even if a launcher wrapper process lingered.
-    const postProbe = await this.probeHealth();
+    const postProbe = await this.probeHealth(managed.port);
     if (postProbe.kind === "not_running") {
       this.ownership = { kind: "stopped" };
+      if (this.targetPortSpec.mode === "auto") {
+        this.activePort = null;
+      }
       return {
         status: "stopped",
         message: "Fiji MCP server stopped cleanly.",
@@ -339,11 +387,11 @@ export class FijiProcessManager {
 
   /**
    * Gracefully shuts down the managed Fiji instance (if running) and launches a
-   * fresh managed Fiji process on the same port. Refuses while attached to a
-   * running externally started Fiji instance.
+   * fresh managed Fiji process on the requested or configured port. Refuses
+   * while attached to a running externally started Fiji instance.
    */
-  async restart(): Promise<RuntimeOwnership> {
-    const probe = await this.syncOwnership();
+  async restart(portOverride?: PortSpec): Promise<RuntimeOwnership> {
+    await this.syncOwnership();
 
     if (this.ownership.kind === "attached") {
       throw new Error(
@@ -351,11 +399,26 @@ export class FijiProcessManager {
           "Restart Fiji manually or let fiji-mcp launch Fiji directly.",
       );
     }
-    if (probe.kind === "port_in_use") {
-      throw new Error(
-        `Port ${this.config.port} on ${this.config.host} is already in use by another service (${probe.detail}). ` +
-          `Choose a different port with --port <port> or FIJI_MCP_PORT.`,
-      );
+
+    const nextPortSpec = portOverride ?? this.targetPortSpec;
+    if (nextPortSpec.mode === "fixed") {
+      const reusingCurrentManagedPort =
+        this.ownership.kind === "managed" && this.ownership.port === nextPortSpec.port;
+      if (!reusingCurrentManagedPort) {
+        const targetProbe = await this.probeHealth(nextPortSpec.port);
+        if (targetProbe.kind === "port_in_use") {
+          throw new Error(
+            `Port ${nextPortSpec.port} on ${this.config.host} is already in use by another service (${targetProbe.detail}). ` +
+              `Choose a different port or set auto_port to true.`,
+          );
+        }
+        if (targetProbe.kind === "fiji" || targetProbe.kind === "legacy_fiji") {
+          throw new Error(
+            `Port ${nextPortSpec.port} on ${this.config.host} is already in use by another Fiji MCP server. ` +
+              `Choose a different port or set auto_port to true.`,
+          );
+        }
+      }
     }
 
     if (this.ownership.kind === "managed") {
@@ -365,8 +428,11 @@ export class FijiProcessManager {
       }
     }
 
+    this.targetPortSpec = nextPortSpec;
+    this.activePort = nextPortSpec.mode === "fixed" ? nextPortSpec.port : null;
+
     const install = await this.ensureInstallation();
-    return this.launchManagedFiji(install);
+    return this.launchManagedFiji(install, nextPortSpec);
   }
 
   /**
@@ -505,16 +571,35 @@ export class FijiProcessManager {
 
   private async launchManagedFiji(
     install: ProvisionedInstallation,
+    portSpec: PortSpec,
   ): Promise<RuntimeOwnership> {
     const controlToken = crypto.randomBytes(32).toString("hex");
     const logsDir = path.join(this.config.dataDir, "logs");
     fs.mkdirSync(logsDir, { recursive: true });
     const logPath = path.join(logsDir, `fiji-${Date.now()}.log`);
     const logFd = fs.openSync(logPath, "a");
+    const portFilePath =
+      portSpec.mode === "auto"
+        ? path.join(
+            logsDir,
+            `port-${process.pid}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.txt`,
+          )
+        : null;
 
+    const portLabel = portSpec.mode === "fixed" ? String(portSpec.port) : "auto";
     this.logger.info(
-      `Launching Fiji from ${install.launcherPath} (MCP port ${this.config.port}, log: ${logPath})`,
+      `Launching Fiji from ${install.launcherPath} (MCP port ${portLabel}, log: ${logPath})`,
     );
+
+    const launchEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      FIJI_MCP_LAUNCH_ON_STARTUP: "true",
+      FIJI_MCP_PORT: portSpec.mode === "fixed" ? String(portSpec.port) : "0",
+      FIJI_MCP_CONTROL_TOKEN: controlToken,
+    };
+    if (portFilePath) {
+      launchEnv.FIJI_MCP_PORT_FILE = portFilePath;
+    }
 
     const child = spawnLauncher(
       install.launcherPath,
@@ -522,16 +607,19 @@ export class FijiProcessManager {
       {
         cwd: install.fijiDir,
         stdio: ["ignore", logFd, logFd],
-        env: {
-          ...process.env,
-          FIJI_MCP_LAUNCH_ON_STARTUP: "true",
-          FIJI_MCP_PORT: String(this.config.port),
-          FIJI_MCP_CONTROL_TOKEN: controlToken,
-        },
+        env: launchEnv,
       },
       this.spawnFn,
     );
     fs.closeSync(logFd);
+
+    const cleanupPortFile = () => {
+      if (!portFilePath) return;
+      try {
+        fs.rmSync(portFilePath, { force: true });
+      } catch {
+      }
+    };
 
     const startupState: {
       earlyExit: { code: number | null; signal: NodeJS.Signals | null } | null;
@@ -542,62 +630,84 @@ export class FijiProcessManager {
     };
     child.once("exit", (code, signal) => {
       startupState.earlyExit = { code, signal };
+      cleanupPortFile();
       if (this.ownership.kind === "managed" && this.ownership.child === child) {
         this.ownership = { kind: "stopped" };
+        if (this.targetPortSpec.mode === "auto") {
+          this.activePort = null;
+        }
       }
     });
     child.once("error", (err) => {
       startupState.spawnError = err;
+      cleanupPortFile();
     });
 
     const deadline = Date.now() + this.config.startupTimeoutMs;
     while (Date.now() < deadline) {
       if (startupState.spawnError) {
+        cleanupPortFile();
         throw new Error(
           `Failed to spawn Fiji (${install.launcherPath}): ${startupState.spawnError.message}`,
         );
       }
-      const probe = await this.probeHealth();
-      if (probe.kind === "fiji" && probe.health.ready) {
-        this.ownership = {
-          kind: "managed",
-          url: this.getMcpUrl(),
-          fijiDir: install.fijiDir,
-          launcherPath: install.launcherPath,
-          child,
-          controlToken,
-          health: probe.health,
-          logPath,
-        };
-        this.logger.info(
-          `Fiji MCP server ready at ${this.getMcpUrl()} (${probe.health.tools} tools, pid ${probe.health.pid ?? child.pid})`,
-        );
-        return this.ownership;
-      }
-      if (probe.kind === "legacy_fiji") {
-        this.ownership = {
-          kind: "managed",
-          url: this.getMcpUrl(),
-          fijiDir: install.fijiDir,
-          launcherPath: install.launcherPath,
-          child,
-          controlToken,
-          health: {
-            server: "fiji-mcp-server",
-            version: "unknown",
-            ready: true,
-            port: this.config.port,
-            tools: 0,
-            pid: child.pid,
-            managed: false,
-          },
-          logPath,
-        };
-        this.logger.info(`Fiji MCP server ready at ${this.getMcpUrl()} (legacy endpoint)`);
-        return this.ownership;
+
+      const candidatePort =
+        portSpec.mode === "fixed"
+          ? portSpec.port
+          : discoverBoundPort(portFilePath, logPath);
+
+      if (candidatePort !== null) {
+        const probe = await this.probeHealth(candidatePort);
+        if (probe.kind === "fiji" && probe.health.ready) {
+          const boundPort = probe.health.port || candidatePort;
+          const mcpUrl = `http://${this.config.host}:${boundPort}/mcp`;
+          this.activePort = boundPort;
+          this.ownership = {
+            kind: "managed",
+            port: boundPort,
+            url: mcpUrl,
+            fijiDir: install.fijiDir,
+            launcherPath: install.launcherPath,
+            child,
+            controlToken,
+            health: probe.health,
+            logPath,
+          };
+          this.logger.info(
+            `Fiji MCP server ready at ${mcpUrl} (${probe.health.tools} tools, pid ${probe.health.pid ?? child.pid})`,
+          );
+          return this.ownership;
+        }
+        if (probe.kind === "legacy_fiji") {
+          const mcpUrl = `http://${this.config.host}:${candidatePort}/mcp`;
+          this.activePort = candidatePort;
+          this.ownership = {
+            kind: "managed",
+            port: candidatePort,
+            url: mcpUrl,
+            fijiDir: install.fijiDir,
+            launcherPath: install.launcherPath,
+            child,
+            controlToken,
+            health: {
+              server: "fiji-mcp-server",
+              version: "unknown",
+              ready: true,
+              port: candidatePort,
+              tools: 0,
+              pid: child.pid,
+              managed: false,
+            },
+            logPath,
+          };
+          this.logger.info(`Fiji MCP server ready at ${mcpUrl} (legacy endpoint)`);
+          return this.ownership;
+        }
       }
 
       if (startupState.earlyExit) {
+        cleanupPortFile();
         const logTail = readLogTail(logPath);
         throw new Error(
           `Fiji exited before MCP server became ready (code=${startupState.earlyExit.code}, signal=${startupState.earlyExit.signal}).` +
@@ -608,12 +718,48 @@ export class FijiProcessManager {
       await sleep(READY_POLL_INTERVAL_MS);
     }
 
+    cleanupPortFile();
     const logTail = readLogTail(logPath);
+    const waitingTarget =
+      portSpec.mode === "fixed"
+        ? `http://${this.config.host}:${portSpec.port}/mcp`
+        : "an auto-assigned port";
     throw new Error(
-      `Timed out after ${this.config.startupTimeoutMs}ms waiting for Fiji MCP server at ${this.getMcpUrl()}.` +
+      `Timed out after ${this.config.startupTimeoutMs}ms waiting for Fiji MCP server at ${waitingTarget}.` +
         (logTail ? `\nRecent Fiji log (${logPath}):\n${logTail}` : ""),
     );
   }
+}
+
+function discoverBoundPort(portFilePath: string | null, logPath: string): number | null {
+  if (portFilePath) {
+    try {
+      const raw = fs.readFileSync(portFilePath, "utf8").trim();
+      const parsed = parseBoundPort(raw);
+      if (parsed !== null) return parsed;
+    } catch {
+    }
+  }
+
+  try {
+    const logContent = fs.readFileSync(logPath, "utf8");
+    const matches = [
+      ...logContent.matchAll(
+        /Fiji MCP server listening on http:\/\/(?:127\.0\.0\.1|localhost):(\d+)\/mcp/g,
+      ),
+    ];
+    if (matches.length > 0) {
+      return parseBoundPort(matches[matches.length - 1][1]);
+    }
+  } catch {
+  }
+  return null;
+}
+
+function parseBoundPort(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535 ? parsed : null;
 }
 
 function isChildAlive(child: ChildProcess): boolean {

@@ -93,9 +93,12 @@ if (args.includes("--headless")) {
   process.exit(0);
 }
 
-const port = Number.parseInt(process.env.FIJI_MCP_PORT || "9090", 10);
+const requestedPort = Number.parseInt(process.env.FIJI_MCP_PORT || "9090", 10);
+const portFile = process.env.FIJI_MCP_PORT_FILE || "";
+const skipPortFile = process.env.FAKE_FIJI_SKIP_PORT_FILE === "true";
 const token = process.env.FIJI_MCP_CONTROL_TOKEN || "";
 const instanceId = "inst-" + process.pid + "-" + Date.now();
+let boundPort = requestedPort;
 fs.appendFileSync(${JSON.stringify(stateFile)}, "START:" + instanceId + "\\n");
 
 let initializedSession = null;
@@ -107,7 +110,7 @@ const server = http.createServer((req, res) => {
       server: "fiji-mcp-server",
       version: "0.1.0",
       ready: true,
-      port,
+      port: boundPort,
       tools: 1,
       pid: process.pid,
       managed: Boolean(token),
@@ -225,7 +228,16 @@ const server = http.createServer((req, res) => {
   res.end();
 });
 
-server.listen(port, "127.0.0.1");
+server.listen(requestedPort, "127.0.0.1", () => {
+  const addr = server.address();
+  if (addr && typeof addr === "object") {
+    boundPort = addr.port;
+  }
+  console.log("[DEBUG] Fiji MCP server listening on http://127.0.0.1:" + boundPort + "/mcp");
+  if (portFile && !skipPortFile) {
+    fs.writeFileSync(portFile, boundPort + "\\n", "utf8");
+  }
+});
 `,
     "utf8",
   );
@@ -804,6 +816,171 @@ test("bridge transparently re-initializes stale upstream session when Fiji resta
   } finally {
     await bridge.shutdown();
     externalFiji.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("auto-port launches dedicated Fiji via port file and supports restart onto explicit and auto ports", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-autoport-"));
+  const { install } = createFakeFijiInstall(tmpDir);
+  const explicitPort = await getFreePort();
+  const occupiedServer = http.createServer((_req, res) => {
+    res.writeHead(200);
+    res.end("busy");
+  });
+  await new Promise<void>((resolve) => occupiedServer.listen(0, "127.0.0.1", resolve));
+  const occupiedAddr = occupiedServer.address();
+  assert.ok(occupiedAddr && typeof occupiedAddr === "object");
+  const busyPort = occupiedAddr.port;
+
+  const config = parseConfig([
+    "--data-dir",
+    tmpDir,
+    "--auto-port",
+    "--startup-timeout-ms",
+    "15000",
+    "--shutdown-timeout-ms",
+    "5000",
+  ]);
+  const manager = new FijiProcessManager(config, {
+    provisionFn: async () => install,
+    logger: silentLogger,
+  });
+  const clientTransport = new InMemoryTransport();
+  const bridge = new FijiMcpBridge(manager, {
+    clientTransport,
+    logger: silentLogger,
+  });
+
+  try {
+    await bridge.start();
+    const initialOwnership = manager.getOwnership();
+    assert.equal(initialOwnership.kind, "managed");
+    const firstPort = initialOwnership.port;
+    assert.ok(firstPort > 0);
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "unit-test", version: "1.0.0" },
+      },
+    });
+    await clientTransport.waitForResponse(1);
+    clientTransport.inject({ jsonrpc: "2.0", method: "notifications/initialized" });
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name: "fiji_app_status", arguments: {} },
+    });
+    const statusResp = (await clientTransport.waitForResponse(2)) as JSONRPCResultResponse;
+    const statusJson = JSON.parse((statusResp.result.content as Array<{ text: string }>)[0].text);
+    assert.equal(statusJson.port_mode, "auto");
+    assert.equal(statusJson.port, firstPort);
+    assert.equal(statusJson.mcp_url, `http://127.0.0.1:${firstPort}/mcp`);
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "fiji_app_restart", arguments: { port: explicitPort, auto_port: true } },
+    });
+    const conflictResp = (await clientTransport.waitForResponse(3)) as JSONRPCResultResponse;
+    assert.equal(conflictResp.result.isError, true);
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: { name: "fiji_app_restart", arguments: { port: busyPort } },
+    });
+    const busyResp = (await clientTransport.waitForResponse(4)) as JSONRPCResultResponse;
+    assert.equal(busyResp.result.isError, true);
+    assert.equal(manager.getOwnership().kind, "managed");
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 5,
+      method: "tools/call",
+      params: { name: "fiji_app_restart", arguments: { port: explicitPort } },
+    });
+    const restartFixedResp = (await clientTransport.waitForResponse(5)) as JSONRPCResultResponse;
+    assert.equal(restartFixedResp.result.isError, undefined);
+    const restartFixedJson = JSON.parse(
+      (restartFixedResp.result.content as Array<{ text: string }>)[0].text,
+    );
+    assert.equal(restartFixedJson.status, "restarted");
+    assert.equal(restartFixedJson.port, explicitPort);
+    assert.equal(restartFixedJson.port_mode, "fixed");
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 6,
+      method: "tools/call",
+      params: { name: "fiji_echo_image", arguments: {} },
+    });
+    const echoFixedResp = (await clientTransport.waitForResponse(6)) as JSONRPCResultResponse;
+    assert.equal(echoFixedResp.result.isError, undefined);
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 7,
+      method: "tools/call",
+      params: { name: "fiji_app_restart", arguments: { auto_port: true } },
+    });
+    const restartAutoResp = (await clientTransport.waitForResponse(7)) as JSONRPCResultResponse;
+    assert.equal(restartAutoResp.result.isError, undefined);
+    const restartAutoJson = JSON.parse(
+      (restartAutoResp.result.content as Array<{ text: string }>)[0].text,
+    );
+    assert.equal(restartAutoJson.status, "restarted");
+    assert.equal(restartAutoJson.port_mode, "auto");
+    assert.ok(restartAutoJson.port > 0);
+  } finally {
+    await bridge.shutdown();
+    occupiedServer.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("auto-port falls back to parsing DEBUG log line when port file is not written", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-autolog-"));
+  const { install } = createFakeFijiInstall(tmpDir);
+  const previousSkip = process.env.FAKE_FIJI_SKIP_PORT_FILE;
+  process.env.FAKE_FIJI_SKIP_PORT_FILE = "true";
+
+  const config = parseConfig([
+    "--data-dir",
+    tmpDir,
+    "--port",
+    "auto",
+    "--startup-timeout-ms",
+    "15000",
+    "--shutdown-timeout-ms",
+    "5000",
+  ]);
+  const manager = new FijiProcessManager(config, {
+    provisionFn: async () => install,
+    logger: silentLogger,
+  });
+
+  try {
+    const ownership = await manager.ensureRunning();
+    assert.equal(ownership.kind, "managed");
+    assert.ok(ownership.port > 0);
+    assert.equal(ownership.url, `http://127.0.0.1:${ownership.port}/mcp`);
+  } finally {
+    if (previousSkip === undefined) {
+      delete process.env.FAKE_FIJI_SKIP_PORT_FILE;
+    } else {
+      process.env.FAKE_FIJI_SKIP_PORT_FILE = previousSkip;
+    }
+    await manager.gracefulShutdown();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

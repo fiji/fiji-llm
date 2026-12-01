@@ -13,6 +13,10 @@ export const PROVISION_MARKER_FILENAME = ".fiji-mcp-provisioned.json";
 
 export type CliCommand = "serve" | "setup" | "status" | "update" | "headless";
 
+export type PortSpec =
+  | { mode: "fixed"; port: number }
+  | { mode: "auto" };
+
 export interface LauncherConfig {
   command: CliCommand;
   /** Optional user-supplied existing Fiji installation path (directory or launcher). */
@@ -22,7 +26,7 @@ export interface LauncherConfig {
   /** Managed directory for downloaded Fiji, cache, logs, and locks. */
   dataDir: string;
   host: string;
-  port: number;
+  portSpec: PortSpec;
   downloadBaseUrl: string;
   updateSiteName: string;
   updateSiteUrl: string;
@@ -95,11 +99,13 @@ export type RuntimeOwnership =
   | { kind: "stopped" }
   | {
       kind: "attached";
+      port: number;
       url: string;
       health: FijiHealth | null;
     }
   | {
       kind: "managed";
+      port: number;
       url: string;
       fijiDir: string;
       launcherPath: string;

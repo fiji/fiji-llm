@@ -22,19 +22,20 @@ test("parseConfig uses sensible defaults and ignores unresolved MCPB placeholder
     FIJI_MCP_FIJI_DIR: "${user_config.fiji_dir}",
     FIJI_MCP_PREFER_EXISTING: "${user_config.prefer_existing_fiji}",
     FIJI_MCP_PORT: "${user_config.port}",
+    FIJI_MCP_AUTO_PORT: "${user_config.auto_port}",
     FIJI_MCP_AUTO_INSTALL_PLUGIN: "${user_config.auto_install_plugin}",
     FIJI_MCP_EXTRA_ARGS: "${user_config.extra_args}",
   });
   assert.equal(cfg.command, "serve");
   assert.equal(cfg.fijiDir, undefined);
   assert.equal(cfg.preferExisting, false);
-  assert.equal(cfg.port, DEFAULT_PORT);
+  assert.deepEqual(cfg.portSpec, { mode: "fixed", port: DEFAULT_PORT });
   assert.equal(cfg.autoInstallPlugin, false);
   assert.deepEqual(cfg.fijiArgs, []);
   assert.equal(cfg.updateSiteUrl, DEFAULT_UPDATE_SITE_URL);
 });
 
-test("parseConfig parses subcommands, flags, and pass-through arguments", () => {
+test("parseConfig parses subcommands, flags, auto-port, and pass-through arguments", () => {
   const setupCfg = parseConfig([
     "setup",
     "--prefer-existing",
@@ -44,8 +45,26 @@ test("parseConfig parses subcommands, flags, and pass-through arguments", () => 
   ]);
   assert.equal(setupCfg.command, "setup");
   assert.equal(setupCfg.preferExisting, true);
-  assert.equal(setupCfg.port, 9191);
+  assert.deepEqual(setupCfg.portSpec, { mode: "fixed", port: 9191 });
   assert.equal(setupCfg.dataDir, path.resolve("/tmp/fiji-test"));
+
+  const autoFlagCfg = parseConfig(["--auto-port"]);
+  assert.deepEqual(autoFlagCfg.portSpec, { mode: "auto" });
+
+  const autoPortWordCfg = parseConfig(["--port", "auto"]);
+  assert.deepEqual(autoPortWordCfg.portSpec, { mode: "auto" });
+
+  // MCPB passes both the default numeric port and auto_port=true when enabled.
+  const mcpbAutoCfg = parseConfig([], {
+    FIJI_MCP_PORT: "9090",
+    FIJI_MCP_AUTO_PORT: "true",
+  });
+  assert.deepEqual(mcpbAutoCfg.portSpec, { mode: "auto" });
+
+  const cliOverridesAutoEnv = parseConfig(["--port", "9192"], {
+    FIJI_MCP_AUTO_PORT: "true",
+  });
+  assert.deepEqual(cliOverridesAutoEnv.portSpec, { mode: "fixed", port: 9192 });
 
   const headlessCfg = parseConfig([
     "headless",

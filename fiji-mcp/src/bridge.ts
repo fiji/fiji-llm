@@ -212,9 +212,10 @@ export class FijiMcpBridge {
       if (message.method === "tools/list") {
         if (!this.upstream) {
           const probe = await this.processManager.syncOwnership();
-          if (isProbeReady(probe)) {
+          const mcpUrl = this.processManager.getMcpUrl();
+          if (isProbeReady(probe) && mcpUrl !== null) {
             try {
-              await this.reconnectUpstream(this.processManager.getMcpUrl(), false);
+              await this.reconnectUpstream(mcpUrl, false);
             } catch (error) {
               this.logger.warn(
                 `Failed to reconnect to Fiji MCP server before listing tools: ${(error as Error).message}`,
@@ -273,9 +274,10 @@ export class FijiMcpBridge {
 
     if (!this.upstream) {
       const probe = await this.processManager.syncOwnership();
-      if (isProbeReady(probe)) {
+      const mcpUrl = this.processManager.getMcpUrl();
+      if (isProbeReady(probe) && mcpUrl !== null) {
         try {
-          await this.reconnectUpstream(this.processManager.getMcpUrl(), isInit);
+          await this.reconnectUpstream(mcpUrl, isInit);
         } catch (error) {
           await this.sendForwardError(
             message,
@@ -305,9 +307,10 @@ export class FijiMcpBridge {
       await currentUpstream.send(message);
     } catch (error) {
       const probe = await this.processManager.syncOwnership();
-      if (isProbeReady(probe)) {
+      const mcpUrl = this.processManager.getMcpUrl();
+      if (isProbeReady(probe) && mcpUrl !== null) {
         try {
-          await this.reconnectUpstream(this.processManager.getMcpUrl(), isInit);
+          await this.reconnectUpstream(mcpUrl, isInit);
           const reconnectedUpstream = this.upstream;
           if (!reconnectedUpstream) {
             throw new Error("Upstream transport closed before retry.");

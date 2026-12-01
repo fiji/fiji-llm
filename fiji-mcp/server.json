@@ -29,7 +29,12 @@
         },
         {
           "name": "FIJI_MCP_PORT",
-          "description": "Localhost port for Fiji's Streamable HTTP MCP server (default: 9090).",
+          "description": "Localhost port for Fiji's Streamable HTTP MCP server (1-65535 or 'auto'; default: 9090).",
+          "isRequired": false
+        },
+        {
+          "name": "FIJI_MCP_AUTO_PORT",
+          "description": "Set to true to let Fiji pick an unused localhost port automatically.",
           "isRequired": false
         }
       ]

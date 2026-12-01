@@ -1,6 +1,10 @@
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { FijiProcessManager } from "./fiji-process.js";
-import { DEFAULT_HEADLESS_TIMEOUT_MS, MAX_HEADLESS_TIMEOUT_MS } from "./types.js";
+import {
+  DEFAULT_HEADLESS_TIMEOUT_MS,
+  MAX_HEADLESS_TIMEOUT_MS,
+  type PortSpec,
+} from "./types.js";
 
 export const META_TOOLS: readonly Tool[] = [
   {
@@ -16,10 +20,21 @@ export const META_TOOLS: readonly Tool[] = [
   {
     name: "fiji_app_restart",
     description:
-      "Gracefully quit and relaunch the Fiji application started by fiji-mcp (or launch Fiji if it is not currently running), then reconnect the MCP session. Refuses while attached to a running externally started Fiji instance.",
+      "Gracefully quit and relaunch the Fiji application started by fiji-mcp (or launch Fiji if it is not currently running), then reconnect the MCP session. Optionally specify port or auto_port to restart on a different port. Refuses while attached to a running externally started Fiji instance.",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        port: {
+          type: "integer",
+          description:
+            "Optional localhost port (1-65535) for the restarted Fiji MCP server. Omit to keep the current port setting.",
+        },
+        auto_port: {
+          type: "boolean",
+          description:
+            "Set to true to let Fiji automatically choose an unused localhost port on restart. Cannot be combined with port.",
+        },
+      },
       additionalProperties: false,
     },
   },
@@ -96,7 +111,7 @@ export async function executeMetaTool(
       case "fiji_app_status":
         return await handleStatus(processManager);
       case "fiji_app_restart":
-        return await handleRestart(processManager, hooks);
+        return await handleRestart(args, processManager, hooks);
       case "fiji_app_shutdown":
         return await handleShutdown(processManager, hooks);
       case "fiji_headless_run":
@@ -117,13 +132,17 @@ async function handleStatus(processManager: FijiProcessManager): Promise<CallToo
   const ownership = processManager.getOwnership();
   const install = processManager.getInstallation();
   const running = probe.kind === "fiji" || probe.kind === "legacy_fiji";
+  const mcpUrl = processManager.getMcpUrl();
 
   const payload: Record<string, unknown> = {
     ownership: ownership.kind,
     can_manage_lifecycle: ownership.kind !== "attached",
-    mcp_url: processManager.getMcpUrl(),
+    port_mode: processManager.getPortSpec().mode,
     running,
   };
+  if (mcpUrl !== null) {
+    payload.mcp_url = mcpUrl;
+  }
 
   if (install) {
     payload.fiji_dir = install.fijiDir;
@@ -136,6 +155,8 @@ async function handleStatus(processManager: FijiProcessManager): Promise<CallToo
     payload.fiji_tools = probe.health.tools;
     if (probe.health.pid !== undefined) payload.pid = probe.health.pid;
     if (probe.health.managed !== undefined) payload.managed_shutdown_enabled = probe.health.managed;
+  } else if (processManager.getActivePort() !== null) {
+    payload.port = processManager.getActivePort();
   }
   if (ownership.kind === "managed") {
     payload.log_path = ownership.logPath;
@@ -148,9 +169,12 @@ async function handleStatus(processManager: FijiProcessManager): Promise<CallToo
 }
 
 async function handleRestart(
+  args: Record<string, unknown>,
   processManager: FijiProcessManager,
   hooks: MetaToolHooks,
 ): Promise<CallToolResult> {
+  const portOverride = parseRestartPortOverride(args);
+
   await processManager.syncOwnership();
   if (processManager.getOwnership().kind === "attached") {
     return jsonToolResult(
@@ -164,7 +188,7 @@ async function handleRestart(
   }
 
   await hooks.onBeforeRestart();
-  const ownership = await processManager.restart();
+  const ownership = await processManager.restart(portOverride);
   if (ownership.kind !== "managed") {
     return jsonToolResult(
       { status: "error", error: `Unexpected ownership state after restart: ${ownership.kind}` },
@@ -176,6 +200,8 @@ async function handleRestart(
   return jsonToolResult(
     {
       status: "restarted",
+      port: ownership.port,
+      port_mode: processManager.getPortSpec().mode,
       mcp_url: ownership.url,
       fiji_dir: ownership.fijiDir,
       fiji_tools: ownership.health.tools,
@@ -183,6 +209,33 @@ async function handleRestart(
     },
     false,
   );
+}
+
+function parseRestartPortOverride(args: Record<string, unknown>): PortSpec | undefined {
+  const hasPort = args.port !== undefined;
+  const hasAutoPort = args.auto_port !== undefined;
+
+  if (hasAutoPort && typeof args.auto_port !== "boolean") {
+    throw new Error("Invalid auto_port: expected a boolean.");
+  }
+  if (hasPort && args.auto_port === true) {
+    throw new Error("Specify either port or auto_port: true, not both.");
+  }
+  if (hasPort) {
+    if (
+      typeof args.port !== "number" ||
+      !Number.isInteger(args.port) ||
+      args.port < 1 ||
+      args.port > 65535
+    ) {
+      throw new Error(`Invalid port: ${String(args.port)} (expected integer 1-65535).`);
+    }
+    return { mode: "fixed", port: args.port };
+  }
+  if (args.auto_port === true) {
+    return { mode: "auto" };
+  }
+  return undefined;
 }
 
 async function handleShutdown(

@@ -10,6 +10,7 @@ import {
   DEFAULT_UPDATE_SITE_NAME,
   DEFAULT_UPDATE_SITE_URL,
   type LauncherConfig,
+  type PortSpec,
 } from "./types.js";
 
 const VALID_COMMANDS: ReadonlySet<string> = new Set([
@@ -38,7 +39,12 @@ export function parseConfig(
   let fijiDir = normalizeOptionalPath(env.FIJI_MCP_FIJI_DIR || env.FIJI_DIR);
   let preferExisting = parseEnvBoolean(env.FIJI_MCP_PREFER_EXISTING, false);
   let dataDir = normalizeOptionalPath(env.FIJI_MCP_DATA_DIR) ?? resolveDefaultDataDir();
-  let port = env.FIJI_MCP_PORT ? parsePort(env.FIJI_MCP_PORT, "FIJI_MCP_PORT") : DEFAULT_PORT;
+  let portSpec: PortSpec = env.FIJI_MCP_PORT
+    ? parsePortSpec(env.FIJI_MCP_PORT, "FIJI_MCP_PORT")
+    : { mode: "fixed", port: DEFAULT_PORT };
+  if (parseEnvBoolean(env.FIJI_MCP_AUTO_PORT, false)) {
+    portSpec = { mode: "auto" };
+  }
   let downloadBaseUrl = (env.FIJI_MCP_DOWNLOAD_URL || DEFAULT_DOWNLOAD_BASE_URL).replace(/\/+$/, "");
   let updateSiteName = env.FIJI_MCP_UPDATE_SITE_NAME || DEFAULT_UPDATE_SITE_NAME;
   let updateSiteUrl = env.FIJI_MCP_UPDATE_SITE_URL || DEFAULT_UPDATE_SITE_URL;
@@ -86,7 +92,10 @@ export function parseConfig(
         dataDir = path.resolve(readValue());
         break;
       case "--port":
-        port = parsePort(readValue(), "--port");
+        portSpec = parsePortSpec(readValue(), "--port");
+        break;
+      case "--auto-port":
+        portSpec = { mode: "auto" };
         break;
       case "--download-url":
         downloadBaseUrl = readValue().replace(/\/+$/, "");
@@ -129,7 +138,7 @@ export function parseConfig(
     preferExisting,
     dataDir,
     host: DEFAULT_HOST,
-    port,
+    portSpec,
     downloadBaseUrl,
     updateSiteName,
     updateSiteUrl,
@@ -156,14 +165,21 @@ function normalizeOptionalPath(raw: string | undefined): string | undefined {
   return path.resolve(trimmed);
 }
 
-function parsePort(raw: string, label: string): number {
+function parsePortSpec(raw: string, label: string): PortSpec {
   const trimmed = raw.trim();
-  if (/^\$\{user_config\.[^}]+\}$/.test(trimmed)) return DEFAULT_PORT;
+  if (!trimmed || /^\$\{user_config\.[^}]+\}$/.test(trimmed)) {
+    return { mode: "fixed", port: DEFAULT_PORT };
+  }
+  if (trimmed.toLowerCase() === "auto") {
+    return { mode: "auto" };
+  }
   const parsed = Number.parseInt(trimmed, 10);
   if (!Number.isInteger(parsed) || String(parsed) !== trimmed || parsed < 1 || parsed > 65535) {
-    throw new Error(`Invalid port for ${label}: ${raw} (expected integer 1-65535)`);
+    throw new Error(
+      `Invalid port for ${label}: ${raw} (expected integer 1-65535 or "auto")`,
+    );
   }
-  return parsed;
+  return { mode: "fixed", port: parsed };
 }
 
 function parsePositiveInt(raw: string, label: string): number {

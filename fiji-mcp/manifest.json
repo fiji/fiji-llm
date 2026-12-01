@@ -30,6 +30,7 @@
         "FIJI_MCP_FIJI_DIR": "${user_config.fiji_dir}",
         "FIJI_MCP_PREFER_EXISTING": "${user_config.prefer_existing_fiji}",
         "FIJI_MCP_PORT": "${user_config.port}",
+        "FIJI_MCP_AUTO_PORT": "${user_config.auto_port}",
         "FIJI_MCP_AUTO_INSTALL_PLUGIN": "${user_config.auto_install_plugin}",
         "FIJI_MCP_EXTRA_ARGS": "${user_config.extra_args}"
       }
@@ -88,10 +89,17 @@
     "port": {
       "type": "number",
       "title": "Fiji MCP Port",
-      "description": "Localhost port used by Fiji's Streamable HTTP MCP server.",
+      "description": "Localhost port used by Fiji's Streamable HTTP MCP server when automatic port selection is disabled.",
       "default": 9090,
       "min": 1,
       "max": 65535,
+      "required": false
+    },
+    "auto_port": {
+      "type": "boolean",
+      "title": "Automatically Choose a Free Port",
+      "description": "Let Fiji pick an unused localhost port automatically instead of using the port above. Launches a dedicated Fiji instance without attaching to an already-open Fiji window.",
+      "default": false,
       "required": false
     },
     "auto_install_plugin": {
