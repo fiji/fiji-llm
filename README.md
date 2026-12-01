@@ -104,8 +104,8 @@ Use the standalone [`fiji-mcp/`](fiji-mcp/README.md) entry point for most setups
 
 When `fiji-mcp` starts Fiji itself, closing the client sends a graceful **File > Quit** shutdown request so Fiji can prompt about unsaved changes. Agents also receive four supervisor tools outside Fiji's JVM:
 
-- `fiji_app_status` reports ownership mode (`managed`, `attached`, or `stopped`), installation path, port, PID, and tool count.
-- `fiji_app_restart` gracefully quits and relaunches a managed Fiji instance, then reconnects the MCP session. Use it after applying updates or enabling update sites.
+- `fiji_app_status` reports ownership mode (`managed`, `attached`, or `stopped`), installation path, port, port mode, PID, and tool count.
+- `fiji_app_restart` gracefully quits and relaunches a managed Fiji instance, then reconnects the MCP session. Pass an optional `port` (`1-65535`) or `auto_port: true` to restart Fiji on a different or OS-assigned free port. Use it after applying updates, enabling update sites, or changing ports.
 - `fiji_app_shutdown` requests a graceful **File > Quit** shutdown for a managed Fiji instance.
 - `fiji_headless_run` runs a script or CLI arguments in an isolated headless Fiji subprocess without disturbing the interactive Fiji window.
 
@@ -113,7 +113,7 @@ When `fiji-mcp` starts Fiji itself, closing the client sends a graceful **File >
 
 1. Build `fiji-mcp.mcpb` from [`fiji-mcp/`](fiji-mcp/README.md) (`cd fiji-mcp && npm install && npm run mcpb:pack`), or download a release `.mcpb` archive.
 2. Open `fiji-mcp.mcpb` in an MCPB-compatible client such as Claude Desktop.
-3. Leave the optional settings blank to use a managed Fiji installation, enable **Prefer Existing Local Fiji Installation** to search standard OS paths, or enter an existing `Fiji` folder or macOS `Fiji.app` path.
+3. Leave the optional settings blank to use a managed Fiji installation, enable **Prefer Existing Local Fiji Installation** to search standard OS paths, or enter an existing `Fiji` folder or macOS `Fiji.app` path. Set **Fiji MCP Port** to choose a specific port, or enable **Automatically Choose a Free Port** to run an isolated Fiji instance without attaching to port `9090`.
 
 Claude Desktop runs `.mcpb` bundles with its built-in Node.js runtime, so you do not need Node.js, Java, or Fiji preinstalled. The first run downloads 540 to 675 MB of `Fiji-latest` and runs Fiji's updater. If your client times out on a slow first download, retry after the cached archive finishes.
 
@@ -135,9 +135,9 @@ If you prefer not to install `fiji-mcp`, connect any Streamable HTTP MCP client 
 
 1. Install Fiji and add the `Fiji-chat` update site as described in [Fiji Chat Quick Start](#fiji-chat-quick-start).
 2. Open Fiji and run **Help > Assistants > Manage Fiji MCP Server...**.
-3. Change **Port Configuration** from `9090` if another local service uses that port. This setting maps to preference key `sc.fiji.mcp.port`.
+3. Change **Port Configuration** from `9090` if another local service uses that port. This setting maps to preference key `sc.fiji.mcp.port`. Launch-time overrides (`-Dsc.fiji.mcp.port` or `FIJI_MCP_PORT`, including `0` or `auto` for an OS-assigned free port) take precedence without modifying saved preferences and display as read-only in this dialog.
 4. Click **Start Server** if the server is not running.
-5. Enable **Launch MCP on Startup** if you want Fiji to start the server whenever Fiji opens. This setting maps to preference key `sc.fiji.mcp.launchOnStartup`.
+5. Enable **Launch MCP on Startup** if you want Fiji to start the server whenever Fiji opens. This setting maps to preference key `sc.fiji.mcp.launchOnStartup` and displays as read-only when overridden by `-Dsc.fiji.mcp.launchOnStartup` or `FIJI_MCP_LAUNCH_ON_STARTUP`.
 6. Open the **Copy:** menu to copy **Server URL** (`http://localhost:9090/mcp`), **VS Code Config**, or **Claude Code Command**, then paste the configuration into your client.
 
 Click **View Tools...** in the dialog to inspect the tools exposed by the running server.

@@ -74,7 +74,11 @@ public class MCPServerGuide extends AbstractAgentGuide {
 
 			Use **Help > Assistants > Manage Fiji MCP Server...** to see whether the server is
 			running, its URL, and the number of exposed tools. The dialog can start the
-			server, configure its port, and enable launch on Fiji startup.
+			server, configure its port, and enable launch on Fiji startup. When the port or
+			startup setting is overridden for the current launch by a JVM system property
+			(`-Dsc.fiji.mcp.port`, `-Dsc.fiji.mcp.launchOnStartup`) or environment variable
+			(`FIJI_MCP_PORT`, `FIJI_MCP_LAUNCH_ON_STARTUP`), the dialog displays the active
+			override as read-only and leaves saved preferences unchanged.
 
 			An MCP client must be configured with the endpoint shown by Fiji. Start Fiji and
 			the MCP server before connecting the client. If Fiji or the server restarts, the

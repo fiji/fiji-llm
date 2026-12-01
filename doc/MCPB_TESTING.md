@@ -78,6 +78,8 @@ Verify:
 - [ ] Calling a Fiji tool such as `fiji_system_read` returns real Java, ImageJ, and active update-site details from the live Fiji process.
 - [ ] Calling a multimodal image tool (such as `fiji_image_preview` after opening a sample image) returns the PNG image content block intact.
 - [ ] Calling `fiji_app_restart` gracefully closes the first Fiji process (`File > Quit`), starts a fresh Fiji process with a new `pid`, reconnects the upstream Streamable HTTP session transparently, and allows immediate follow-up `fiji_system_read` calls on the same MCP client without reconnecting.
+- [ ] Calling `fiji_app_restart` with `{ "port": 19092 }` or `{ "auto_port": true }` restarts Fiji on the new port, reports the updated `port` and `mcp_url`, and allows immediate follow-up tool calls without reconnecting.
+- [ ] Opening **Help > Assistants > Manage Fiji MCP Server...** in a `fiji-mcp`-launched Fiji displays **Port Configuration** and **Launch MCP on Startup** as read-only with their `FIJI_MCP_*` override source and untouched saved preferences.
 
 ## 6. Headless execution meta-tool
 
