@@ -512,9 +512,13 @@ inspected together.
 
 ## Commands
 
-- [ ] Use `fiji_command_search` to find a known command and run it with
-      `fiji_command_run`; verify `status: "success"`, command metadata, and
-      an optional changes-only `environment_impact` report.
+- [ ] Use `fiji_command_search` to find a known command, verify runnable results
+      include `command_id`, `name`, and `menu_path` (while non-menu modules omit
+      `command_id`), and run it with `fiji_command_run` using that `command_id`;
+      verify `status: "success"`, `executed_command` metadata (`command_id`,
+      `name`, `menu_path`), and an optional changes-only `environment_impact`
+      report. Also verify that an unknown or blank `command_id` returns an error
+      recommending `fiji_command_search`.
 - [ ] Run a command that opens an image and verify `changes.images_opened` and
       the active-image metadata.
 - [ ] Run a command that changes or closes an image and verify
@@ -526,9 +530,10 @@ inspected together.
       metadata in `changes.results_table`.
 - [ ] Run a command that emits ImageJ or SciJava log output and verify the
       corresponding log delta in `environment_impact`.
-- [ ] Run `File > New > Image...` with `fiji_command_run` and verify the initial
-      result reports `status: "blocked_by_dialog"`, a `run_id`, the New Image
-      dialog details, and recommendations for `fiji_ui_dialog_respond` or
+- [ ] Search for `File > New > Image...` with `fiji_command_search`, run its
+      `command_id` with `fiji_command_run`, and verify the initial result
+      reports `status: "blocked_by_dialog"`, a `run_id`, the New Image dialog
+      details, and recommendations for `fiji_ui_dialog_respond` or
       `fiji_ui_dialog_close`. Call `fiji_command_run_status` without interacting
       and verify the command is still blocked. Respond with the exact observed
       dialog title and button, then poll the status until a terminal result and

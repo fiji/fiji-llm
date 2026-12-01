@@ -69,6 +69,9 @@ public class RunningCommandsGuide extends AbstractAgentGuide {
 
 			## Agentic use
 
+			Search for commands with `fiji_command_search` first, then pass the returned `command_id` to
+			`fiji_command_run`. Only menu-backed commands include a `command_id` and can be run directly.
+
 			In addition to interactive commands, it is very possible that running commands will lead to blocking
 			dialogs, whether informative or error related. To understand your options for dealing with these
 			dialogs, read Guide ID: `%2$s`.

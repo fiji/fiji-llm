@@ -32,6 +32,7 @@ package sc.fiji.llm.macro;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -83,6 +84,7 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 	private static final long COMMAND_WAIT_TIMEOUT_MS = 30000;
 	private static final long COMMAND_POLL_INTERVAL_MS = 50;
 	private static final String COMMAND_RUN_CATEGORY = "command";
+	private static final String COMMAND_ID_PREFIX = "cmd-";
 
 	@Parameter
 	private SearchService searchService;
@@ -97,6 +99,7 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 	private EnvironmentSnapshotService environmentSnapshotService;
 
 	private final AsyncRunRegistry<String, CommandExecution> executions = new AsyncRunRegistry<>();
+	private final CommandRegistry commandRegistry = new CommandRegistry();
 
 	public CommandUseToolPlugin() {
 		super(CommandUseToolPlugin.class);
@@ -112,28 +115,42 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 		return "Command Interaction Tools";
 	}
 
-	@Tool(value = { "Execute an ImageJ command. Only one command run can be active at a time; if one is active, poll its run ID with fiji_command_run_status before starting another. Commands that need an image generally use Fiji's active image, so verify the intended image is active before running when multiple images are open. Returns command status, environment impact, and log output observed during the operation." },
+	/**
+	 * Executes a runnable Fiji command identified by a session-scoped
+	 * {@code command_id} returned by {@link #searchCommands(String)}.
+	 *
+	 * @param commandId session-scoped command ID from {@code fiji_command_search}
+	 * @return JSON string describing command status, {@code run_id}, and observed
+	 *         environment impact, or an error payload
+	 */
+	@Tool(value = { "Execute a runnable ImageJ command by its command_id from fiji_command_search. Only one command run can be active at a time; if one is active, poll its run ID with fiji_command_run_status before starting another. Commands that need an image generally use Fiji's active image, so verify the intended image is active before running when multiple images are open. Returns command status, environment impact, and log output observed during the operation." },
 		name = "fiji_command_run" )
-	public String runCommand(@P(name = "menu_path", value = "Exact menu path from fiji_command_search") String menuPath) {
-		EnvironmentSnapshotService.EnvironmentCapture capture = null;
+	public String runCommand(@P(name = "command_id", value = "Command ID from fiji_command_search") String commandId) {
+		EnvironmentCapture capture = null;
+		CommandExecution execution = null;
 		try {
-			if (menuPath == null || menuPath.isEmpty()) {
-				return jsonError("Menu path cannot be empty");
-			}
-
-			// Find the module with this menu path
-			ModuleInfo moduleInfo = moduleService.getModules().stream()
-				// NB: MenuPath uses object equality
-				.filter(info -> menuPath.equals(info.getMenuPath().getMenuString()))
-				.findFirst().orElse(null);
-
-			if (moduleInfo == null) {
-				return jsonError("Command not found at path: " + menuPath,
+			if (commandId == null || commandId.isBlank()) {
+				return jsonError("command_id cannot be null or blank",
 					ErrorOptions.with("fiji_command_search", RunningCommandsGuide.ID));
 			}
 
+			final String normalizedId = commandId.trim();
+			final ModuleInfo moduleInfo = commandRegistry.lookup(normalizedId);
+			if (moduleInfo == null) {
+				return jsonError("Unknown command_id: " + normalizedId +
+					". Search for the command first with fiji_command_search.",
+					ErrorOptions.with("fiji_command_search", RunningCommandsGuide.ID));
+			}
+			if (!isRegisteredModule(moduleInfo)) {
+				commandRegistry.evict(normalizedId, moduleInfo);
+				return jsonError("Command is no longer available for command_id: " +
+					normalizedId + ". Search again with fiji_command_search.",
+					ErrorOptions.with("fiji_command_search", RunningCommandsGuide.ID));
+			}
+
+			final String menuPath = menuPathOf(moduleInfo);
 			final String runID = newRunID();
-			final CommandExecution execution = new CommandExecution(runID, moduleInfo,
+			execution = new CommandExecution(runID, normalizedId, moduleInfo,
 				menuPath);
 			executions.start(COMMAND_RUN_CATEGORY, runID, execution);
 			try {
@@ -145,7 +162,8 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 			}
 			catch (final RuntimeException e) {
 				executions.remove(runID);
-				if (capture != null) return commandError(menuPath, capture.finish(), e.getMessage());
+				if (capture != null) return commandError(execution, capture.finish(),
+					e.getMessage());
 				throw e;
 			}
 			startCommandMonitor(execution);
@@ -157,8 +175,8 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 					"fiji_command_run_status"));
 		}
 		catch (RuntimeException e) {
-			if (capture != null) {
-				return commandError(menuPath, capture.finish(), e.getMessage());
+			if (capture != null && execution != null) {
+				return commandError(execution, capture.finish(), e.getMessage());
 			}
 			return jsonError("Failed to run fiji_command_run: " + e.getMessage(),
 				ErrorOptions.withGuides(RunningCommandsGuide.ID));
@@ -182,11 +200,8 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 	}
 
 	private String startingCommandState(final CommandExecution execution) {
-		final JsonObject command = new JsonObject();
-		command.addProperty("name", execution.moduleInfo.getTitle());
-		command.addProperty("menu_path", execution.menuPath);
 		final JsonObject result = new JsonObject();
-		result.add("executed_command", command);
+		result.add("executed_command", executedCommandJson(execution));
 		result.addProperty("status", "running");
 		result.addProperty("run_id", execution.runID);
 		ToolRecommendationUtils.addToolRecommendations(result, "fiji_command_run_status");
@@ -283,11 +298,8 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 		final String status, final EnvironmentImpact impact, final boolean waitExpired,
 		final String error)
 	{
-		final JsonObject command = new JsonObject();
-		command.addProperty("name", execution.moduleInfo.getTitle());
-		command.addProperty("menu_path", execution.menuPath);
 		final JsonObject result = new JsonObject();
-		result.add("executed_command", command);
+		result.add("executed_command", executedCommandJson(execution));
 		result.addProperty("status", status);
 		result.addProperty("run_id", execution.runID);
 		if (waitExpired) result.addProperty("wait_expired", true);
@@ -305,6 +317,21 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 		return result.toString();
 	}
 
+	private static JsonObject executedCommandJson(
+		final CommandExecution execution)
+	{
+		final JsonObject command = new JsonObject();
+		command.addProperty("command_id", execution.commandID);
+		final String title = execution.moduleInfo.getTitle();
+		if (title != null && !title.isEmpty()) {
+			command.addProperty("name", title);
+		}
+		if (execution.menuPath != null && !execution.menuPath.isEmpty()) {
+			command.addProperty("menu_path", execution.menuPath);
+		}
+		return command;
+	}
+
 	private static void waitForUiToSettle() {
 		try {
 			Thread.sleep(UI_SETTLE_DELAY_MS);
@@ -316,19 +343,72 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 
 	private static final class CommandExecution {
 		private final String runID;
+		private final String commandID;
 		private final ModuleInfo moduleInfo;
 		private final String menuPath;
 		private volatile Future<Module> future;
 		private volatile EnvironmentCapture capture;
 		private String finishedResult;
 
-		private CommandExecution(final String runID, final ModuleInfo moduleInfo,
-			final String menuPath)
+		private CommandExecution(final String runID, final String commandID,
+			final ModuleInfo moduleInfo, final String menuPath)
 		{
 			this.runID = runID;
+			this.commandID = commandID;
 			this.moduleInfo = moduleInfo;
 			this.menuPath = menuPath;
 		}
+	}
+
+	/**
+	 * Session-scoped bidirectional map between runnable {@link ModuleInfo}
+	 * instances and opaque {@code command_id} tokens. Uses object identity
+	 * because SciJava module identifiers and menu paths are not unique across
+	 * ImageJ 1.x legacy commands.
+	 */
+	private static final class CommandRegistry {
+		private final Map<ModuleInfo, String> idsByModule = new IdentityHashMap<>();
+		private final Map<String, ModuleInfo> modulesById = new HashMap<>();
+		private int nextId = 1;
+
+		synchronized String idFor(final ModuleInfo info) {
+			String id = idsByModule.get(info);
+			if (id == null) {
+				id = COMMAND_ID_PREFIX + nextId++;
+				idsByModule.put(info, id);
+				modulesById.put(id, info);
+			}
+			return id;
+		}
+
+		synchronized ModuleInfo lookup(final String commandId) {
+			return modulesById.get(commandId);
+		}
+
+		synchronized void evict(final String commandId, final ModuleInfo info) {
+			if (modulesById.get(commandId) == info) {
+				modulesById.remove(commandId);
+				idsByModule.remove(info);
+			}
+		}
+	}
+
+	private boolean isRegisteredModule(final ModuleInfo target) {
+		final List<ModuleInfo> modules = moduleService.getModules();
+		if (modules == null) return false;
+		for (final ModuleInfo candidate : modules) {
+			if (candidate == target) return true;
+		}
+		return false;
+	}
+
+	private static String menuPathOf(final ModuleInfo info) {
+		if (info == null || info.getMenuPath() == null ||
+			info.getMenuPath().isEmpty())
+		{
+			return null;
+		}
+		return info.getMenuPath().getMenuString(true);
 	}
 
 	static boolean hasErrorLog(final JsonObject environment) {
@@ -350,14 +430,11 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 			"syntax") || log.contains("traceback");
 	}
 
-	static String commandError(final String menuPath,
-		final EnvironmentSnapshotService.EnvironmentImpact impact,
-		final String diagnostic)
+	static String commandError(final CommandExecution execution,
+		final EnvironmentImpact impact, final String diagnostic)
 	{
-		final JsonObject command = new JsonObject();
-		command.addProperty("menu_path", menuPath);
 		final JsonObject result = new JsonObject();
-		result.add("executed_command", command);
+		result.add("executed_command", executedCommandJson(execution));
 		result.addProperty("status", "infrastructure_error");
 		if (diagnostic != null && !diagnostic.isBlank()) result.addProperty("diagnostic",
 			diagnostic);
@@ -368,7 +445,15 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 		return result.toString();
 	}
 
-	@Tool(value = { "Search for available ImageJ commands, sorted by descending relevance. Returns matching command names and menu paths." },
+	/**
+	 * Searches available Fiji commands and assigns session-scoped
+	 * {@code command_id} values to runnable menu-backed matches.
+	 *
+	 * @param query search term to match against command names and menus
+	 * @return JSON string listing matching commands and any runnable
+	 *         {@code command_id} handles, or an error payload
+	 */
+	@Tool(value = { "Search for available ImageJ commands, sorted by descending relevance. Returns matching command names, menu paths, and a command_id for each runnable command to pass to fiji_command_run." },
 		name = "fiji_command_search" )
 	public String searchCommands(@P(name = "query", value = "Term to match against command names") String query) {
 		try {
@@ -428,7 +513,7 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 				if (result instanceof ModuleSearchResult msr) {
 					final JsonObject command = formatModuleResult(msr);
 					commands.add(command);
-					if (command.has("menu_path")) hasRunnableCommand = true;
+					if (command.has("command_id")) hasRunnableCommand = true;
 				}
 			}
 
@@ -448,21 +533,25 @@ public class CommandUseToolPlugin extends AbstractAiToolPlugin {
 		}
 	}
 
-	private JsonObject formatModuleResult(ModuleSearchResult msr) {
-		JsonObject command = new JsonObject();
-		ModuleInfo info = msr.info();
+	private JsonObject formatModuleResult(final ModuleSearchResult msr) {
+		final JsonObject command = new JsonObject();
+		final ModuleInfo info = msr.info();
+		final String menuPath = menuPathOf(info);
+
+		if (menuPath != null) {
+			command.addProperty("command_id", commandRegistry.idFor(info));
+		}
 
 		command.addProperty("name", msr.name());
 
-		if (info.getMenuPath() != null && !info.getMenuPath().isEmpty()) {
-			command.addProperty("menu_path", info.getMenuPath().getMenuString(true));
-		}
-
-		if (info.getMenuPath() != null && info.getMenuPath().getLeaf() != null &&
-			info.getMenuPath().getLeaf().getAccelerator() != null)
-		{
-			command.addProperty("shortcut", info.getMenuPath().getLeaf()
-				.getAccelerator().toString());
+		if (menuPath != null) {
+			command.addProperty("menu_path", menuPath);
+			if (info.getMenuPath().getLeaf() != null &&
+				info.getMenuPath().getLeaf().getAccelerator() != null)
+			{
+				command.addProperty("shortcut", info.getMenuPath().getLeaf()
+					.getAccelerator().toString());
+			}
 		}
 
 		return command;
