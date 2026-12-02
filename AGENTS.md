@@ -26,8 +26,8 @@ architecture.
 ## Validation
 - This code is meant to run in a live Fiji app and interact with arbitrary LLMs.
 - Keep unit tests (`*Test`) fast, deterministic, and quiet. `mvn test` runs them on every build.
-- Put heavy automated tests in Maven integration tests (`*IT`), which failsafe runs during `mvn verify`. Heavy tests start servers (such as the MCP Jetty server), open sockets, show Swing or other GUI components, or drive a live Fiji. These are separate from the live agent-run checklist in `doc/INTEGRATION_TESTS.md`.
-- Create a SciJava `Context` at most once per test class (`@BeforeClass`), never per test.
+- Put heavy automated tests in Maven integration tests (`*IT`), which failsafe runs during `mvn verify`. Heavy tests start servers (such as the MCP Jetty server), open sockets, show Swing or other GUI components, drive a live Fiji, or run slow cryptography or file-format round trips (such as KeePass vault reads and writes). These are separate from the live agent-run checklist in `doc/INTEGRATION_TESTS.md`.
+- Create a SciJava `Context` at most once per test class (`@BeforeClass`), never per test. Request only the services a test needs, for example `new Context(PrefService.class)`; use the full `Setup.context()` only when a test needs ImageJ legacy or the complete plugin set.
 - Tests must not flood build output. Test logging prints WARN and above (`src/test/resources/logback-test.xml`). To assert on log output, capture it in memory, for example with a private logback `LoggerContext` or a capturing `LogService`, instead of printing to the console.
 - Add or update a case in `doc/INTEGRATION_TESTS.md` when a change affects behavior that only a live Fiji session driven by an agent can verify, such as a new or changed agent-facing tool, Script Editor or macro execution, dialogs, or results an agent must interpret. If an automated `*Test` or `*IT` can check the behavior, write that test instead.
 
