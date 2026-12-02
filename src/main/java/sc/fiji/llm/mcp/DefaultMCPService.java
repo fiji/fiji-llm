@@ -534,6 +534,8 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 	private void runMcpServer(
 		final Map<ToolSpecification, ToolExecutor> tools, final int port) throws Exception
 	{
+		installSdkLogFilter();
+
 		// Create transport provider for streamable HTTP
 		final HttpServletStreamableServerTransportProvider transportServlet =
 			HttpServletStreamableServerTransportProvider.builder()
@@ -642,6 +644,19 @@ Use the narrowest applicable tool, and avoid modifying state unless it is necess
 			if (this.jettyServer == jettyServer) {
 				this.jettyServer = null;
 			}
+		}
+	}
+
+	/**
+	 * Demotes routine MCP SDK log messages to DEBUG. Logback ships with Fiji
+	 * but is a provided dependency, so a missing backend only skips the filter.
+	 */
+	private void installSdkLogFilter() {
+		try {
+			MCPSdkLogFilter.install();
+		}
+		catch (final LinkageError e) {
+			logService.debug("Logback unavailable; MCP SDK logs are not filtered", e);
 		}
 	}
 

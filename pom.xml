@@ -279,6 +279,13 @@
 			<version>${mcp-sdk.version}</version>
 		</dependency>
 
+		<!-- Logback ships with Fiji; used to demote routine MCP SDK logs -->
+		<dependency>
+			<groupId>ch.qos.logback</groupId>
+			<artifactId>logback-classic</artifactId>
+			<scope>provided</scope>
+		</dependency>
+
 		<!-- Jsoup for reading html -->
 		<dependency>
 			<groupId>org.jsoup</groupId>
@@ -555,6 +562,12 @@
 		<dependency>
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<!-- Fiji's logback configuration, so tests log like Fiji does -->
+			<groupId>org.scijava</groupId>
+			<artifactId>scijava-config</artifactId>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
