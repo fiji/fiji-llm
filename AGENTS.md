@@ -29,6 +29,7 @@ architecture.
 - Put heavy automated tests in Maven integration tests (`*IT`), which failsafe runs during `mvn verify`. Heavy tests start servers (such as the MCP Jetty server), open sockets, show Swing or other GUI components, or drive a live Fiji. These are separate from the live agent-run checklist in `doc/INTEGRATION_TESTS.md`.
 - Create a SciJava `Context` at most once per test class (`@BeforeClass`), never per test.
 - Tests must not flood build output. Test logging prints WARN and above (`src/test/resources/logback-test.xml`). To assert on log output, capture it in memory, for example with a private logback `LoggerContext` or a capturing `LogService`, instead of printing to the console.
+- Add or update a case in `doc/INTEGRATION_TESTS.md` when a change affects behavior that only a live Fiji session driven by an agent can verify, such as a new or changed agent-facing tool, Script Editor or macro execution, dialogs, or results an agent must interpret. If an automated `*Test` or `*IT` can check the behavior, write that test instead.
 
 ## Writing agent tools
 - See tool guidance in `README.md`
