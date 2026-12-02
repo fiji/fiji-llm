@@ -24,9 +24,6 @@
           "gemini-2.5-computer-use-preview-10-2025": {
             "lifecycle": "shut-down"
           },
-          "gemini-2.5-flash": {
-            "lifecycle": "unknown"
-          },
           "gemini-2.5-flash-image": {
             "lifecycle": "unknown"
           },
@@ -37,9 +34,6 @@
             "lifecycle": "unknown"
           },
           "gemini-2.5-flash-preview-tts": {
-            "lifecycle": "unknown"
-          },
-          "gemini-2.5-pro": {
             "lifecycle": "unknown"
           },
           "gemini-2.5-pro-preview-tts": {
@@ -305,15 +299,21 @@
             "lifecycle": "unknown"
           }
         }
-      }
+      },
+      "changes": [
+        "models.gemini-2.5-flash removed: {\"lifecycle\":\"unknown\"}",
+        "models.gemini-2.5-pro removed: {\"lifecycle\":\"unknown\"}"
+      ],
+      "changed_since_previous": true,
+      "models_review_required": true
     },
     "api_key": {
       "url": "https://aistudio.google.com/api-keys",
       "status": 200,
-      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS-234485296:1795542543174142"
+      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS1646751661:1796179053881221"
     },
     "models_documentation_last_modified": "2026-11-24",
-    "health": "healthy"
+    "health": "review_required"
   },
   "ChatGPT": {
     "models_documentation": {
@@ -435,7 +435,9 @@
     "models_documentation_last_modified": "2026-11-09",
     "health": "healthy"
   },
-  "checked_at": "2026-11-24T17:49:04.596048872Z",
-  "status": "healthy",
-  "failures": []
+  "checked_at": "2026-12-02T02:37:35.322594675Z",
+  "status": "review_required",
+  "failures": [
+    "Gemini models documentation changed:\n- models.gemini-2.5-flash removed: {\"lifecycle\":\"unknown\"}\n- models.gemini-2.5-pro removed: {\"lifecycle\":\"unknown\"}\nReview the extracted facts and update getModelsDocumentationLastModified()"
+  ]
 }
