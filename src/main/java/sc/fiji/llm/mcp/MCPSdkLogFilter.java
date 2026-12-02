@@ -70,6 +70,7 @@ public class MCPSdkLogFilter extends TurboFilter {
 
 	/**
 	 * Message the SDK uses when writing to a closed notification stream.
+	 * NB: workaround for https://github.com/modelcontextprotocol/java-sdk/issues/1374
 	 */
 	private static final String CLIENT_DISCONNECTED = "Client disconnected";
 
