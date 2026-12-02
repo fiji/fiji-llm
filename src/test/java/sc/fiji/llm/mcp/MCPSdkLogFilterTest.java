@@ -36,7 +36,6 @@ import java.util.List;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.slf4j.LoggerFactory;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -49,7 +48,8 @@ import io.modelcontextprotocol.util.KeepAliveScheduler;
 import io.modelcontextprotocol.util.ToolInputValidator;
 
 /**
- * Tests {@link MCPSdkLogFilter} against the logback configuration Fiji uses.
+ * Tests {@link MCPSdkLogFilter} in a private logback context whose root level
+ * matches Fiji's (INFO). Events go to an in-memory appender, not the console.
  */
 public class MCPSdkLogFilterTest {
 
@@ -60,19 +60,19 @@ public class MCPSdkLogFilterTest {
 
 	@Before
 	public void setUp() {
-		context = (LoggerContext) LoggerFactory.getILoggerFactory();
+		context = new LoggerContext();
 		appender = new ListAppender<>();
 		appender.setContext(context);
 		appender.start();
-		context.getLogger(Logger.ROOT_LOGGER_NAME).addAppender(appender);
-		MCPSdkLogFilter.install();
+		final Logger root = context.getLogger(Logger.ROOT_LOGGER_NAME);
+		root.setLevel(Level.INFO);
+		root.addAppender(appender);
+		MCPSdkLogFilter.install(context);
 	}
 
 	@After
 	public void tearDown() {
-		context.getLogger(Logger.ROOT_LOGGER_NAME).detachAppender(appender);
-		appender.stop();
-		context.getLogger("io.modelcontextprotocol").setLevel(null);
+		context.stop();
 	}
 
 	@Test
@@ -115,7 +115,7 @@ public class MCPSdkLogFilterTest {
 
 	@Test
 	public void testInstallIsIdempotent() {
-		MCPSdkLogFilter.install();
+		MCPSdkLogFilter.install(context);
 		context.getLogger("io.modelcontextprotocol").setLevel(Level.DEBUG);
 
 		transportLogger().error("Failed to send message to session {}: {}",

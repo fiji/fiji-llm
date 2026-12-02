@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Test logging: print warnings and errors only, so build output stays
+  readable. Tests that assert on log output capture it themselves.
+-->
+<configuration>
+  <appender name="stderr" class="ch.qos.logback.core.ConsoleAppender">
+    <target>System.err</target>
+    <encoder>
+      <pattern>[%level] %logger{0}: %m%n</pattern>
+    </encoder>
+  </appender>
+
+  <root level="warn">
+    <appender-ref ref="stderr" />
+  </root>
+</configuration>

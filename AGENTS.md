@@ -25,8 +25,10 @@ architecture.
 
 ## Validation
 - This code is meant to run in a live Fiji app and interact with arbitrary LLMs.
-- Keep isolated unit tests fast and deterministic
-- Use focused integration tests for Fiji behavior
+- Keep unit tests (`*Test`) fast, deterministic, and quiet. `mvn test` runs them on every build.
+- Put heavy automated tests in Maven integration tests (`*IT`), which failsafe runs during `mvn verify`. Heavy tests start servers (such as the MCP Jetty server), open sockets, show Swing or other GUI components, or drive a live Fiji. These are separate from the live agent-run checklist in `doc/INTEGRATION_TESTS.md`.
+- Create a SciJava `Context` at most once per test class (`@BeforeClass`), never per test.
+- Tests must not flood build output. Test logging prints WARN and above (`src/test/resources/logback-test.xml`). To assert on log output, capture it in memory, for example with a private logback `LoggerContext` or a capturing `LogService`, instead of printing to the console.
 
 ## Writing agent tools
 - See tool guidance in `README.md`

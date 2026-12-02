@@ -336,6 +336,8 @@ When adding an `AiToolPlugin`:
 
 ### Integration Testing
 
+`mvn test` runs the fast unit tests (`*Test`). `mvn verify` also runs the automated Maven integration tests (`*IT`), which start the MCP server or other heavy resources.
+
 Live script and macro integration tests should be run by the developer as-needed, e.g. after major tool changes.
 
 For a live run, create a task-specific agent, i.e. via the [VS Code MCP agent

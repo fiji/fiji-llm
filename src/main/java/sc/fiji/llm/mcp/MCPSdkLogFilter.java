@@ -88,8 +88,16 @@ public class MCPSdkLogFilter extends TurboFilter {
 	 */
 	public static void install() {
 		final ILoggerFactory factory = LoggerFactory.getILoggerFactory();
-		if (!(factory instanceof LoggerContext)) return;
-		final LoggerContext context = (LoggerContext) factory;
+		if (factory instanceof LoggerContext) install((LoggerContext) factory);
+	}
+
+	/**
+	 * Adds this filter to the given logback context, unless it is already
+	 * installed there.
+	 *
+	 * @param context the logback context to filter
+	 */
+	static void install(final LoggerContext context) {
 		if (context.getTurboFilterList().stream().anyMatch(
 			MCPSdkLogFilter.class::isInstance)) return;
 		final MCPSdkLogFilter filter = new MCPSdkLogFilter();
