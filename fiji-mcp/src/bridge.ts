@@ -10,12 +10,26 @@ import type {
 } from "@modelcontextprotocol/sdk/types.js";
 import type { FijiProcessManager, HealthProbeResult } from "./fiji-process.js";
 import { META_TOOLS, executeMetaTool, isMetaTool } from "./meta-tools.js";
+import { normalizeFijiRoot } from "./platform.js";
 import { stderrLogger } from "./provisioner.js";
+import {
+  type CachedServerInfo,
+  type ToolListCacheEntry,
+  ToolListCache,
+  computePluginFingerprint,
+} from "./tool-cache.js";
 import type { Logger } from "./types.js";
+
+const DEFAULT_PROTOCOL_VERSION = "2025-03-26";
+const DEFAULT_SERVER_INFO: CachedServerInfo = {
+  name: "fiji-mcp-server",
+  version: "0.1.0",
+};
 
 export interface BridgeOptions {
   clientTransport?: Transport;
   createUpstreamTransport?: (mcpUrl: string) => Transport;
+  toolCache?: ToolListCache;
   logger?: Logger;
 }
 
@@ -23,19 +37,23 @@ export interface BridgeOptions {
  * Transparent transport-level MCP proxy between a local MCP client transport
  * (stdio) and Fiji's localhost Streamable HTTP MCP server.
  *
- * All Fiji tools pass directly between transports without duplicating schemas
- * or transforming tool payloads. Only fiji-mcp supervisor meta-tools and
- * post-restart upstream session re-initialization are handled locally.
+ * Startup is lazy: `initialize` is answered locally and `tools/list` is served
+ * from a disk cache when valid, so client restarts do not churn the Fiji GUI.
+ * Fiji is only launched (or attached) on a cold cache miss, on the first Fiji
+ * tool call, or when `fiji_app_restart` is invoked.
  */
 export class FijiMcpBridge {
   private readonly processManager: FijiProcessManager;
   private readonly clientTransport: Transport;
   private readonly createUpstreamTransport: (mcpUrl: string) => Transport;
+  private readonly toolCache: ToolListCache;
   private readonly logger: Logger;
 
   private upstream: Transport | null = null;
   private savedInitializeParams: Record<string, unknown> | null = null;
-  private readonly pendingInitIds = new Set<RequestId>();
+  private cachedSnapshot: ToolListCacheEntry | null = null;
+  private lastUpstreamServerInfo: CachedServerInfo | undefined;
+  private lastUpstreamInstructions: string | undefined;
   private readonly pendingToolsListIds = new Set<RequestId>();
   private internalHandshake: {
     id: string;
@@ -43,6 +61,7 @@ export class FijiMcpBridge {
     reject: (err: Error) => void;
   } | null = null;
   private reconnectPromise: Promise<void> | null = null;
+  private connectPromise: Promise<void> | null = null;
   private handshakeCounter = 0;
   private closed = false;
 
@@ -53,19 +72,18 @@ export class FijiMcpBridge {
       options.createUpstreamTransport ??
       ((url) => new StreamableHTTPClientTransport(new URL(url)));
     this.logger = options.logger ?? stderrLogger;
+    this.toolCache =
+      options.toolCache ??
+      new ToolListCache(processManager.getConfig().dataDir, this.logger);
   }
 
   /**
-   * Ensures Fiji is running, connects upstream Streamable HTTP, and begins
-   * forwarding MCP messages.
+   * Starts the client transport without launching Fiji. Fiji is launched or
+   * attached lazily on a cold tool-cache miss, on the first Fiji tool call, or
+   * via `fiji_app_restart`.
    */
   async start(): Promise<void> {
-    const ownership = await this.processManager.ensureRunning();
-    if (ownership.kind === "stopped") {
-      throw new Error("Fiji failed to start before MCP bridge initialization.");
-    }
-
-    await this.attachUpstream(ownership.url);
+    this.cachedSnapshot = this.loadToolCache();
 
     this.clientTransport.onmessage = (message) => {
       void this.handleClientMessage(message);
@@ -103,6 +121,41 @@ export class FijiMcpBridge {
     }
   }
 
+  private resolveExpectedFijiDir(): string | null {
+    const configured = this.processManager.getConfig().fijiDir;
+    if (!configured) return null;
+    return normalizeFijiRoot(configured) ?? configured;
+  }
+
+  private loadToolCache(): ToolListCacheEntry | null {
+    return this.toolCache.load(this.resolveExpectedFijiDir());
+  }
+
+  private saveToolCache(upstreamTools: Tool[]): void {
+    if (upstreamTools.length === 0) return;
+    const fijiDir =
+      this.processManager.getInstallation()?.fijiDir ?? this.resolveExpectedFijiDir();
+    const pluginFingerprint = computePluginFingerprint(fijiDir);
+    const serverInfo = this.lastUpstreamServerInfo ?? this.cachedSnapshot?.serverInfo;
+    const instructions = this.lastUpstreamInstructions ?? this.cachedSnapshot?.instructions;
+    this.toolCache.save({
+      fijiDir,
+      pluginFingerprint,
+      serverInfo,
+      instructions,
+      tools: upstreamTools,
+    });
+    this.cachedSnapshot = {
+      schemaVersion: 1,
+      fijiDir,
+      pluginFingerprint,
+      ...(serverInfo ? { serverInfo } : {}),
+      ...(instructions ? { instructions } : {}),
+      tools: upstreamTools,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
   private async attachUpstream(mcpUrl: string): Promise<void> {
     const transport = this.createUpstreamTransport(mcpUrl);
     transport.onmessage = (message) => {
@@ -132,6 +185,22 @@ export class FijiMcpBridge {
     }
   }
 
+  private async ensureUpstreamConnected(): Promise<void> {
+    if (this.upstream) return;
+    if (!this.connectPromise) {
+      this.connectPromise = (async () => {
+        const ownership = await this.processManager.ensureRunning();
+        if (ownership.kind === "stopped") {
+          throw new Error("Fiji failed to start before connecting to MCP server.");
+        }
+        await this.reconnectUpstream(ownership.url, false);
+      })().finally(() => {
+        this.connectPromise = null;
+      });
+    }
+    await this.connectPromise;
+  }
+
   private async reconnectUpstreamWithHandshake(mcpUrl: string): Promise<void> {
     await this.closeUpstream();
     await this.attachUpstream(mcpUrl);
@@ -146,7 +215,7 @@ export class FijiMcpBridge {
         if (this.internalHandshake?.id === handshakeId) {
           this.internalHandshake = null;
         }
-        reject(new Error("Timed out re-initializing MCP session after Fiji restart."));
+        reject(new Error("Timed out re-initializing MCP session with Fiji."));
       }, 15_000);
 
       this.internalHandshake = {
@@ -200,39 +269,70 @@ export class FijiMcpBridge {
   }
 
   private async handleClientMessage(message: JSONRPCMessage): Promise<void> {
+    if (isJsonRpcNotification(message) && message.method === "notifications/initialized") {
+      if (this.upstream) {
+        await this.forwardToUpstream(message, { launchIfStopped: false });
+      }
+      return;
+    }
+
     if (isJsonRpcRequest(message)) {
       if (message.method === "initialize") {
         this.savedInitializeParams =
           (message.params as Record<string, unknown> | undefined) ?? {};
-        this.pendingInitIds.add(message.id);
-        await this.forwardToUpstream(message);
+        const requestedVersion =
+          typeof this.savedInitializeParams.protocolVersion === "string" &&
+          this.savedInitializeParams.protocolVersion.length > 0
+            ? this.savedInitializeParams.protocolVersion
+            : DEFAULT_PROTOCOL_VERSION;
+        const serverInfo =
+          this.lastUpstreamServerInfo ??
+          this.cachedSnapshot?.serverInfo ??
+          DEFAULT_SERVER_INFO;
+        const instructions =
+          this.lastUpstreamInstructions ?? this.cachedSnapshot?.instructions;
+        await this.clientTransport.send({
+          jsonrpc: "2.0",
+          id: message.id,
+          result: {
+            protocolVersion: requestedVersion,
+            capabilities: { tools: { listChanged: true } },
+            serverInfo,
+            ...(instructions ? { instructions } : {}),
+          },
+        });
         return;
       }
 
       if (message.method === "tools/list") {
         if (!this.upstream) {
-          const probe = await this.processManager.syncOwnership();
-          const mcpUrl = this.processManager.getMcpUrl();
-          if (isProbeReady(probe) && mcpUrl !== null) {
-            try {
-              await this.reconnectUpstream(mcpUrl, false);
-            } catch (error) {
-              this.logger.warn(
-                `Failed to reconnect to Fiji MCP server before listing tools: ${(error as Error).message}`,
-              );
-            }
+          this.cachedSnapshot = this.loadToolCache();
+          if (this.cachedSnapshot) {
+            await this.clientTransport.send({
+              jsonrpc: "2.0",
+              id: message.id,
+              result: { tools: mergeWithMetaTools(this.cachedSnapshot.tools) },
+            });
+            return;
+          }
+
+          // Cold cache miss: attach to a running Fiji or launch once to populate the cache.
+          try {
+            await this.ensureUpstreamConnected();
+          } catch (error) {
+            this.logger.warn(
+              `Failed to start or connect to Fiji MCP server before listing tools: ${(error as Error).message}`,
+            );
+            await this.clientTransport.send({
+              jsonrpc: "2.0",
+              id: message.id,
+              result: { tools: [...META_TOOLS] },
+            });
+            return;
           }
         }
-        if (!this.upstream) {
-          await this.clientTransport.send({
-            jsonrpc: "2.0",
-            id: message.id,
-            result: { tools: [...META_TOOLS] },
-          });
-          return;
-        }
         this.pendingToolsListIds.add(message.id);
-        await this.forwardToUpstream(message);
+        await this.forwardToUpstream(message, { launchIfStopped: false });
         return;
       }
 
@@ -252,7 +352,10 @@ export class FijiMcpBridge {
             this.processManager,
             {
               onBeforeRestart: () => this.closeUpstream(),
-              onAfterRestart: (url) => this.reconnectUpstreamWithHandshake(url),
+              onAfterRestart: async (url) => {
+                await this.reconnectUpstreamWithHandshake(url);
+                await this.notifyToolsListChanged();
+              },
               onAfterShutdown: () => this.closeUpstream(),
             },
           );
@@ -263,34 +366,61 @@ export class FijiMcpBridge {
           });
           return;
         }
+
+        await this.forwardToUpstream(message, { launchIfStopped: true });
+        return;
       }
     }
 
-    await this.forwardToUpstream(message);
+    await this.forwardToUpstream(message, { launchIfStopped: false });
   }
 
-  private async forwardToUpstream(message: JSONRPCMessage): Promise<void> {
-    const isInit = isJsonRpcRequest(message) && message.method === "initialize";
+  private async notifyToolsListChanged(): Promise<void> {
+    if (this.closed) return;
+    try {
+      await this.clientTransport.send({
+        jsonrpc: "2.0",
+        method: "notifications/tools/list_changed",
+      });
+    } catch {
+    }
+  }
 
+  private async forwardToUpstream(
+    message: JSONRPCMessage,
+    options: { launchIfStopped: boolean },
+  ): Promise<void> {
     if (!this.upstream) {
-      const probe = await this.processManager.syncOwnership();
-      const mcpUrl = this.processManager.getMcpUrl();
-      if (isProbeReady(probe) && mcpUrl !== null) {
+      if (options.launchIfStopped) {
         try {
-          await this.reconnectUpstream(mcpUrl, isInit);
+          await this.ensureUpstreamConnected();
         } catch (error) {
           await this.sendForwardError(
             message,
-            `Failed to reconnect to Fiji MCP server: ${(error as Error).message}`,
+            `Failed to start or connect to Fiji MCP server: ${(error as Error).message}`,
           );
           return;
         }
       } else {
-        await this.sendForwardError(
-          message,
-          "Fiji MCP server is not running. Call fiji_app_restart to launch Fiji.",
-        );
-        return;
+        const probe = await this.processManager.syncOwnership();
+        const mcpUrl = this.processManager.getMcpUrl();
+        if (isProbeReady(probe) && mcpUrl !== null) {
+          try {
+            await this.reconnectUpstream(mcpUrl, false);
+          } catch (error) {
+            await this.sendForwardError(
+              message,
+              `Failed to reconnect to Fiji MCP server: ${(error as Error).message}`,
+            );
+            return;
+          }
+        } else {
+          await this.sendForwardError(
+            message,
+            "Fiji MCP server is not running. Call fiji_app_restart to launch Fiji.",
+          );
+          return;
+        }
       }
     }
 
@@ -310,7 +440,7 @@ export class FijiMcpBridge {
       const mcpUrl = this.processManager.getMcpUrl();
       if (isProbeReady(probe) && mcpUrl !== null) {
         try {
-          await this.reconnectUpstream(mcpUrl, isInit);
+          await this.reconnectUpstream(mcpUrl, false);
           const reconnectedUpstream = this.upstream;
           if (!reconnectedUpstream) {
             throw new Error("Upstream transport closed before retry.");
@@ -328,6 +458,23 @@ export class FijiMcpBridge {
 
       if (probe.kind === "not_running") {
         await this.closeUpstream();
+        if (options.launchIfStopped) {
+          try {
+            await this.ensureUpstreamConnected();
+            const launchedUpstream = this.upstream;
+            if (!launchedUpstream) {
+              throw new Error("Upstream transport closed before retry.");
+            }
+            await launchedUpstream.send(message);
+            return;
+          } catch (launchError) {
+            await this.sendForwardError(
+              message,
+              `Failed to launch Fiji MCP server: ${(launchError as Error).message}`,
+            );
+            return;
+          }
+        }
         await this.sendForwardError(
           message,
           "Fiji MCP server is not running. Call fiji_app_restart to launch Fiji.",
@@ -347,7 +494,6 @@ export class FijiMcpBridge {
     errorMessage: string,
   ): Promise<void> {
     if (isJsonRpcRequest(message)) {
-      this.pendingInitIds.delete(message.id);
       this.pendingToolsListIds.delete(message.id);
       await this.clientTransport.send({
         jsonrpc: "2.0",
@@ -364,7 +510,7 @@ export class FijiMcpBridge {
 
   private async handleUpstreamMessage(
     message: JSONRPCMessage,
-    sourceTransport: Transport,
+    _sourceTransport: Transport,
   ): Promise<void> {
     if (
       isJsonRpcResultResponse(message) &&
@@ -373,10 +519,18 @@ export class FijiMcpBridge {
     ) {
       const handshake = this.internalHandshake;
       this.internalHandshake = null;
+      const result = message.result as Record<string, unknown> | undefined;
       const version =
-        typeof message.result?.protocolVersion === "string"
-          ? message.result.protocolVersion
-          : undefined;
+        typeof result?.protocolVersion === "string" ? result.protocolVersion : undefined;
+      if (result?.serverInfo && typeof result.serverInfo === "object") {
+        const info = result.serverInfo as Record<string, unknown>;
+        if (typeof info.name === "string" && typeof info.version === "string") {
+          this.lastUpstreamServerInfo = { name: info.name, version: info.version };
+        }
+      }
+      if (typeof result?.instructions === "string") {
+        this.lastUpstreamInstructions = result.instructions;
+      }
       handshake.resolve(version);
       return;
     }
@@ -389,29 +543,18 @@ export class FijiMcpBridge {
       const handshake = this.internalHandshake;
       this.internalHandshake = null;
       handshake.reject(
-        new Error(message.error.message || "Upstream initialize failed after restart"),
+        new Error(message.error.message || "Upstream initialize failed"),
       );
       return;
     }
 
     if (isJsonRpcResultResponse(message)) {
-      if (this.pendingInitIds.delete(message.id)) {
-        if (typeof message.result?.protocolVersion === "string") {
-          sourceTransport.setProtocolVersion?.(message.result.protocolVersion);
-        }
-        await this.clientTransport.send(message);
-        return;
-      }
-
       if (this.pendingToolsListIds.delete(message.id)) {
         const upstreamTools = Array.isArray(message.result?.tools)
           ? (message.result.tools as Tool[])
           : [];
-        const existingNames = new Set(upstreamTools.map((tool) => tool.name));
-        const mergedTools = [
-          ...upstreamTools,
-          ...META_TOOLS.filter((tool) => !existingNames.has(tool.name)),
-        ];
+        this.saveToolCache(upstreamTools);
+        const mergedTools = mergeWithMetaTools(upstreamTools);
         await this.clientTransport.send({
           ...message,
           result: {
@@ -427,6 +570,14 @@ export class FijiMcpBridge {
   }
 }
 
+function mergeWithMetaTools(upstreamTools: Tool[]): Tool[] {
+  const existingNames = new Set(upstreamTools.map((tool) => tool.name));
+  return [
+    ...upstreamTools,
+    ...META_TOOLS.filter((tool) => !existingNames.has(tool.name)),
+  ];
+}
+
 function isProbeReady(probe: HealthProbeResult): boolean {
   return (probe.kind === "fiji" && probe.health.ready) || probe.kind === "legacy_fiji";
 }
@@ -437,6 +588,16 @@ function isJsonRpcRequest(message: JSONRPCMessage): message is JSONRPCRequest {
     typeof message.method === "string" &&
     "id" in message &&
     message.id !== undefined
+  );
+}
+
+function isJsonRpcNotification(
+  message: JSONRPCMessage,
+): message is { jsonrpc: "2.0"; method: string; params?: Record<string, unknown> } {
+  return (
+    "method" in message &&
+    typeof message.method === "string" &&
+    (!("id" in message) || message.id === undefined)
   );
 }
 

@@ -74,6 +74,10 @@ export class FijiProcessManager {
     this.logger = deps.logger ?? stderrLogger;
   }
 
+  getConfig(): LauncherConfig {
+    return this.config;
+  }
+
   getPortSpec(): PortSpec {
     return this.targetPortSpec;
   }

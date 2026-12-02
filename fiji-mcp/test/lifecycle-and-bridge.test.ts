@@ -165,8 +165,9 @@ const server = http.createServer((req, res) => {
             id: msg.id,
             result: {
               protocolVersion: "2025-03-26",
-              capabilities: { tools: {} },
+              capabilities: { tools: { listChanged: true } },
               serverInfo: { name: "fiji-mcp-server", version: "0.1.0" },
+              instructions: "Use Fiji tools carefully.",
             },
           }));
           return;
@@ -324,7 +325,7 @@ test("managed mode forwards Fiji tools verbatim, restarts gracefully, runs headl
 
   try {
     await bridge.start();
-    assert.equal(manager.getOwnership().kind, "managed");
+    assert.equal(manager.getOwnership().kind, "stopped");
 
     clientTransport.inject({
       jsonrpc: "2.0",
@@ -338,10 +339,12 @@ test("managed mode forwards Fiji tools verbatim, restarts gracefully, runs headl
     });
     const initResp = (await clientTransport.waitForResponse(1)) as JSONRPCResultResponse;
     assert.equal((initResp.result.serverInfo as { name: string }).name, "fiji-mcp-server");
+    assert.equal(manager.getOwnership().kind, "stopped");
     clientTransport.inject({ jsonrpc: "2.0", method: "notifications/initialized" });
 
     clientTransport.inject({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
     const listResp = (await clientTransport.waitForResponse(2)) as JSONRPCResultResponse;
+    assert.equal(manager.getOwnership().kind, "managed");
     const toolNames = (listResp.result.tools as Array<{ name: string }>).map((t) => t.name);
     assert.ok(toolNames.includes("fiji_echo_image"));
     assert.ok(toolNames.includes("fiji_app_status"));
@@ -506,7 +509,7 @@ test("attach mode connects to existing external Fiji, refuses restart/shutdown, 
   try {
     await bridge.start();
     assert.equal(provisionCalled, false);
-    assert.equal(manager.getOwnership().kind, "attached");
+    assert.equal(manager.getOwnership().kind, "stopped");
 
     clientTransport.inject({
       jsonrpc: "2.0",
@@ -516,6 +519,7 @@ test("attach mode connects to existing external Fiji, refuses restart/shutdown, 
     });
     const shutResp = (await clientTransport.waitForResponse(10)) as JSONRPCResultResponse;
     assert.equal(shutResp.result.isError, true);
+    assert.equal(manager.getOwnership().kind, "attached");
 
     clientTransport.inject({
       jsonrpc: "2.0",
@@ -612,7 +616,7 @@ test("attached mode reconciles to stopped when external Fiji exits and lets fiji
 
   try {
     await bridge.start();
-    assert.equal(manager.getOwnership().kind, "attached");
+    assert.equal(manager.getOwnership().kind, "stopped");
 
     clientTransport.inject({
       jsonrpc: "2.0",
@@ -626,6 +630,15 @@ test("attached mode reconciles to stopped when external Fiji exits and lets fiji
     });
     await clientTransport.waitForResponse(1);
     clientTransport.inject({ jsonrpc: "2.0", method: "notifications/initialized" });
+
+    clientTransport.inject({
+      jsonrpc: "2.0",
+      id: 15,
+      method: "tools/call",
+      params: { name: "fiji_app_status", arguments: {} },
+    });
+    await clientTransport.waitForResponse(15);
+    assert.equal(manager.getOwnership().kind, "attached");
 
     await new Promise<void>((resolve) => externalFiji.close(() => resolve()));
 
@@ -643,17 +656,6 @@ test("attached mode reconciles to stopped when external Fiji exits and lets fiji
     assert.equal(statusBody.ownership, "stopped");
     assert.equal(statusBody.can_manage_lifecycle, true);
     assert.deepEqual(statusBody.recommended_tools, ["fiji_app_restart"]);
-
-    clientTransport.inject({
-      jsonrpc: "2.0",
-      id: 3,
-      method: "tools/call",
-      params: { name: "fiji_echo_image", arguments: {} },
-    });
-    const disconnectedResp = (await clientTransport.waitForResponse(3)) as {
-      error?: { message: string };
-    };
-    assert.match(disconnectedResp.error?.message ?? "", /fiji_app_restart/);
 
     clientTransport.inject({
       jsonrpc: "2.0",
@@ -854,10 +856,7 @@ test("auto-port launches dedicated Fiji via port file and supports restart onto 
 
   try {
     await bridge.start();
-    const initialOwnership = manager.getOwnership();
-    assert.equal(initialOwnership.kind, "managed");
-    const firstPort = initialOwnership.port;
-    assert.ok(firstPort > 0);
+    assert.equal(manager.getOwnership().kind, "stopped");
 
     clientTransport.inject({
       jsonrpc: "2.0",
@@ -871,6 +870,13 @@ test("auto-port launches dedicated Fiji via port file and supports restart onto 
     });
     await clientTransport.waitForResponse(1);
     clientTransport.inject({ jsonrpc: "2.0", method: "notifications/initialized" });
+
+    clientTransport.inject({ jsonrpc: "2.0", id: 100, method: "tools/list", params: {} });
+    await clientTransport.waitForResponse(100);
+    const initialOwnership = manager.getOwnership();
+    assert.equal(initialOwnership.kind, "managed");
+    const firstPort = initialOwnership.port;
+    assert.ok(firstPort > 0);
 
     clientTransport.inject({
       jsonrpc: "2.0",
@@ -981,6 +987,251 @@ test("auto-port falls back to parsing DEBUG log line when port file is not writt
       process.env.FAKE_FIJI_SKIP_PORT_FILE = previousSkip;
     }
     await manager.gracefulShutdown();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("warm tool cache skips Fiji launch on start, initialize, tools/list, status, and headless run, then launches lazily on Fiji tool call", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-lazy-"));
+  const port = await getFreePort();
+  const { install, stateFile } = createFakeFijiInstall(tmpDir);
+
+  const makeConfig = () =>
+    parseConfig([
+      "--data-dir",
+      tmpDir,
+      "--port",
+      String(port),
+      "--startup-timeout-ms",
+      "15000",
+      "--shutdown-timeout-ms",
+      "5000",
+    ]);
+
+  const countStarts = () =>
+    fs.existsSync(stateFile)
+      ? fs.readFileSync(stateFile, "utf8").split("\n").filter((l) => l.startsWith("START:")).length
+      : 0;
+
+  let activeBridge: FijiMcpBridge | null = null;
+  try {
+    // Pass 1 (cold cache): tools/list launches Fiji once to populate tools-cache.json.
+    const manager1 = new FijiProcessManager(makeConfig(), {
+      provisionFn: async () => install,
+      logger: silentLogger,
+    });
+    const client1 = new InMemoryTransport();
+    const bridge1 = new FijiMcpBridge(manager1, {
+      clientTransport: client1,
+      logger: silentLogger,
+    });
+    activeBridge = bridge1;
+    await bridge1.start();
+    assert.equal(countStarts(), 0);
+
+    client1.inject({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+    });
+    await client1.waitForResponse(1);
+    client1.inject({ jsonrpc: "2.0", method: "notifications/initialized" });
+    assert.equal(countStarts(), 0);
+
+    client1.inject({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+    await client1.waitForResponse(2);
+    assert.equal(countStarts(), 1);
+    assert.ok(fs.existsSync(path.join(tmpDir, "tools-cache.json")));
+
+    await bridge1.shutdown();
+    activeBridge = null;
+
+    // Pass 2 (warm cache): start + initialize + tools/list + status + headless + shutdown never launch GUI Fiji.
+    const manager2 = new FijiProcessManager(makeConfig(), {
+      provisionFn: async () => install,
+      logger: silentLogger,
+    });
+    const client2 = new InMemoryTransport();
+    const bridge2 = new FijiMcpBridge(manager2, {
+      clientTransport: client2,
+      logger: silentLogger,
+    });
+    activeBridge = bridge2;
+    await bridge2.start();
+
+    client2.inject({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+    });
+    const init2 = (await client2.waitForResponse(1)) as JSONRPCResultResponse;
+    assert.equal(init2.result.protocolVersion, "2025-06-18");
+    assert.equal(init2.result.instructions, "Use Fiji tools carefully.");
+    client2.inject({ jsonrpc: "2.0", method: "notifications/initialized" });
+
+    client2.inject({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+    const list2 = (await client2.waitForResponse(2)) as JSONRPCResultResponse;
+    const names2 = (list2.result.tools as Array<{ name: string }>).map((t) => t.name);
+    assert.ok(names2.includes("fiji_echo_image"));
+    assert.ok(names2.includes("fiji_app_status"));
+
+    client2.inject({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "fiji_app_status", arguments: {} },
+    });
+    const status2 = (await client2.waitForResponse(3)) as JSONRPCResultResponse;
+    const statusBody2 = JSON.parse((status2.result.content as Array<{ text: string }>)[0].text);
+    assert.equal(statusBody2.running, false);
+    assert.equal(statusBody2.ownership, "stopped");
+
+    client2.inject({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: { name: "fiji_headless_run", arguments: { script_path: "a.py" } },
+    });
+    const headless2 = (await client2.waitForResponse(4)) as JSONRPCResultResponse;
+    assert.equal(headless2.result.isError, undefined);
+
+    await bridge2.shutdown();
+    activeBridge = null;
+    assert.equal(countStarts(), 1);
+
+    // Pass 3 (warm cache + Fiji tool call): concurrent Fiji tool calls launch Fiji once on demand.
+    const manager3 = new FijiProcessManager(makeConfig(), {
+      provisionFn: async () => install,
+      logger: silentLogger,
+    });
+    const client3 = new InMemoryTransport();
+    const bridge3 = new FijiMcpBridge(manager3, {
+      clientTransport: client3,
+      logger: silentLogger,
+    });
+    activeBridge = bridge3;
+    await bridge3.start();
+
+    client3.inject({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+    });
+    await client3.waitForResponse(1);
+    client3.inject({ jsonrpc: "2.0", method: "notifications/initialized" });
+    client3.inject({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+    await client3.waitForResponse(2);
+    assert.equal(countStarts(), 1);
+
+    client3.inject({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "fiji_echo_image", arguments: {} },
+    });
+    client3.inject({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: { name: "fiji_echo_image", arguments: {} },
+    });
+    const [callA, callB] = (await Promise.all([
+      client3.waitForResponse(3, 15_000),
+      client3.waitForResponse(4, 15_000),
+    ])) as JSONRPCResultResponse[];
+    assert.equal(callA.result.isError, undefined);
+    assert.equal(callB.result.isError, undefined);
+    assert.equal(countStarts(), 2);
+
+    await bridge3.shutdown();
+    activeBridge = null;
+  } finally {
+    if (activeBridge) await activeBridge.shutdown();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("tool cache invalidates and refreshes when fiji-llm JAR changes", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-cache-inval-"));
+  const port = await getFreePort();
+  const { install, stateFile } = createFakeFijiInstall(tmpDir);
+
+  const makeConfig = () =>
+    parseConfig([
+      "--data-dir",
+      tmpDir,
+      "--port",
+      String(port),
+      "--startup-timeout-ms",
+      "15000",
+      "--shutdown-timeout-ms",
+      "5000",
+    ]);
+
+  const countStarts = () =>
+    fs.existsSync(stateFile)
+      ? fs.readFileSync(stateFile, "utf8").split("\n").filter((l) => l.startsWith("START:")).length
+      : 0;
+
+  let activeBridge: FijiMcpBridge | null = null;
+  try {
+    // Populate cache.
+    const manager1 = new FijiProcessManager(makeConfig(), {
+      provisionFn: async () => install,
+      logger: silentLogger,
+    });
+    const client1 = new InMemoryTransport();
+    const bridge1 = new FijiMcpBridge(manager1, {
+      clientTransport: client1,
+      logger: silentLogger,
+    });
+    activeBridge = bridge1;
+    await bridge1.start();
+    client1.inject({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+    });
+    await client1.waitForResponse(1);
+    client1.inject({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+    await client1.waitForResponse(2);
+    assert.equal(countStarts(), 1);
+    await bridge1.shutdown();
+    activeBridge = null;
+
+    // Simulate rebuilding fiji-llm JAR into Fiji/jars/.
+    fs.writeFileSync(path.join(install.fijiDir, "jars", "fiji-llm-0.2.0.jar"), "updated-jar-contents");
+
+    const manager2 = new FijiProcessManager(makeConfig(), {
+      provisionFn: async () => install,
+      logger: silentLogger,
+    });
+    const client2 = new InMemoryTransport();
+    const bridge2 = new FijiMcpBridge(manager2, {
+      clientTransport: client2,
+      logger: silentLogger,
+    });
+    activeBridge = bridge2;
+    await bridge2.start();
+    client2.inject({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test", version: "1" } },
+    });
+    await client2.waitForResponse(1);
+    client2.inject({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+    await client2.waitForResponse(2);
+    assert.equal(countStarts(), 2);
+
+    await bridge2.shutdown();
+    activeBridge = null;
+  } finally {
+    if (activeBridge) await activeBridge.shutdown();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
