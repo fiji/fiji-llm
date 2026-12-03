@@ -91,10 +91,10 @@
             "lifecycle": "unknown"
           },
           "gemini-3.8-live": {
-            "lifecycle": "unknown"
+            "lifecycle": "stable"
           },
           "gemini-3.8-live-extended-thinking": {
-            "lifecycle": "unknown"
+            "lifecycle": "stable"
           },
           "gemini-4-argon": {
             "lifecycle": "unknown"
@@ -103,6 +103,12 @@
             "lifecycle": "unknown"
           },
           "gemini-4-hydrogen": {
+            "lifecycle": "unknown"
+          },
+          "gemini-4-live": {
+            "lifecycle": "unknown"
+          },
+          "gemini-4-live-translate": {
             "lifecycle": "unknown"
           },
           "gemini-4-neon": {
@@ -294,15 +300,22 @@
           }
         }
       },
-      "baseline_established": true
+      "changes": [
+        "models.gemini-3.8-live.lifecycle changed from \"unknown\" to \"stable\"",
+        "models.gemini-3.8-live-extended-thinking.lifecycle changed from \"unknown\" to \"stable\"",
+        "models.gemini-4-live added: {\"lifecycle\":\"unknown\"}",
+        "models.gemini-4-live-translate added: {\"lifecycle\":\"unknown\"}"
+      ],
+      "changed_since_previous": true,
+      "models_review_required": true
     },
     "api_key": {
       "url": "https://aistudio.google.com/api-keys",
       "status": 200,
-      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS-1106065520:1796227273602523"
+      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS387033939:1796282856989935"
     },
     "models_documentation_last_modified": "2026-12-02",
-    "health": "healthy"
+    "health": "review_required"
   },
   "ChatGPT": {
     "models_documentation": {
@@ -424,7 +437,9 @@
     "models_documentation_last_modified": "2026-11-09",
     "health": "healthy"
   },
-  "checked_at": "2026-12-02T16:01:14.870565870Z",
-  "status": "healthy",
-  "failures": []
+  "checked_at": "2026-12-03T07:27:37.810981158Z",
+  "status": "review_required",
+  "failures": [
+    "Gemini models documentation changed:\n- models.gemini-3.8-live.lifecycle changed from \"unknown\" to \"stable\"\n- models.gemini-3.8-live-extended-thinking.lifecycle changed from \"unknown\" to \"stable\"\n- models.gemini-4-live added: {\"lifecycle\":\"unknown\"}\n- models.gemini-4-live-translate added: {\"lifecycle\":\"unknown\"}\nReview the extracted facts and update getModelsDocumentationLastModified()"
+  ]
 }
