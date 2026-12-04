@@ -305,13 +305,12 @@
             "lifecycle": "unknown"
           }
         }
-      },
-      "baseline_established": true
+      }
     },
     "api_key": {
       "url": "https://aistudio.google.com/api-keys",
       "status": 200,
-      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS1141065572:1796324434595135"
+      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS-2128444981:1796396036183237"
     },
     "models_documentation_last_modified": "2026-12-03",
     "health": "healthy"
@@ -436,7 +435,7 @@
     "models_documentation_last_modified": "2026-11-09",
     "health": "healthy"
   },
-  "checked_at": "2026-12-03T19:00:35.679462380Z",
+  "checked_at": "2026-12-04T14:53:57.535930879Z",
   "status": "healthy",
   "failures": []
 }
