@@ -13,8 +13,8 @@
 	<artifactId>fiji-llm</artifactId>
 	<version>0.2.0-SNAPSHOT</version>
 
-	<name>Fiji LLM Assistant</name>
-	<description>A Fiji plugin for integrating large language models.</description>
+	<name>Fiji AI Connect</name>
+	<description>Fiji's extensible framework for AI-assisted image analysis.</description>
 	<url>https://github.com/fiji/fiji-llm</url>
 	<inceptionYear>2025</inceptionYear>
 	<organization>
@@ -91,7 +91,7 @@
 		<net.imagej.imagej-legacy.version>3.0.0</net.imagej.imagej-legacy.version>
 		<net.imagej.imagej-updater.version>2.0.3</net.imagej.imagej-updater.version>
 
-		<!-- Fiji-chat shadows managed by pom-scijava. -->
+		<!-- Fiji AI Connect update site shadows managed by pom-scijava. -->
 		<org.eclipse.jetty.jetty-http.version>${jetty.version}</org.eclipse.jetty.jetty-http.version>
 		<org.eclipse.jetty.jetty-io.version>${jetty.version}</org.eclipse.jetty.jetty-io.version>
 		<org.eclipse.jetty.jetty-security.version>${jetty.version}</org.eclipse.jetty.jetty-security.version>
@@ -110,7 +110,7 @@
 		<jetty.version>11.0.20</jetty.version>
 		<keepass.version>3.1.0</keepass.version>
 
-		<!-- New Fiji-chat dependencies not managed by pom-scijava. -->
+		<!-- New Fiji AI Connect update site dependencies not managed by pom-scijava. -->
 		<org.jetbrains.annotations.version>24.0.1</org.jetbrains.annotations.version>
 		<org.bouncycastle.bcpkix-jdk18on.version>1.86</org.bouncycastle.bcpkix-jdk18on.version>
 		<org.bouncycastle.bcprov-jdk18on.version>1.86</org.bouncycastle.bcprov-jdk18on.version>
@@ -355,7 +355,7 @@
 			<version>${jetty.version}</version>
 		</dependency>
 
-		<!-- Additional current Fiji-chat runtime jars not already declared above. -->
+		<!-- Additional current Fiji AI Connect runtime jars not already declared above. -->
 		<dependency>
 			<groupId>org.jetbrains</groupId>
 			<artifactId>annotations</artifactId>

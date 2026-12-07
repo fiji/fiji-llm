@@ -93,7 +93,7 @@ public class ServicesAndContextGuide extends AbstractAgentGuide {
 			  source and target. Auto synchronization between ImageJ 1.x and ImageJ2 is
 			  may be disabled for performance.
 
-			## Fiji-LLM services
+			## Fiji AI Connect services
 		
 			The following are points of extensibility in LLM capabilities.
 
@@ -107,7 +107,7 @@ public class ServicesAndContextGuide extends AbstractAgentGuide {
 
 	public ServicesAndContextGuide() {
 		super(ID, "Services and Context",
-			"Understand SciJava Context, service injection, plugin discovery, and Fiji-LLM services.",
+			"Understand SciJava Context, service injection, plugin discovery, and Fiji AI Connect services.",
 			AgentGuide.topics(Topic.DATA, Topic.SERVICES, Topic.CONTEXT),
 			Authority.PROJECT_AUTHORED);
 	}

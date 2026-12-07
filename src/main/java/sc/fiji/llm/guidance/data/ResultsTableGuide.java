@@ -87,7 +87,7 @@ public class ResultsTableGuide extends AbstractAgentGuide {
 
 			## `ResultsTableToolPlugin`
 
-			The Fiji-LLM Results tools are currently read-only. `fiji_results_read` reads
+			The Fiji AI Connect Results tools are currently read-only. `fiji_results_read` reads
 			ImageJ's default Results Table through `ImageJ1HelperService`. When there are
 			no result rows, it returns `{}`. Otherwise, it reports:
 

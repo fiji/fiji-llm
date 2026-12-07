@@ -1,14 +1,16 @@
-# Fiji Large Language Model (LLM) Integration
+# Fiji AI Connect
 
 **Model Support Status:** [![ChatGPT](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffiji%2Ffiji-llm%2Fprovider-status%2Fchatgpt.json%3Fv%3D1%26cacheSeconds%3D300&cacheSeconds=300)](https://github.com/fiji/fiji-llm/actions/workflows/provider-health.yml) [![Claude](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffiji%2Ffiji-llm%2Fprovider-status%2Fclaude.json%3Fv%3D1%26cacheSeconds%3D300&cacheSeconds=300)](https://github.com/fiji/fiji-llm/actions/workflows/provider-health.yml) [![Gemini](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffiji%2Ffiji-llm%2Fprovider-status%2Fgemini.json%3Fv%3D1%26cacheSeconds%3D300&cacheSeconds=300)](https://github.com/fiji/fiji-llm/actions/workflows/provider-health.yml) [![Ollama](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ffiji%2Ffiji-llm%2Fprovider-status%2Follama.json%3Fv%3D1%26cacheSeconds%3D300&cacheSeconds=300)](https://ollama.com/)
 
-This project brings extensible, reproducible AI assistance into Fiji, helping scientists discover tools, build image analysis workflows, and connect with both local and external language models.
+Fiji AI Connect is Fiji's extensible framework for AI-assisted image analysis. Access it through Fiji Chat, the integrated user interface, or Fiji MCP, which connects external AI assistants to Fiji.
 
-## LLM Integration Overview
+The `fiji-llm` repository contains the implementation of Fiji AI Connect.
 
-![Parallel Integrated chat and MCP paths to LLM support in Fiji](doc/images/fiji-llm-user-perspective.png)
+## Overview
 
-Fiji-LLM was developed to help users access Fiji's capabilities through natural-language interaction, while allowing them to choose the AI model that best fits their needs.
+![Parallel Fiji Chat and Fiji MCP paths for AI-assisted workflows in Fiji](doc/images/fiji-llm-user-perspective.png)
+
+Fiji AI Connect lets you use Fiji through natural language with the AI model that fits your needs.
 
 ## Core Goals
 
@@ -22,9 +24,9 @@ Fiji-LLM was developed to help users access Fiji's capabilities through natural-
 
 ## Key Architecture and Components
 
-* **In-App Chat Interface:** Provides scientists with guided AI assistance directly inside Fiji.
+* **Fiji Chat:** Provides scientists with guided AI assistance directly inside Fiji.
 
-* **Model Context Protocol (MCP) Server:** Exposes Fiji’s agentic tools to compatible external assistants, development environments, and other MCP clients.
+* **Fiji MCP:** Exposes Fiji's agentic tools to compatible external assistants, development environments, and other Model Context Protocol (MCP) clients.
 
 * **Annotated Tool Registry:** Uses the SciJava plugin framework to dynamically discover and register capabilities that developers expose to AI agents.
 
@@ -36,7 +38,7 @@ Fiji-LLM was developed to help users access Fiji's capabilities through natural-
 
 ## Table of Contents
 - [Fiji Chat Quick Start](#fiji-chat-quick-start)
-- [MCP Server](#mcp-server)
+- [Fiji MCP](#fiji-mcp)
   - [Recommended setup with MCPB and `fiji-mcp`](#recommended-setup-with-mcpb-and-fiji-mcp)
   - [Manual connection to a running Fiji](#manual-connection-to-a-running-fiji)
   - [Choosing between MCPB and manual connection](#choosing-between-mcpb-and-manual-connection)
@@ -67,10 +69,10 @@ Fiji-LLM was developed to help users access Fiji's capabilities through natural-
 
 1. **Install Fiji**: Download the `Latest` version from [imagej.net/software/fiji](https://imagej.net/software/fiji/)
 
-2. **Add the Fiji-chat Update Site**:
-   - See [instructions on adding unlisted update sites](https://imagej.net/update-sites/following#adding-unlisted-sites).
-   - Add the (*currently unlisted*) `Fiji-chat` site: `https://sites.imagej.net/Fiji-chat/`
-   - Restart Fiji afterwards
+2. **Enable the Fiji AI Connect update site**:
+   - Open **Help > Update...**, click **Manage update sites**, and enable **Fiji AI Connect** (see [following an update site](https://imagej.net/update-sites/following)).
+   - For manual or CLI setup, the update site URL is `https://sites.imagej.net/Fiji-chat/`.
+   - Apply changes and restart Fiji.
 
 3. **Open the chat**: Run `Help > Assistants > Fiji Chat...` (shortcut: `ctrl + 0`)
 	- The first time you run `Fiji Chat...` you will see a landing page where you select an AI Service and model.
@@ -86,13 +88,13 @@ Fiji-LLM was developed to help users access Fiji's capabilities through natural-
 	- Click `OK` to start chatting. You will need to wait for the selected model to download (only on first chat with a model)
 
 	**Option B: Cloud Models**
-	- If you have an account with an AI service (Gemini, Claude, ChatGPT, etc.) you can use it with Fiji chat. Most services require paid subscriptions or credits for this function.
+	- If you have an account with an AI service (Gemini, Claude, ChatGPT, etc.) you can use it with Fiji Chat. Most services require paid subscriptions or credits for this function.
 	- Select your provider, then choose an available model. Different models have different pricing schemes.
 	- Click `OK` to start chatting. You will be prompted for an API key and provided with a link to your provider's key page (only on first chat with a remote provider)
 
 	**Want to switch later?** Use the ⚙️ button in chat to change models and/or providers.
 
-## MCP Server
+## Fiji MCP
 
 Fiji exposes its agent tools through a local [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server. External AI clients can inspect images, run commands, edit scripts, and read Fiji guidance using your existing client subscription or local model. Tools marked with `ToolScope.CHAT` stay private to the integrated chat window and are not exposed over MCP.
 
@@ -100,7 +102,7 @@ Fiji runs its MCP server over localhost Streamable HTTP at `http://localhost:909
 
 ### Recommended setup with MCPB and `fiji-mcp`
 
-Use the standalone [`fiji-mcp/`](fiji-mcp/README.md) entry point for most setups. It downloads `Fiji-latest` with a bundled JDK, enables the `https://sites.imagej.net/Fiji-chat/` update site, and reuses that installation on later runs. When a client connects, `fiji-mcp` attaches to a running Fiji MCP server if one is open. Otherwise it starts Fiji on demand and forwards MCP messages directly to Fiji's Streamable HTTP server.
+Use the standalone [`fiji-mcp/`](fiji-mcp/README.md) entry point for most setups. It downloads `Fiji-latest` with a bundled JDK, enables the Fiji AI Connect update site, and reuses that installation on later runs. When a client connects, `fiji-mcp` attaches to a running Fiji MCP server if one is open. Otherwise it starts Fiji on demand and forwards MCP messages directly to Fiji's Streamable HTTP server.
 
 When `fiji-mcp` starts Fiji itself, closing the client sends a graceful **File > Quit** shutdown request so Fiji can prompt about unsaved changes. Agents also receive four supervisor tools outside Fiji's JVM:
 
@@ -133,7 +135,7 @@ See [`fiji-mcp/README.md`](fiji-mcp/README.md) for CLI flags, environment variab
 
 If you prefer not to install `fiji-mcp`, connect any Streamable HTTP MCP client directly to a running Fiji instance.
 
-1. Install Fiji and add the `Fiji-chat` update site as described in [Fiji Chat Quick Start](#fiji-chat-quick-start).
+1. Install Fiji and enable the **Fiji AI Connect** update site as described in [Fiji Chat Quick Start](#fiji-chat-quick-start).
 2. Open Fiji and run **Help > Assistants > Manage Fiji MCP Server...**.
 3. Change **Port Configuration** from `9090` if another local service uses that port. This setting maps to preference key `sc.fiji.mcp.port`. Launch-time overrides (`-Dsc.fiji.mcp.port` or `FIJI_MCP_PORT`, including `0` or `auto` for an OS-assigned free port) take precedence without modifying saved preferences and display as read-only in this dialog.
 4. Click **Start Server** if the server is not running.
@@ -148,7 +150,7 @@ When using a manual HTTP connection, start Fiji before connecting your client. A
 
 | Aspect | MCPB and `fiji-mcp` (recommended) | Manual HTTP connection |
 |---|---|---|
-| Fiji and `Fiji-chat` setup | Automated on first run and reused afterward. | You install Fiji and add `Fiji-chat` manually. |
+| Fiji and Fiji AI Connect setup | Automated on first run and reused afterward. | You install Fiji and enable the Fiji AI Connect update site manually. |
 | Starting and stopping Fiji | Launches Fiji on demand, attaches if already open, and sends graceful **File > Quit** on exit for managed instances. | You open and close Fiji yourself. Tool calls fail while Fiji is closed. |
 | Restarting for updates and headless runs | Provides `fiji_app_restart`, `fiji_app_shutdown`, and `fiji_headless_run`. | Not available. Restart Fiji manually and run headless CLI commands separately. |
 | Extra components | Requires the `.mcpb` bundle, or Node.js 20 or newer for `npx`, and downloads 540 to 675 MB on first managed setup. | No wrapper package or Node.js required. Connects straight to `http://localhost:9090/mcp`. |
@@ -210,7 +212,7 @@ checked; Ollama is always shown in green because it is a local provider.
 #### Ollama (Local Models Only)
 - **Note:** Ollama is a general gateway to pretrained models. Using local models bypasses the need for API keys or token considerations. *However*, running a local LLM can require significant resources (RAM, GPU, hard drive, power).
 - Models typically come in varieants (`7b`, `20b`, etc...), indicating the number of model parameters (in billions). More parameters means a better ability to conceptualize solutions, but also more resource use.-
-- Fiji-chat is intended for use with models that support [Tool Use](https://ollama.com/search?c=tools).
+- Fiji Chat is intended for use with models that support [Tool Use](https://ollama.com/search?c=tools).
 - Vision support is reported for the selected model when Ollama provides it; use a model whose capabilities include `vision` to attach images.
 - When a model is only partially loaded into GPU memory, Fiji reports that performance may be very slow and suggests trying a smaller model.
 - **Installation**:
@@ -380,6 +382,6 @@ are reviewed by human contributors.
 
 **A:** Nothing is shared proactively. The LLM can use tools to query information about your Fiji installation and inspect image data and GUI elements when needed. With local models, this information stays on your computer. When using a hosted model, the chat includes an AI vision toggle to control whether image data is shared with the model. Even with AI vision disabled, the model can still request basic image metadata through tools to support analysis.
 
-### Q: How does Fiji LLM get its information?
+### Q: How does Fiji AI Connect get its information?
 
 **A:** Each individual LLM has a baseline "knowledge" that is frozen in time based on when it was *trained*. To obtain current information, LLMs can use tools (such as web searches). We provide a core set of tools to help connected LLMs gather information related to Fiji use.

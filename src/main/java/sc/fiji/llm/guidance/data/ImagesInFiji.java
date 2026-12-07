@@ -110,7 +110,7 @@ public class ImagesInFiji extends AbstractAgentGuide {
 				and plane-position indices. ImagePlus C/Z/T methods are one-based; subtract
 				one when comparing them with these tool results.
 			- For images already open in Fiji, use ImageJ Legacy's `IJ1Helper` to enumerate
-				IDs with `getIDList()` and obtain images with `getImage(id)`. Fiji-LLM services
+				IDs with `getIDList()` and obtain images with `getImage(id)`. Fiji AI Connect services
 				should use `ImageJ1HelperService` for this access. Avoid
 				`ImageDisplayService.getImageDisplays()` and `getActiveImageDisplay()`:
 				for an image without an ImageJ2 display they build one, which autoscales

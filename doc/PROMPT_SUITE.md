@@ -1,4 +1,4 @@
-# Fiji-LLM Prompt Suite
+# Fiji AI Connect Prompt Suite
 
 This is a human-facing collection of prompts for exploring Fiji-aware agent
 behavior. It covers orientation, capability discovery, guided analysis,

@@ -38,7 +38,7 @@ export interface ProvisionOptions {
 }
 
 /**
- * Ensures a usable Fiji installation with the Fiji-chat update site exists.
+ * Ensures a usable Fiji installation with the Fiji AI Connect update site exists.
  * Honors an explicit fijiDir first, optional existing-installation discovery
  * second, and managed Fiji-latest provisioning last. Never mutates an existing
  * user installation unless autoInstallPlugin or forceUpdate is explicitly set.
@@ -340,7 +340,7 @@ async function tryUseDiscoveredFiji(
 
     logger.info(
       `Found existing Fiji at ${compatibleWithoutPlugin[0].fijiDir} without fiji-llm; ` +
-        `pass --auto-install-plugin to install Fiji-chat there, or falling back to managed Fiji.`,
+        `pass --auto-install-plugin to install Fiji AI Connect there, or falling back to managed Fiji.`,
     );
     return null;
   }

@@ -48,7 +48,7 @@ public class MCPServerGuide extends AbstractAgentGuide {
 
 			The Model Context Protocol (MCP) server is the standard connection point between
 			Fiji and external LLM applications. It exposes Fiji's extensible AI tools through
-			one central protocol. It is not used by the Integrated Chat.
+			one central protocol. It is not used by Fiji Chat.
 
 			The default endpoint is `http://localhost:9090/mcp`. The endpoint is tied to a Fiji
 			process: it is unavailable when Fiji is closed, and its tool list and results

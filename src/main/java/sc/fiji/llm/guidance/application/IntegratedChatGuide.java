@@ -43,7 +43,7 @@ public class IntegratedChatGuide extends AbstractAgentGuide {
 	private static final String CONTENT = """
 			# Integrated Fiji Chat
 
-			This guide is for informational assistance purposes only. Fiji chat is not intended
+			This guide is for informational assistance purposes only. Fiji Chat is not intended
 			for agentic operation.
 
 			Fiji Chat brings approachable natural-language AI assistance into Fiji, helping

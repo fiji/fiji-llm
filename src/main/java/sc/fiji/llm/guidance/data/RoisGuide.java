@@ -88,7 +88,7 @@ public class RoisGuide extends AbstractAgentGuide {
 
 			## `RoiManagerToolPlugin`
 
-			The Fiji-LLM ROI tools provide read-only inspection plus one explicit selection action:
+			The Fiji AI Connect ROI tools provide read-only inspection plus one explicit selection action:
 
 			- `fiji_rois_read` reports whether the manager exists, its count, and each
 			  entry's index, name, selection state, descriptive type, and bounds.

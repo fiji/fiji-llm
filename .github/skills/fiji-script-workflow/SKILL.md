@@ -10,7 +10,7 @@ disable-model-invocation: false
 
 This skill requires a running Fiji application with the `fiji-mcp` server connected
 and an agent with access to the `fiji-mcp` tools. It is a routing stub for the
-Fiji-MCP workflow, not a standalone script guide.
+Fiji MCP workflow, not a standalone script guide.
 
 Before carrying out this workflow, read the complete edit-run-diagnose-repair-verify
 guidance with the `fiji_guide_read` tool using Guide ID `scripting`.

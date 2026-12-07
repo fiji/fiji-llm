@@ -279,7 +279,7 @@ export function inspectFijiInstallation(
       isJaunch,
       javaMajorVersion,
       compatible: false,
-      reason: `Bundled Java ${javaMajorVersion} is incompatible with fiji-llm (requires Fiji-latest with Java ${MIN_JAVA_MAJOR_VERSION}+).`,
+      reason: `Bundled Java ${javaMajorVersion} is incompatible with Fiji AI Connect (requires Fiji-latest with Java ${MIN_JAVA_MAJOR_VERSION}+).`,
       source,
     };
   }
@@ -292,7 +292,7 @@ export function inspectFijiInstallation(
       isJaunch,
       javaMajorVersion,
       compatible: false,
-      reason: `Fiji installation does not use the Jaunch launcher (Fiji-latest with Java ${MIN_JAVA_MAJOR_VERSION}+ is required for Fiji-chat).`,
+      reason: `Fiji installation does not use the Jaunch launcher (Fiji-latest with Java ${MIN_JAVA_MAJOR_VERSION}+ is required for Fiji AI Connect).`,
       source,
     };
   }

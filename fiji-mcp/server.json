@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "sc.fiji/fiji-mcp",
-  "description": "Self-contained MCP entry point that provisions Fiji with Fiji-chat and bridges MCP clients to Fiji's Streamable HTTP MCP server.",
+  "description": "Standalone Fiji MCP launcher that provisions Fiji with Fiji AI Connect and bridges MCP clients to Fiji's Streamable HTTP MCP server.",
   "repository": {
     "url": "https://github.com/fiji/fiji-llm",
     "source": "github",

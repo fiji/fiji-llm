@@ -61,7 +61,7 @@ public class CreatingMacrosGuide extends AbstractAgentGuide {
 			- macro execution completed with non-fatal warnings;
 			- macro execution completed with actionable errors;
 			- macro execution timed out or could not be terminated; and
-			- Fiji-MCP or Fiji infrastructure failure
+			- Fiji MCP or Fiji infrastructure failure
 
 			## Additional resources
 			

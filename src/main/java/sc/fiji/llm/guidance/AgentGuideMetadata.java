@@ -40,7 +40,7 @@ public final class AgentGuideMetadata {
 	public enum Authority {
 		/** Authoritative external documentation or API reference. */
 		OFFICIAL,
-		/** Guidance authored by the Fiji-LLM project based on project behavior. */
+		/** Guidance authored by Fiji AI Connect based on project behavior. */
 		PROJECT_AUTHORED,
 		/** Illustrative code or workflow that is not a universal guarantee. */
 		EXAMPLE,

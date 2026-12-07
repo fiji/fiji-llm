@@ -339,7 +339,7 @@ export class FijiProcessManager {
           status: "unsupported",
           message:
             "Installed fiji-llm version does not expose the graceful /shutdown endpoint. " +
-            "Update the Fiji-chat update site or close Fiji manually.",
+            "Update the Fiji AI Connect update site or close Fiji manually.",
         };
       }
       if (!response.ok) {

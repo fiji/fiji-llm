@@ -4,7 +4,7 @@
   "display_name": "Fiji MCP",
   "version": "0.1.0",
   "description": "Provisions and connects Fiji (ImageJ) to MCP clients via Fiji's local Streamable HTTP MCP server.",
-  "long_description": "Self-contained MCP entry point for Fiji. Automatically downloads Fiji-latest with a bundled JDK and installs the Fiji-chat update site on first run, reuses the provisioned installation on subsequent runs, attaches to an already-running Fiji MCP server when present, supports graceful File > Quit shutdown and restart for managed instances, and exposes headless Fiji script execution.",
+  "long_description": "Standalone launcher for Fiji MCP, part of Fiji AI Connect. Automatically downloads Fiji-latest with a bundled JDK and installs the Fiji AI Connect update site (https://sites.imagej.net/Fiji-chat/) on first run, reuses the provisioned installation on subsequent runs, attaches to an already-running Fiji MCP server when present, supports graceful File > Quit shutdown and restart for managed instances, and exposes headless Fiji script execution.",
   "author": {
     "name": "Fiji developers",
     "url": "https://fiji.sc/"
@@ -14,7 +14,7 @@
     "url": "https://github.com/fiji/fiji-llm.git"
   },
   "homepage": "https://fiji.sc/",
-  "documentation": "https://github.com/fiji/fiji-llm#mcp-server",
+  "documentation": "https://github.com/fiji/fiji-llm#fiji-mcp",
   "support": "https://forum.image.sc/tag/llm",
   "icon": "icon.png",
   "license": "BSD-2-Clause",
@@ -104,8 +104,8 @@
     },
     "auto_install_plugin": {
       "type": "boolean",
-      "title": "Auto-Install Fiji-chat into Existing Fiji",
-      "description": "Allow fiji-mcp to add and sync the Fiji-chat update site into an existing local Fiji installation.",
+      "title": "Auto-Install Fiji AI Connect into Existing Fiji",
+      "description": "Allow fiji-mcp to add and sync the Fiji AI Connect update site into an existing local Fiji installation.",
       "default": false,
       "required": false
     },

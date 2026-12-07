@@ -3,13 +3,13 @@
 ## Status
 
 This document defines the planned boundary and architecture for Fiji-specific
-knowledge made available to the integrated Fiji chatbot and external MCP
+knowledge made available to Fiji Chat and external MCP
 clients. It is a design contract for the guidance system, not a complete
 implementation specification.
 
 ## Purpose
 
-Fiji-LLM needs to provide detailed, task-appropriate instructions without
+Fiji AI Connect needs to provide detailed, task-appropriate instructions without
 placing the entire Fiji documentation corpus into every model request. The
 system should provide a small shared baseline, retrieve detailed guidance only
 when relevant, and inspect the running Fiji application whenever a fact depends
@@ -21,7 +21,7 @@ The core rule is:
 > the current Fiji session. Client files explain how a particular AI client
 > should interact with Fiji.
 
-The integrated chatbot and MCP server should use the same guidance model,
+Fiji Chat and the Fiji MCP server should use the same guidance model,
 content, and retrieval behavior. They may present that information differently
 because their protocol and client capabilities differ.
 
@@ -119,7 +119,7 @@ normative project or API documentation.
 A candidate document belongs in the shared guidance corpus when most of these
 conditions are true:
 
-1. It is specifically about Fiji, ImageJ, SciJava, or Fiji-LLM.
+1. It is specifically about Fiji, ImageJ, SciJava, or Fiji AI Connect.
 2. It can cause an agent to choose the wrong workflow if omitted.
 3. It is not already adequately expressed by a tool description.
 4. It applies across integrated chat and MCP, or can be tagged for both.
@@ -259,7 +259,7 @@ The live capability tool should be read-only and report only facts available
 
 - Add a shared onboarding document and direct integrated chat and MCP clients
   to retrieve it before unfamiliar Fiji workflows.
-- `project-authored`: Fiji-LLM guidance based on project behavior.
+- `project-authored`: Fiji AI Connect guidance based on project behavior.
 - `example`: illustrative code or workflow, not a universal guarantee.
 - `community`: useful field experience, but potentially version-specific or
   unverified.
@@ -307,7 +307,7 @@ relying on a fixed assumption about every model's context window.
 ### Future directions
 
 - Plugin-contributed guidance when external Fiji distributions need to extend
-  the corpus without modifying Fiji-LLM.
+  the corpus without modifying Fiji AI Connect.
 - Curated official external documentation and source links.
 - Carefully labelled community troubleshooting references.
 - MCP resources and user-controlled MCP prompts.

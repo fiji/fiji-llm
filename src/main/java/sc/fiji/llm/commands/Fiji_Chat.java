@@ -50,7 +50,7 @@ import sc.fiji.llm.provider.ProviderService;
 import sc.fiji.llm.ui.ChatbotService;
 
 /**
- * Interactive chat interface for the Fiji AI Assistant. Provides a
+ * Interactive Fiji Chat interface for Fiji AI Connect. Provides a
  * conversational interface to get help with image analysis, scripting, and
  * general Fiji/ImageJ questions.
  */

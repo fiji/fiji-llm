@@ -30,7 +30,7 @@ export interface LauncherConfig {
   downloadBaseUrl: string;
   updateSiteName: string;
   updateSiteUrl: string;
-  /** Allow installing the Fiji-chat update site into an existing local Fiji. */
+  /** Allow installing the Fiji AI Connect update site into an existing local Fiji. */
   autoInstallPlugin: boolean;
   /** Run the Fiji updater even when a managed Fiji already exists. */
   forceUpdate: boolean;

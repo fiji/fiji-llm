@@ -1,7 +1,7 @@
 # Script and Macro Integration Tests
 
 This is the repeatable live regression checklist for script and ImageJ macro
-execution through Fiji-LLM. These are integration tests: run them against a
+execution through Fiji AI Connect. These are integration tests: run them against a
 live Fiji instance with the Script Editor and MCP tools available. For testing
 the standalone external `fiji-mcp` launcher and `.mcpb` bundle (provisioning,
 cached reuse, attach mode, graceful restart/shutdown, and headless runs), see
@@ -9,7 +9,7 @@ cached reuse, attach mode, graceful restart/shutdown, and headless runs), see
 
 ## Test Setup
 
-- Start Fiji with the Fiji-LLM plugin installed and the MCP server available.
+- Start Fiji with Fiji AI Connect (`fiji-llm`) installed and the Fiji MCP server available.
 - For script execution tests, open the Fiji Script Editor through
   `fiji_script_open_editor`. Create or open one test script, then use
   `fiji_script_activate` before each run as needed.
@@ -26,9 +26,9 @@ cached reuse, attach mode, graceful restart/shutdown, and headless runs), see
       changes-only metadata and a nested `changes` object; verify those fields for command cases that open,
       close, or modify images or Results table metadata.
 
-## Integrated Chat Window (Out of Scope for Fiji-MCP Testing)
+## Fiji Chat Window (Out of Scope for Fiji MCP Testing)
 
-This section applies only to the integrated Fiji chat window, not to testing
+This section applies only to the Fiji Chat window, not to testing
 the exposed `fiji-mcp` tool surface. Chat attachment actions and their context
 suppliers are in-process Fiji UI functionality; they are not exposed as MCP
 tools. Skip this section when evaluating `fiji-mcp` tool availability or
@@ -36,7 +36,7 @@ MCP-only workflows, and do not treat the absence of attachment tools as a
 failure. Run these checks separately when testing the integrated chat window.
 
 ### Context Testing
-Manually test the Fiji chat window's attachment workflow with at least one item
+Manually test the Fiji Chat window's attachment workflow with at least one item
 from each currently supported context category:
 
 - Script: attach an open script, including a selected range when available, and

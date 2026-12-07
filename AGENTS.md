@@ -1,6 +1,7 @@
 # Agent instructions
-This is an experimental Fiji integration for LLM-assisted workflows. See
-`README.md` and `doc/TECHNICAL_SUMMARY.md` for the project goals and current
+The `fiji-llm` repository implements Fiji AI Connect, an extensible framework
+for AI-assisted image analysis in Fiji accessed through Fiji Chat and Fiji MCP.
+See `README.md` and `doc/TECHNICAL_SUMMARY.md` for the project goals and current
 architecture.
 
 ## Coding Style
@@ -39,7 +40,7 @@ architecture.
 - `AiToolPlugin` implementations are the single source of tools, but can have distinct views through MCP or integrated chat.
 
 ## Installing the MCP Server
-- If the user wants to connect Fiji's MCP server to their local IDE or client, read `fiji-mcp/README.md` (and the `MCP Server` section of `README.md` for manual HTTP tradeoffs and bundled `.github/` agent/skills) and pick the installation option that fits their client (`.mcpb` bundle, stdio wrapper from a local `fiji-mcp/` build or published `npx`, or manual direct HTTP).
+- If the user wants to connect Fiji's MCP server to their local IDE or client, read `fiji-mcp/README.md` (and the `Fiji MCP` section of `README.md` for manual HTTP tradeoffs and bundled `.github/` agent/skills) and pick the installation option that fits their client (`.mcpb` bundle, stdio wrapper from a local `fiji-mcp/` build or published `npx`, or manual direct HTTP).
 - Before editing client configuration, interview the user on the key decision points:
-  - **Fiji installation**: wrap an existing Java 17+ `Fiji-latest` install (`--fiji-dir` or `--prefer-existing`; run `status` first to inspect detected installs) vs. download a managed fresh copy (~540-675 MB). If wrapping an existing install without `Fiji-chat`, ask whether to opt into `--auto-install-plugin` instead of modifying it silently.
+  - **Fiji installation**: wrap an existing Java 17+ `Fiji-latest` install (`--fiji-dir` or `--prefer-existing`; run `status` first to inspect detected installs) vs. download a managed fresh copy (~540-675 MB). If wrapping an existing install without Fiji AI Connect (`fiji-llm`), ask whether to opt into `--auto-install-plugin` instead of modifying it silently.
   - **Client and runtime options**: project-scoped vs. user-global MCP config, port strategy (fixed `--port` defaulting to `9090` to attach to an open Fiji, vs. `--auto-port` / `--port auto` or the `.mcpb` **Automatically Choose a Free Port** toggle for an isolated Fiji instance), extra Fiji flags (e.g. `--mem=4g`), running `setup` up front to avoid first-download client timeouts, and whether to link the bundled `.github/agents/` and `.github/skills/`.

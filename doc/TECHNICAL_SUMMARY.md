@@ -1,8 +1,8 @@
-# fiji-llm — Technical Summary
+# Fiji AI Connect Technical Summary
 
 ## Overview
 
-A Fiji/ImageJ plugin that integrates large language models into the bioimage analysis platform. Exposes LLM chat and agentic tool-use capabilities directly within the ImageJ desktop application.
+The `fiji-llm` repository contains the implementation of Fiji AI Connect, Fiji's extensible framework for AI-assisted image analysis. It provides Fiji Chat, the integrated user interface, and Fiji MCP, which exposes agentic tools to external AI assistants.
 
 - **Language**: Java 17+
 - **Build**: Maven, parent POM `org.scijava:pom-scijava:43.0.0`
@@ -216,7 +216,7 @@ MCP registration excludes tools with the `CHAT` scope. Those tools remain availa
 
 `DefaultMCPService` honors per-launch JVM system property and environment variable overrides (`sc.fiji.mcp.launchOnStartup` / `FIJI_MCP_LAUNCH_ON_STARTUP`, `sc.fiji.mcp.port` / `FIJI_MCP_PORT`, `sc.fiji.mcp.portFile` / `FIJI_MCP_PORT_FILE`, and `sc.fiji.mcp.controlToken` / `FIJI_MCP_CONTROL_TOKEN`) in precedence order system property > environment variable > saved `PrefService` preference > default without mutating saved preferences. Port overrides accept `0` or `auto` for an OS-assigned free port; once started, `DefaultMCPService` logs the bound endpoint at `DEBUG` level (`Fiji MCP server listening on http://127.0.0.1:<port>/mcp`) and atomically writes the bound port to `portFile` when configured (deleting it on shutdown). `MCPService.getPortConfig()` and `MCPService.getLaunchOnStartupConfig()` expose typed `ConfigValue<T>` records with their `ConfigSource` so `Manage_MCP` renders overridden settings read-only while leaving saved preferences intact. The loopback Jetty server exposes a read-only `GET /health` readiness endpoint and a token-authenticated `POST /shutdown` endpoint that triggers Fiji's graceful `File > Quit` path (`IJ1Helper.appQuit()` in legacy mode or `AppEventService.quit()`) only when a control token was configured at launch.
 
-The standalone external launcher in [`fiji-mcp/`](../fiji-mcp/README.md) (Node.js/TypeScript, packaged as both `@fiji/fiji-mcp` and a cross-platform `.mcpb` bundle) provisions `Fiji-latest` with the `Fiji-chat` update site, attaches to an already-running Fiji on a fixed port or spawns a managed one (including `--auto-port` / `--port auto` and the `.mcpb` **Automatically Choose a Free Port** toggle using `FIJI_MCP_PORT=0` and `FIJI_MCP_PORT_FILE`), forwards interactive Fiji tools directly over localhost Streamable HTTP without duplicating schemas, and adds supervisor meta-tools (`fiji_app_status`, `fiji_app_restart` with optional `port` or `auto_port`, `fiji_app_shutdown`, and `fiji_headless_run`).
+The standalone external launcher in [`fiji-mcp/`](../fiji-mcp/README.md) (Node.js/TypeScript, packaged as both `@fiji/fiji-mcp` and a cross-platform `.mcpb` bundle) provisions `Fiji-latest` with the Fiji AI Connect update site (`https://sites.imagej.net/Fiji-chat/`), attaches to an already-running Fiji on a fixed port or spawns a managed one (including `--auto-port` / `--port auto` and the `.mcpb` **Automatically Choose a Free Port** toggle using `FIJI_MCP_PORT=0` and `FIJI_MCP_PORT_FILE`), forwards interactive Fiji tools directly over localhost Streamable HTTP without duplicating schemas, and adds supervisor meta-tools (`fiji_app_status`, `fiji_app_restart` with optional `port` or `auto_port`, `fiji_app_shutdown`, and `fiji_headless_run`).
 
 The MCP server instructions retain only MCP and live-session behavior and
 direct clients to read the shared `onboarding` guidance document for

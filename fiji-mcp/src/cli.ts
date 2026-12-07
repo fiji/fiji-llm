@@ -4,7 +4,7 @@ import { FijiProcessManager } from "./fiji-process.js";
 import { discoverExistingFijiInstallations, resolvePlatformSpec } from "./platform.js";
 import { ensureFijiProvisioned, stderrLogger } from "./provisioner.js";
 
-const HELP_TEXT = `fiji-mcp - Self-contained MCP entry point for Fiji
+const HELP_TEXT = `fiji-mcp - Standalone Fiji MCP launcher for Fiji AI Connect
 
 Usage:
   fiji-mcp [serve] [options] [-- <fiji-args...>]
@@ -22,7 +22,7 @@ Options:
   --download-url <url>         Base URL for Fiji-latest archives
   --update-site-name <name>    Update site name (default: Fiji-chat)
   --update-site-url <url>      Update site URL (default: https://sites.imagej.net/Fiji-chat/)
-  --auto-install-plugin        Allow installing Fiji-chat into an existing local Fiji
+  --auto-install-plugin        Allow installing Fiji AI Connect into an existing local Fiji
   --update                     Run the Fiji updater before starting
   --startup-timeout-ms <ms>    Max wait for Fiji MCP readiness (default: 120000)
   --shutdown-timeout-ms <ms>   Max wait for graceful File > Quit shutdown (default: 15000)

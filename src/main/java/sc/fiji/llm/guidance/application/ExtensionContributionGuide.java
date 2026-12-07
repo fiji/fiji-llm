@@ -34,16 +34,17 @@ import sc.fiji.llm.guidance.AbstractAgentGuide;
 import sc.fiji.llm.guidance.AgentGuide;
 import sc.fiji.llm.guidance.AgentGuideMetadata.Authority;
 
-/** Guidance for extending and contributing to Fiji-LLM. */
+/** Guidance for extending and contributing to Fiji AI Connect. */
 @Plugin(type = AgentGuide.class)
 public class ExtensionContributionGuide extends AbstractAgentGuide {
 
 	public static final String ID = "extension-contribution";
 
 	private static final String CONTENT = """
-			# Extending and Contributing to Fiji-LLM
+			# Extending and Contributing to Fiji AI Connect
 
-			Fiji-LLM is a SciJava extension, not a separate application layered beside Fiji.
+			Fiji AI Connect is a SciJava extension (implemented in the `fiji-llm` repository),
+			not a separate application layered beside Fiji.
 			Its tools, context, guidance, model providers, and chat integrations are discovered
 			through shared extension points and can be reused by both integrated chat and MCP
 			clients.
@@ -85,7 +86,7 @@ public class ExtensionContributionGuide extends AbstractAgentGuide {
 
 	public ExtensionContributionGuide() {
 		super(ID, "Fiji Extension and Contribution",
-			"Extend Fiji-LLM through its existing SciJava plugins, services, tools, and context mechanisms.",
+			"Extend Fiji AI Connect through its existing SciJava plugins, services, tools, and context mechanisms.",
 			AgentGuide.topics(
 			Topic.APPLICATION, Topic.DEVELOPMENT, Topic.EXTENSIONS, Topic.CONTRIBUTION, Topic.LLM),
 			Authority.PROJECT_AUTHORED);

@@ -1,6 +1,6 @@
 # `@fiji/fiji-mcp`
 
-Self-contained MCP entry point for Fiji. It provisions a local `Fiji-latest` installation with the `Fiji-chat` update site, launches or attaches to Fiji's localhost Streamable HTTP MCP server, and forwards MCP messages without duplicating Fiji tool definitions or converting tool payloads across languages.
+Standalone launcher for Fiji MCP, the Model Context Protocol integration in Fiji AI Connect. It provisions a local `Fiji-latest` installation with the Fiji AI Connect update site (`https://sites.imagej.net/Fiji-chat/`), launches or attaches to Fiji's localhost Streamable HTTP MCP server, and forwards MCP messages without duplicating Fiji tool definitions or converting tool payloads across languages.
 
 This package lives in `fiji-mcp/` with no Maven dependency so it can be built, packaged as an `.mcpb` bundle, published to npm, or split into a standalone repository.
 
@@ -9,7 +9,7 @@ This package lives in `fiji-mcp/` with no Maven dependency so it can be built, p
 1. `fiji-mcp` answers `initialize` locally and serves `tools/list` from a cached tool snapshot (`tools-cache.json` in the data directory) when valid, so IDE reloads do not launch Fiji. The cache is keyed to the Fiji directory and `fiji-llm` JAR fingerprint.
 2. When a Fiji tool is called, `fiji_app_restart` is invoked, or the tool cache is missing or stale, `fiji-mcp` probes `http://127.0.0.1:<port>/health` in fixed-port mode (default `9090`, falling back to `/mcp` for older `fiji-llm` builds).
 3. If Fiji's MCP server is already running on that fixed port, `fiji-mcp` attaches in read-only ownership mode. It does not start a second Fiji process, refuses managed shutdown or restart requests, and leaves the existing Fiji window open when the client disconnects.
-4. If no Fiji MCP server is running on that port, or when automatic free-port selection (`--auto-port` or `--port auto`) is enabled, `fiji-mcp` resolves a local installation in this order: an explicit `--fiji-dir` path (accepting a `Fiji` folder, a macOS `Fiji.app` bundle, or a launcher binary), optional auto-discovery across standard OS paths and `PATH` when `--prefer-existing` is enabled, or its managed `Fiji` copy under OS app-data storage. When no managed installation exists yet, `fiji-mcp` downloads the matching `fiji-latest-*-jdk.zip` from `https://downloads.imagej.net/fiji/latest/`, verifies its SHA-256 checksum, extracts it atomically under a lockfile (preserving POSIX executable bits and symlinks), enables `https://sites.imagej.net/Fiji-chat/`, runs Fiji's updater, and applies staged updates.
+4. If no Fiji MCP server is running on that port, or when automatic free-port selection (`--auto-port` or `--port auto`) is enabled, `fiji-mcp` resolves a local installation in this order: an explicit `--fiji-dir` path (accepting a `Fiji` folder, a macOS `Fiji.app` bundle, or a launcher binary), optional auto-discovery across standard OS paths and `PATH` when `--prefer-existing` is enabled, or its managed `Fiji` copy under OS app-data storage. When no managed installation exists yet, `fiji-mcp` downloads the matching `fiji-latest-*-jdk.zip` from `https://downloads.imagej.net/fiji/latest/`, verifies its SHA-256 checksum, extracts it atomically under a lockfile (preserving POSIX executable bits and symlinks), enables the Fiji AI Connect update site, runs Fiji's updater, and applies staged updates.
 5. `fiji-mcp` launches Fiji with `FIJI_MCP_LAUNCH_ON_STARTUP=true`, `FIJI_MCP_PORT` (`<port>` in fixed mode, or `0` paired with a temporary `FIJI_MCP_PORT_FILE` in auto-port mode), and a per-launch random `FIJI_MCP_CONTROL_TOKEN`.
 6. All interactive Fiji tools pass verbatim between the MCP client transport and Fiji's Streamable HTTP endpoint (`http://127.0.0.1:<port>/mcp`). When the MCP client disconnects, `fiji-mcp` requests graceful shutdown (`POST /shutdown`, equivalent to **File > Quit**) only for a Fiji process that `fiji-mcp` launched.
 
@@ -21,9 +21,9 @@ Existing Fiji installations are checked for `Fiji-latest` (Jaunch launcher and J
 
 1. Build `fiji-mcp.mcpb` with `npm run mcpb:pack` (or download a release `.mcpb` asset).
 2. Open `fiji-mcp.mcpb` in Claude Desktop. Claude Desktop runs the bundle with its built-in Node.js runtime, so users do not need Node.js, Python, Java, or Fiji preinstalled.
-3. Optional user settings in the extension dialog let you point to an existing `Fiji.app`, change the port or enable **Automatically Choose a Free Port**, opt into installing `Fiji-chat` into an existing `Fiji.app`, or pass extra Fiji flags such as `--mem=4g`.
+3. Optional user settings in the extension dialog let you point to an existing `Fiji.app`, change the port or enable **Automatically Choose a Free Port**, opt into installing Fiji AI Connect into an existing `Fiji.app`, or pass extra Fiji flags such as `--mem=4g`.
 
-First-run provisioning downloads roughly 540 to 675 MB of `Fiji-latest` and syncs the `Fiji-chat` update site. If Claude Desktop times out while downloading on a slow connection, the cached archive is verified and reused on retry. For CLI clients, run `fiji-mcp setup` first to watch progress in your terminal.
+First-run provisioning downloads roughly 540 to 675 MB of `Fiji-latest` and syncs the Fiji AI Connect update site. If Claude Desktop times out while downloading on a slow connection, the cached archive is verified and reused on retry. For CLI clients, run `fiji-mcp setup` first to watch progress in your terminal.
 
 ### VS Code, Claude Code, and other stdio MCP clients
 
@@ -114,7 +114,7 @@ fiji-mcp headless [options] -- <fiji-cli-args...>
 | `--data-dir <path>` | `FIJI_MCP_DATA_DIR` | OS app-data `fiji-mcp` dir | Storage for managed `Fiji`, archive/tool cache, logs, and lockfile |
 | `--port <port\|auto>` | `FIJI_MCP_PORT` | `9090` | Loopback port (`1-65535`) for Fiji's Streamable HTTP MCP server, or `auto` for an OS-assigned free port |
 | `--auto-port` | `FIJI_MCP_AUTO_PORT` | `false` | Let Fiji choose an unused localhost port automatically instead of using a fixed port |
-| `--auto-install-plugin` | `FIJI_MCP_AUTO_INSTALL_PLUGIN` | `false` | Opt in to adding `Fiji-chat` to an existing local Fiji installation |
+| `--auto-install-plugin` | `FIJI_MCP_AUTO_INSTALL_PLUGIN` | `false` | Opt in to adding the Fiji AI Connect update site to an existing local Fiji installation |
 | `--update` | none | `false` | Run Fiji's updater on an existing installation before starting |
 | `--update-site-name <name>` | `FIJI_MCP_UPDATE_SITE_NAME` | `Fiji-chat` | Update site name passed to Fiji's updater |
 | `--update-site-url <url>` | `FIJI_MCP_UPDATE_SITE_URL` | `https://sites.imagej.net/Fiji-chat/` | Update site URL passed to Fiji's updater |

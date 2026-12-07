@@ -1,7 +1,7 @@
 {
   "name": "@fiji/fiji-mcp",
   "version": "0.1.0",
-  "description": "Self-contained MCP entry point that provisions Fiji with Fiji-chat, manages the Fiji process lifecycle, and bridges MCP clients to Fiji's Streamable HTTP MCP server.",
+  "description": "Standalone Fiji MCP launcher that provisions Fiji with Fiji AI Connect, manages the Fiji process lifecycle, and bridges MCP clients to Fiji's Streamable HTTP MCP server.",
   "license": "BSD-2-Clause",
   "type": "module",
   "bin": {

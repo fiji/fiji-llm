@@ -24,7 +24,7 @@ Verify:
 - [ ] `npm run mcpb:pack` reports `Manifest schema validation passes!` and creates `fiji-mcp/fiji-mcp.mcpb`.
 - [ ] The packed `.mcpb` archive contains `manifest.json`, `server/fiji-mcp.mjs`, `LICENSE`, and `icon.png` with no `node_modules/` directory.
 
-## 2. Fresh provisioning from `downloads.imagej.net` and `Fiji-chat`
+## 2. Fresh provisioning from `downloads.imagej.net` and Fiji AI Connect
 
 Choose an empty temporary directory `<tmp-data-dir>` and run:
 
@@ -35,7 +35,7 @@ node fiji-mcp/dist/fiji-mcp.mjs setup --data-dir "<tmp-data-dir>"
 Verify:
 
 - [ ] `fiji-mcp` downloads the platform-matching `fiji-latest-*-jdk.zip` and verifies its `.sha256` checksum.
-- [ ] `fiji-mcp` extracts `Fiji` into `<tmp-data-dir>/Fiji`, enables `https://sites.imagej.net/Fiji-chat/`, runs `--update update`, and applies staged files from `Fiji/update/`.
+- [ ] `fiji-mcp` extracts `Fiji` into `<tmp-data-dir>/Fiji`, enables the Fiji AI Connect update site (`https://sites.imagej.net/Fiji-chat/`), runs `--update update`, and applies staged files from `Fiji/update/`.
 - [ ] `<tmp-data-dir>/Fiji/jars/` contains `fiji-llm-*.jar` and `<tmp-data-dir>/Fiji/update/` is empty or removed.
 - [ ] `<tmp-data-dir>/Fiji/.fiji-mcp-provisioned.json` exists and the command prints `"kind": "managed_provisioned"`.
 
@@ -121,7 +121,7 @@ node fiji-mcp/dist/fiji-mcp.mjs setup --fiji-dir "<unmodified-fiji-dir>"
 Verify:
 
 - [ ] The command exits with an actionable error mentioning `--auto-install-plugin` and does not modify `<unmodified-fiji-dir>`.
-- [ ] Re-running with `--auto-install-plugin` adds `Fiji-chat`, runs the updater, and succeeds.
+- [ ] Re-running with `--auto-install-plugin` adds the Fiji AI Connect update site, runs the updater, and succeeds.
 - [ ] On macOS, passing the inner `Fiji/Fiji.app` bundle normalizes to the outer `Fiji` root so `jars/` and `config/jaunch/` resolve cleanly.
 - [ ] Pointing `--fiji-dir` at a Java 8 Fiji Stable installation fails with a clear Java 17+ compatibility error.
 - [ ] Running `node fiji-mcp/dist/fiji-mcp.mjs status` lists detected local installations under `discoveredInstallations` with `compatible` and `hasFijiLlm` flags.
