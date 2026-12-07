@@ -20,7 +20,7 @@ npm run mcpb:pack
 
 Verify:
 
-- [ ] `npm test` passes all unit tests (config and platform mapping, lockfile serialization and stale-lock recovery, zip-slip rejection, SHA-256 mismatch rejection, provisioning and second-run reuse, managed lifecycle and restart, attach isolation, and headless runs).
+- [ ] `npm test` passes all unit tests (config and platform mapping, lockfile serialization and stale-lock recovery, zip-slip rejection, SHA-256 mismatch rejection, provisioning and second-run reuse, in-place update-site URL matching and re-enabling, managed lifecycle and restart, attach isolation, and headless runs).
 - [ ] `npm run mcpb:pack` reports `Manifest schema validation passes!` and creates `fiji-mcp/fiji-mcp.mcpb`.
 - [ ] The packed `.mcpb` archive contains `manifest.json`, `server/fiji-mcp.mjs`, `LICENSE`, and `icon.png` with no `node_modules/` directory.
 
@@ -39,7 +39,7 @@ Verify:
 - [ ] `<tmp-data-dir>/Fiji/jars/` contains `fiji-llm-*.jar` and `<tmp-data-dir>/Fiji/update/` is empty or removed.
 - [ ] `<tmp-data-dir>/Fiji/.fiji-mcp-provisioned.json` exists and the command prints `"kind": "managed_provisioned"`.
 
-## 3. Cached reuse on subsequent runs
+## 3. Cached reuse and in-place updates
 
 Run the exact same command a second time:
 
@@ -51,6 +51,17 @@ Verify:
 
 - [ ] The command returns `"kind": "managed_reused"` in under one second.
 - [ ] No archive download occurs and Fiji's updater is not invoked.
+
+Run an in-place update against the same directory:
+
+```bash
+node fiji-mcp/dist/fiji-mcp.mjs update --data-dir "<tmp-data-dir>"
+```
+
+Verify:
+
+- [ ] `fiji-mcp` skips site registration for the active update site URL, runs `--update update`, exits `0`, returns `"kind": "managed_reused"`, and refreshes `marker.updatedAt`.
+- [ ] After deactivating the site (`node fiji-mcp/dist/fiji-mcp.mjs headless --data-dir "<tmp-data-dir>" -- --update deactivate-update-site Fiji-chat`), re-running `update` re-enables the existing entry via `edit-update-site` without adding a duplicate entry to `db.xml.gz`.
 
 ## 4. Installing local `fiji-llm` changes (when testing unreleased Java edits)
 

@@ -1,8 +1,10 @@
+import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import zlib from "node:zlib";
 import yauzl from "yauzl";
 import { withFileLock } from "./lock.js";
 import {
@@ -14,6 +16,7 @@ import {
   inspectFijiInstallation,
   isWritableDirectory,
   resolvePlatformSpec,
+  resolveWindowsConsoleJvmInvocation,
   spawnLauncher,
 } from "./platform.js";
 import {
@@ -586,39 +589,19 @@ function locateExtractedFijiDir(
   return null;
 }
 
+interface ExistingUpdateSite {
+  name: string;
+  url: string;
+  active: boolean;
+}
+
 async function syncUpdateSite(
   launcherPath: string,
   fijiDir: string,
   config: LauncherConfig,
   logger: Logger,
 ): Promise<void> {
-  const addResult = await runUpdaterCommand(
-    launcherPath,
-    fijiDir,
-    ["--update", "add-update-site", config.updateSiteName, config.updateSiteUrl],
-    logger,
-  );
-
-  if (addResult.exitCode !== 0) {
-    const combined = `${addResult.stdout}\n${addResult.stderr}`;
-    if (/already exists/i.test(combined)) {
-      const editResult = await runUpdaterCommand(
-        launcherPath,
-        fijiDir,
-        ["--update", "edit-update-site", config.updateSiteName, config.updateSiteUrl],
-        logger,
-      );
-      if (editResult.exitCode !== 0) {
-        throw new Error(
-          `Failed to configure update site "${config.updateSiteName}" (exit ${editResult.exitCode}):\n${tailText(editResult.stdout + "\n" + editResult.stderr)}`,
-        );
-      }
-    } else {
-      throw new Error(
-        `Failed to add update site "${config.updateSiteName}" (exit ${addResult.exitCode}):\n${tailText(combined)}`,
-      );
-    }
-  }
+  await ensureUpdateSiteEnabled(launcherPath, fijiDir, config, logger);
 
   const updateResult = await runUpdaterCommand(
     launcherPath,
@@ -637,7 +620,13 @@ async function syncUpdateSite(
   // next Jaunch launch applies them via its apply-update directive.
   if (fs.existsSync(path.join(fijiDir, "update"))) {
     logger.info("Applying staged Fiji updates...");
-    const applyResult = await runUpdaterCommand(launcherPath, fijiDir, ["--version"], logger);
+    const applyResult = await runUpdaterCommand(
+      launcherPath,
+      fijiDir,
+      ["--version"],
+      logger,
+      { useConsoleJvm: false },
+    );
     if (applyResult.exitCode !== 0) {
       const combined = `${applyResult.stdout}\n${applyResult.stderr}`;
       throw new Error(
@@ -647,24 +636,189 @@ async function syncUpdateSite(
   }
 }
 
+async function ensureUpdateSiteEnabled(
+  launcherPath: string,
+  fijiDir: string,
+  config: LauncherConfig,
+  logger: Logger,
+): Promise<void> {
+  const existing = findUpdateSiteByUrl(fijiDir, config.updateSiteUrl, logger);
+  if (existing?.active) {
+    logger.info(
+      `Update site "${existing.name}" (${existing.url}) is already active; skipping registration.`,
+    );
+    return;
+  }
+
+  if (existing) {
+    logger.info(
+      `Re-enabling disabled update site "${existing.name}" (${config.updateSiteUrl})...`,
+    );
+    const editResult = await runUpdaterCommand(
+      launcherPath,
+      fijiDir,
+      ["--update", "edit-update-site", existing.name, config.updateSiteUrl],
+      logger,
+    );
+    if (editResult.exitCode !== 0) {
+      throw new Error(
+        `Failed to re-enable update site "${existing.name}" (exit ${editResult.exitCode}):\n${tailText(editResult.stdout + "\n" + editResult.stderr)}`,
+      );
+    }
+    return;
+  }
+
+  const addResult = await runUpdaterCommand(
+    launcherPath,
+    fijiDir,
+    ["--update", "add-update-site", config.updateSiteName, config.updateSiteUrl],
+    logger,
+  );
+  if (addResult.exitCode === 0) return;
+
+  const combined = `${addResult.stdout}\n${addResult.stderr}`;
+  if (/already (?:exists|added)/i.test(combined)) {
+    const editResult = await runUpdaterCommand(
+      launcherPath,
+      fijiDir,
+      ["--update", "edit-update-site", config.updateSiteName, config.updateSiteUrl],
+      logger,
+    );
+    if (editResult.exitCode !== 0) {
+      throw new Error(
+        `Failed to configure update site "${config.updateSiteName}" (exit ${editResult.exitCode}):\n${tailText(editResult.stdout + "\n" + editResult.stderr)}`,
+      );
+    }
+    return;
+  }
+
+  throw new Error(
+    `Failed to add update site "${config.updateSiteName}" (exit ${addResult.exitCode}):\n${tailText(combined)}`,
+  );
+}
+
+/**
+ * Finds an update site in Fiji's local db.xml.gz matching targetUrl after URL
+ * normalization, preferring an active <update-site> over <disabled-update-site>.
+ */
+function findUpdateSiteByUrl(
+  fijiDir: string,
+  targetUrl: string,
+  logger: Logger,
+): ExistingUpdateSite | null {
+  const dbPath = path.join(fijiDir, "db.xml.gz");
+  if (!fs.existsSync(dbPath)) return null;
+
+  let xml: string;
+  try {
+    xml = zlib.gunzipSync(fs.readFileSync(dbPath)).toString("utf8");
+  } catch (error) {
+    logger.warn(
+      `Could not read ${dbPath} (${(error as Error).message}); falling back to Fiji updater registration.`,
+    );
+    return null;
+  }
+
+  const normalizedTarget = normalizeUpdateSiteUrl(targetUrl);
+  const withoutComments = xml.replace(/<!--[\s\S]*?-->/g, "");
+  let disabledMatch: ExistingUpdateSite | null = null;
+
+  for (const match of withoutComments.matchAll(/<(disabled-)?update-site(?=[\s/>])([^>]*)>/g)) {
+    const active = match[1] === undefined;
+    const attrs = parseXmlAttributes(match[2]);
+    const name = attrs.name?.trim();
+    const url = attrs.url?.trim();
+    if (!name || !url) continue;
+    if (normalizeUpdateSiteUrl(url) !== normalizedTarget) continue;
+
+    if (active) {
+      return { name, url, active: true };
+    }
+    if (!disabledMatch) {
+      disabledMatch = { name, url, active: false };
+    }
+  }
+
+  return disabledMatch;
+}
+
+function parseXmlAttributes(rawAttrs: string): Record<string, string> {
+  const attrs: Record<string, string> = {};
+  for (const match of rawAttrs.matchAll(/([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    attrs[match[1]] = decodeXmlEntities(match[2] ?? match[3] ?? "");
+  }
+  return attrs;
+}
+
+function decodeXmlEntities(value: string): string {
+  return value.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, (entity, body: string) => {
+    switch (body) {
+      case "amp":
+        return "&";
+      case "lt":
+        return "<";
+      case "gt":
+        return ">";
+      case "quot":
+        return '"';
+      case "apos":
+        return "'";
+      default: {
+        const codePoint = body.startsWith("#x")
+          ? Number.parseInt(body.slice(2), 16)
+          : Number.parseInt(body.slice(1), 10);
+        return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
+          ? String.fromCodePoint(codePoint)
+          : entity;
+      }
+    }
+  });
+}
+
+function normalizeUpdateSiteUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  try {
+    const parsed = new URL(trimmed);
+    const pathname = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.protocol}//${parsed.host}${pathname}${parsed.search}`;
+  } catch {
+    return trimmed.replace(/\/+$/, "");
+  }
+}
+
 async function runUpdaterCommand(
   launcherPath: string,
   fijiDir: string,
   updaterArgs: string[],
   logger: Logger,
+  options: { useConsoleJvm?: boolean } = {},
 ): Promise<{ exitCode: number | null; stdout: string; stderr: string }> {
   logger.info(`Running Fiji updater: ${path.basename(launcherPath)} ${updaterArgs.join(" ")}`);
 
+  const useConsoleJvm = options.useConsoleJvm ?? true;
+  const consoleJvm = useConsoleJvm
+    ? resolveWindowsConsoleJvmInvocation(fijiDir, launcherPath, updaterArgs)
+    : null;
+  const env = {
+    ...process.env,
+    FIJI_MCP_LAUNCH_ON_STARTUP: "false",
+  };
+
   return new Promise((resolve, reject) => {
-    const child = spawnLauncher(launcherPath, updaterArgs, {
-      cwd: fijiDir,
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-      env: {
-        ...process.env,
-        FIJI_MCP_LAUNCH_ON_STARTUP: "false",
-      },
-    });
+    const child = consoleJvm
+      ? spawn(consoleJvm.javaExe, [`@${consoleJvm.argfilePath}`], {
+          cwd: fijiDir,
+          stdio: ["ignore", "pipe", "pipe"],
+          windowsHide: true,
+          shell: false,
+          env,
+        })
+      : spawnLauncher(launcherPath, updaterArgs, {
+          cwd: fijiDir,
+          stdio: ["ignore", "pipe", "pipe"],
+          windowsHide: true,
+          env,
+        });
 
     let stdout = "";
     let stderr = "";
@@ -674,6 +828,7 @@ async function runUpdaterCommand(
       if (settled) return;
       settled = true;
       child.kill("SIGTERM");
+      consoleJvm?.cleanup();
       reject(
         new Error(
           `Fiji updater timed out after ${UPDATER_TIMEOUT_MS}ms running: ${updaterArgs.join(" ")}`,
@@ -691,12 +846,14 @@ async function runUpdaterCommand(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      consoleJvm?.cleanup();
       reject(err);
     });
-    child.on("exit", (code) => {
+    child.on("close", (code) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      consoleJvm?.cleanup();
       resolve({ exitCode: code, stdout, stderr });
     });
   });

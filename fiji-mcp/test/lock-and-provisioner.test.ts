@@ -5,6 +5,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import zlib from "node:zlib";
 import { parseConfig } from "../src/config.js";
 import { withFileLock } from "../src/lock.js";
 import type { FijiPlatformSpec } from "../src/platform.js";
@@ -378,6 +379,148 @@ test("ensureFijiProvisioned downloads, verifies SHA-256, syncs update site, and 
     assert.equal(downloadRequests, 1);
   } finally {
     server.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+function createFakeFijiForUpdate(
+  baseDir: string,
+  options: { dbXml?: string; failAddWithAlreadyAdded?: boolean } = {},
+): { fijiDir: string; spec: FijiPlatformSpec; logPath: string } {
+  const fijiDir = path.join(baseDir, "Fiji");
+  fs.mkdirSync(path.join(fijiDir, "config", "jaunch"), { recursive: true });
+  fs.mkdirSync(path.join(fijiDir, "jars"), { recursive: true });
+  fs.writeFileSync(path.join(fijiDir, "config", "jaunch", "fiji.toml"), "jaunch-version = 2\n");
+  fs.writeFileSync(path.join(fijiDir, "jars", "fiji-llm-0.2.0.jar"), "jar");
+
+  if (options.dbXml !== undefined) {
+    fs.writeFileSync(path.join(fijiDir, "db.xml.gz"), zlib.gzipSync(Buffer.from(options.dbXml, "utf8")));
+  }
+
+  const launcherName = process.platform === "win32" ? "fiji.cmd" : "fiji";
+  const failAdd = options.failAddWithAlreadyAdded === true;
+  const script =
+    process.platform === "win32"
+      ? [
+          "@echo off",
+          "echo %* >> updater-invocations.log",
+          ...(failAdd
+            ? [
+                "if \"%2\"==\"add-update-site\" goto already_added",
+                "exit /b 0",
+                ":already_added",
+                "echo [ERROR] Site '%~3' was already added! 1>&2",
+                "exit /b 1",
+              ]
+            : ["exit /b 0"]),
+          "",
+        ].join("\r\n")
+      : [
+          "#!/bin/sh",
+          "echo \"$@\" >> updater-invocations.log",
+          ...(failAdd
+            ? [
+                "if [ \"$2\" = \"add-update-site\" ]; then",
+                "  echo \"[ERROR] Site '$3' was already added!\" >&2",
+                "  exit 1",
+                "fi",
+              ]
+            : []),
+          "exit 0",
+          "",
+        ].join("\n");
+
+  const launcherPath = path.join(fijiDir, launcherName);
+  fs.writeFileSync(launcherPath, script, "utf8");
+  if (process.platform !== "win32") {
+    fs.chmodSync(launcherPath, 0o755);
+  }
+
+  return {
+    fijiDir,
+    spec: {
+      shortName: "test",
+      longName: "test",
+      archiveFilename: "fiji-test.zip",
+      launcherCandidates: [launcherName],
+    },
+    logPath: path.join(fijiDir, "updater-invocations.log"),
+  };
+}
+
+test("fiji-mcp update skips site registration when db.xml.gz has an active site matching the URL under another name", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-upd-active-"));
+  try {
+    const dbXml = [
+      "<pluginRecords>",
+      "  <!-- <disabled-update-site name=\"Ignored\" url=\"https://sites.imagej.net/Fiji-chat/\"/> -->",
+      "  <disabled-update-site name=\"Old-Alias\" url=\"https://sites.imagej.net/Fiji-chat/\" timestamp=\"0\"/>",
+      "  <update-site name=\"Fiji AI Connect (Preview)\" url=\"HTTPS://SITES.IMAGEJ.NET/Fiji-chat\" timestamp=\"20261207000000\"/>",
+      "</pluginRecords>",
+    ].join("\n");
+    const { fijiDir, spec, logPath } = createFakeFijiForUpdate(tmpDir, { dbXml });
+
+    const cfg = parseConfig(["update", "--fiji-dir", fijiDir]);
+    const result = await ensureFijiProvisioned(cfg, { platformSpec: spec, logger: silentLogger });
+    assert.equal(result.kind, "user_existing");
+
+    const lines = fs.readFileSync(logPath, "utf8").trim().split(/\r?\n/).map((l) => l.trim());
+    assert.deepEqual(lines, ["--update update"]);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("fiji-mcp update re-enables a disabled db.xml.gz site matching the URL by its existing name", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-upd-disabled-"));
+  try {
+    const dbXml = [
+      "<pluginRecords>",
+      "  <disabled-update-site name=\"Fiji AI Connect (Preview)\" url=\"https://sites.imagej.net/Fiji-chat/\" timestamp=\"0\"/>",
+      "</pluginRecords>",
+    ].join("\n");
+    const { fijiDir, spec, logPath } = createFakeFijiForUpdate(tmpDir, { dbXml });
+
+    const cfg = parseConfig(["update", "--fiji-dir", fijiDir]);
+    const result = await ensureFijiProvisioned(cfg, { platformSpec: spec, logger: silentLogger });
+    assert.equal(result.kind, "user_existing");
+
+    const lines = fs.readFileSync(logPath, "utf8").trim().split(/\r?\n/).map((l) => l.trim());
+    assert.equal(lines.length, 2);
+    assert.match(
+      lines[0],
+      /^--update edit-update-site "?Fiji AI Connect \(Preview\)"? https:\/\/sites\.imagej\.net\/Fiji-chat\/$/,
+    );
+    assert.equal(lines[1], "--update update");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("fiji-mcp update falls back to edit-update-site when add-update-site reports site was already added", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fiji-mcp-upd-added-"));
+  try {
+    const dbXml = [
+      "<pluginRecords>",
+      "  <update-site name=\"Fiji-chat\" url=\"https://example.invalid/old-mirror/\" timestamp=\"0\"/>",
+      "</pluginRecords>",
+    ].join("\n");
+    const { fijiDir, spec, logPath } = createFakeFijiForUpdate(tmpDir, {
+      dbXml,
+      failAddWithAlreadyAdded: true,
+    });
+
+    const cfg = parseConfig(["update", "--fiji-dir", fijiDir]);
+    const result = await ensureFijiProvisioned(cfg, { platformSpec: spec, logger: silentLogger });
+    assert.equal(result.kind, "user_existing");
+
+    const lines = fs.readFileSync(logPath, "utf8").trim().split(/\r?\n/).map((l) => l.trim());
+    assert.deepEqual(lines, [
+      "--update add-update-site Fiji-chat https://sites.imagej.net/Fiji-chat/",
+      "--update edit-update-site Fiji-chat https://sites.imagej.net/Fiji-chat/",
+      "--update update",
+    ]);
+  } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
