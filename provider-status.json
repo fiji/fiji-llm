@@ -124,6 +124,9 @@
             "lifecycle": "unknown"
           },
           "gemini-nano-banana-2.1": {
+            "lifecycle": "stable"
+          },
+          "gemini-nano-banana-3": {
             "lifecycle": "unknown"
           },
           "gemini-omni-1.2-flash": {
@@ -151,7 +154,7 @@
             "lifecycle": "unknown"
           },
           "lyria-realtime-exp": {
-            "lifecycle": "unknown"
+            "lifecycle": "shut-down"
           }
         }
       },
@@ -305,15 +308,22 @@
             "lifecycle": "unknown"
           }
         }
-      }
+      },
+      "changes": [
+        "models.gemini-nano-banana-2.1.lifecycle changed from \"unknown\" to \"stable\"",
+        "models.gemini-nano-banana-3 added: {\"lifecycle\":\"unknown\"}",
+        "models.lyria-realtime-exp.lifecycle changed from \"unknown\" to \"shut-down\""
+      ],
+      "changed_since_previous": true,
+      "models_review_required": true
     },
     "api_key": {
       "url": "https://aistudio.google.com/api-keys",
       "status": 200,
-      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS-2128444981:1796396036183237"
+      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS-1674006331:1796754778713238"
     },
     "models_documentation_last_modified": "2026-12-03",
-    "health": "healthy"
+    "health": "review_required"
   },
   "ChatGPT": {
     "models_documentation": {
@@ -435,7 +445,9 @@
     "models_documentation_last_modified": "2026-11-09",
     "health": "healthy"
   },
-  "checked_at": "2026-12-04T14:53:57.535930879Z",
-  "status": "healthy",
-  "failures": []
+  "checked_at": "2026-12-08T18:33:00.286465182Z",
+  "status": "review_required",
+  "failures": [
+    "Gemini models documentation changed:\n- models.gemini-nano-banana-2.1.lifecycle changed from \"unknown\" to \"stable\"\n- models.gemini-nano-banana-3 added: {\"lifecycle\":\"unknown\"}\n- models.lyria-realtime-exp.lifecycle changed from \"unknown\" to \"shut-down\"\nReview the extracted facts and update getModelsDocumentationLastModified()"
+  ]
 }
