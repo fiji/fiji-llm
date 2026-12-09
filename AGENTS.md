@@ -22,7 +22,17 @@ architecture.
 
 ## Compatibility
 - Do not preserve backward compatibility unless the task explicitly requests it.
-- When changing an API or agent-facing tool contract, update affected Javadoc, guides, skills, and `.md` docs in the same change.
+
+## Documentation and Diagrams
+- Keep `README.md`, `doc/TECHNICAL_SUMMARY.md`, `doc/GUIDANCE_ARCHITECTURE.md`, `doc/INTEGRATION_TESTS.md`, Javadoc, `AgentGuide` plugins, `.github/` skills, and `doc/images/*.svg` in sync in the same change when modifying:
+  - public APIs, agent-facing tool contracts, or `ToolScope` rules
+  - core internal wiring, credential storage, or transport endpoints (such as `DefaultAssistantService`, `APIKeyService`, `DefaultMCPService`, or `fiji-mcp`)
+  - added or removed dependencies in `pom.xml`
+  - SciJava `@Plugin` extension points or provider families
+  - product branding (`Fiji AI Connect`, `Fiji Chat`, `Fiji MCP`, `fiji-llm`)
+- Keep `pom.xml` as the single source of truth for dependency versions. Do not duplicate pinned versions or exact tool/guide counts inside prose or SVG diagrams.
+- Author repository diagrams in `doc/images/` as self-contained plain-text SVGs (inline styles, system fonts, inline icons, explicit light background card for GitHub light and dark themes) or inline Mermaid in Markdown. Do not commit binary PNG exports generated for slide decks.
+- Automated enforcement: `DocumentationSyncTest` (`mvn test`) verifies SVG XML validity and GitHub CSP safety under `doc/images/`, local Markdown image targets in `README.md` and `doc/`, and `doc/TECHNICAL_SUMMARY.md` provider, tool, extension-point, UI command, and `pom.xml` dependency references. After editing an SVG, also render it to PNG (for example with headless Chrome or Edge) and visually inspect the image for clipping, overlaps, and contrast.
 
 ## Validation
 - This code is meant to run in a live Fiji app and interact with arbitrary LLMs.
