@@ -5,14 +5,16 @@
 The `fiji-llm` repository contains the implementation of Fiji AI Connect, Fiji's extensible framework for AI-assisted image analysis. It provides Fiji Chat, the integrated user interface, and Fiji MCP, which exposes agentic tools to external AI assistants.
 
 - **Language**: Java 17+
-- **Build**: Maven, parent POM `org.scijava:pom-scijava:43.0.0`
+- **Build**: Maven, parent POM `org.scijava:pom-scijava` (see [`pom.xml`](../pom.xml) for pinned dependency versions)
 - **License**: BSD-2-Clause
+
+For the user-facing overview diagram, see [fiji-ai-connect-overview.svg](images/fiji-ai-connect-overview.svg).
 
 ---
 
 ## Guidance and Knowledge
 
-The planned shared guidance architecture defines how Fiji-specific knowledge
+The shared guidance architecture defines how Fiji-specific knowledge
 is made available to the integrated chatbot and external MCP clients without
 loading the full documentation corpus into every request. A compact baseline
 is used by both routes, while detailed guidance is retrieved on demand through
@@ -33,7 +35,7 @@ add topic keywords without extending the enum.
 
 ### Abstraction Layer
 
-**LangChain4j** (`1.13.1`) is the sole LLM integration framework. It provides:
+**LangChain4j** is the sole LLM integration framework. It provides:
 - `ChatModel` / `StreamingChatModel` interfaces per provider
 - `AiServices` builder for wiring models, memory, and tools into a typed assistant
 - `TokenWindowChatMemory` for sliding-window context management
@@ -51,7 +53,7 @@ integrated chat applies when constructing assistant requests.
 | `AnthropicProvider` | `langchain4j-anthropic` | Cloud |
 | `GeminiProvider` | `langchain4j-google-ai-gemini` | Cloud |
 | `OllamaProvider` | `langchain4j-ollama` | Local |
-| `Gemma4Provider*`, `GlimmerProviderIQ2` | Ollama (managed subprocess) | Local |
+| `Gemma4Provider`, `GlimmerProviderIQ2` | Ollama (managed subprocess) | Local |
 
 Ollama providers optionally manage the Ollama process lifecycle via `OllamaProcessManager`. `AbstractCuratedModelProvider` centralizes curated model aliases, local-model discovery, and remote-model validation for discoverable provider plugins.
 
@@ -75,7 +77,7 @@ alone do not create a commit.
 
 Model preparation is asynchronous. `LLMProvider.prepare()` completes with an optional user-facing message while preparation failures complete exceptionally. Ollama uses `/api/ps` after preparation to compare `size_vram` with `size`; partial GPU residency produces a performance warning in the chat UI.
 
-Cloud providers extend `AbstractLLMProvider`, which retrieves API keys from `APIKeyService` (stored via SciJava `PrefService`).
+Cloud providers extend `AbstractHostedProvider`, a subclass of `AbstractLLMProvider`. They retrieve API keys from `APIKeyService`, which stores credentials in a password-protected KeePass KDBX vault at `.fiji-llm/api-keys.kdbx` and migrates legacy SciJava `PrefService` entries on first unlock.
 
 Both `AbstractLLMProvider` and `AbstractOllamaProvider` attach a `ChatModelLogger` (a LangChain4j `ChatModelListener`) to every model they create. At SciJava debug level it logs a summary of each API call: message and tool counts, duration, finish reason, token usage, and requested tool calls. At trace level it also logs the thinking and response text. `DefaultAiToolService` logs each tool call and result from the `beforeToolExecution` and `onToolExecuted` hooks the same way. Ollama models set `returnThinking(true)`, so thinking text is parsed when the server reports it separately.
 
@@ -88,12 +90,14 @@ Providers configured and tested by the Fiji developers return true from `LLMProv
 `DefaultAssistantService.createAssistant()` wires together a typed assistant using LangChain4j's `AiServices` builder:
 
 ```
-AiServices.builder(FijiAssistant.class)
-  .chatModel(provider.createChatModel(modelName))
+AiServices.builder(assistantInterface)
   .streamingChatModel(provider.createStreamingChatModel(modelName))
-  .toolProvider(mcpService.getToolProvider())
-  .chatMemory(chatMemory)
-  .chatRequestTransformer(...)  // injects default parameters (temp, penalties)
+  .tools(aiToolService.getToolsWithExecutors())
+  .toolExecutionErrorHandler(aiToolService::handleExecutionError)
+  .toolArgumentsErrorHandler(aiToolService::handleArgumentError)
+  .chatModel(provider.createChatModel(modelName))
+  .chatRequestTransformer(...)  // default parameters and image tool result normalization
+  .chatMemory(chatMemory)       // when non-null
   .build()
 ```
 
@@ -126,6 +130,7 @@ Built-in tools include:
 - **`ImageJMacroToolPlugin`** — macro recorder integration, macro function discovery
 - **`CommandUseToolPlugin`** — ImageJ command discovery and execution with a lightweight before/after environment report and dialog-aware run status
 - **`ScriptEditorToolPlugin`** — script editor interaction
+- **`GuidanceToolPlugin`** — catalog listing and bounded reads of curated `AgentGuide` plugins (`fiji_guide_list`, `fiji_guide_read`)
 - **`ImageToolPlugin`** — open image listing, metadata, and rendered image content
 - **`ResultsTableToolPlugin`** — read-only Results Table inspection
 - **`RoiManagerToolPlugin`** — ROI Manager inspection and explicit ROI selection
@@ -210,7 +215,7 @@ optional `active_only` (`false` to include inactive sites) and case-insensitive
 
 ### MCP (Model Context Protocol) Bridge
 
-`DefaultMCPService` runs an **embedded Jetty HTTP server** (default port 9090) that exposes `AiToolPlugin` tools as a Streamable HTTP MCP server using `io.modelcontextprotocol.sdk` (`2.1.0`). The SDK checks each tool's input schema against JSON Schema 2020-12 at registration and rejects tool calls whose arguments do not match that schema before the tool runs. `MCPSdkLogFilter` demotes the SDK's routine handshake, client-disconnect, keep-alive, and argument-validation messages to DEBUG; set `io.modelcontextprotocol` to DEBUG in logback to see them. External MCP clients (such as Claude Desktop, VS Code, or `fiji-mcp`) connect over localhost HTTP, while the integrated chat window invokes `AiToolService` directly without looping back over HTTP. The MCP bridge preserves text and base64-backed image tool results as MCP content blocks; `fiji_image_view` returns a display-faithful PNG plus structured render metadata for Fiji display adjustments, visible ROI, and overlay state, while `fiji_image_preview` returns minimal image-only PNG content.
+`DefaultMCPService` runs an **embedded Jetty HTTP server** (default port 9090) that exposes `AiToolPlugin` tools as a Streamable HTTP MCP server using `io.modelcontextprotocol.sdk`. The SDK checks each tool's input schema against JSON Schema 2020-12 at registration and rejects tool calls whose arguments do not match that schema before the tool runs. `MCPSdkLogFilter` demotes the SDK's routine handshake, client-disconnect, keep-alive, and argument-validation messages to DEBUG; set `io.modelcontextprotocol` to DEBUG in logback to see them. External MCP clients (such as Claude Desktop, VS Code, or `fiji-mcp`) connect over localhost HTTP, while the integrated chat window invokes `AiToolService` directly without looping back over HTTP. The MCP bridge preserves text and base64-backed image tool results as MCP content blocks; `fiji_image_view` returns a display-faithful PNG plus structured render metadata for Fiji display adjustments, visible ROI, and overlay state, while `fiji_image_preview` returns minimal image-only PNG content.
 
 MCP registration excludes tools with the `CHAT` scope. Those tools remain available to the integrated assistant through `AiToolService` but are not exposed to external clients.
 
@@ -269,6 +274,8 @@ many channels reads one plane per channel.
 |---|---|
 | New LLM provider | Implement `LLMProvider`, add `@Plugin(type = LLMProvider.class)` |
 | New tool | Implement `AiToolPlugin`, add `@Plugin(type = AiToolPlugin.class)` |
+| New guidance document | Implement `AgentGuide`, add `@Plugin(type = AgentGuide.class)` |
+| New context supplier | Implement `ContextItemSupplier`, add `@Plugin(type = ContextItemSupplier.class)` |
 | New context type | Implement `ContextItem` |
 | New conversation serialization format | Implement `SerializedConversation` |
 
@@ -283,7 +290,7 @@ Swing-based UI integrated into Fiji as SciJava `Command` plugins:
 - **`Manage_Keys`** — API key management dialog
 - **`Manage_MCP`** — MCP server status and configuration
 
-Markdown responses are rendered in the chat UI via **flexmark** (`0.64.8`).
+Markdown responses are rendered in the chat UI via **flexmark**.
 
 While a response streams, `ChatMessagePanel` shows a `ThinkingIndicator` (animated status line with elapsed time and the running tool) and an `ActivityLog` (collapsible record of streamed thinking and tool calls, fed by the `TokenStream` thinking and tool hooks in `FijiAssistantChat`). The resulting `ActivityRecord` is saved with the conversation (see below).
 
@@ -291,15 +298,17 @@ While a response streams, `ChatMessagePanel` shows a `ThinkingIndicator` (animat
 
 ## Key Dependencies Summary
 
-| Library | Version | Role |
-|---|---|---|
-| `langchain4j` | 1.21.0 | LLM abstraction, tool use, memory, streaming |
-| `io.modelcontextprotocol.sdk:mcp` | 2.1.0 | MCP server implementation |
-| `langchain4j-mcp` | 1.13.1-beta23 | MCP client + `McpToolProvider` |
-| `scijava-common` | (pom-scijava) | Plugin system, services, DI |
-| `imagej-legacy` | (pom-scijava) | ImageJ1 macro/command interop |
-| `ij`, `imglib2-ij` | (pom-scijava) | ImageJ1 image access; lazy `ImgPlus` views of `ImagePlus` |
-| `jsoup` | 1.21.2 | HTML parsing |
-| `jackson` (2 + 3) | 2.19.2 / 3.0.3 | JSON serialization |
-| `jetty-server` | 11.0.20 | Embedded MCP HTTP server |
-| `flexmark` | 0.64.8 | Markdown rendering |
+See [`pom.xml`](../pom.xml) as the single source of truth for pinned dependency versions.
+
+| Library | Role |
+|---|---|
+| `langchain4j` | LLM abstraction, tool use, memory, streaming |
+| `io.modelcontextprotocol.sdk:mcp` | MCP server implementation |
+| `scijava-common` | Plugin system, services, DI |
+| `imagej-legacy` | ImageJ1 macro/command interop |
+| `ij`, `imglib2-ij` | ImageJ1 image access; lazy `ImgPlus` views of `ImagePlus` |
+| `KeePassJava2.kdbx.database` | Password-protected KDBX vault for provider API keys |
+| `jsoup` | HTML parsing |
+| `jackson-core`, `jackson-databind` (Jackson 2 and 3) | JSON serialization |
+| `jetty-server` | Embedded MCP HTTP server |
+| `flexmark` | Markdown rendering |

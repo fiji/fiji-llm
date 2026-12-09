@@ -56,6 +56,27 @@ The initial guidance system will not:
 Every candidate piece of information should be classified into one of four
 layers.
 
+> **Status note:** The guidance architecture is actively evolving. Update this
+> diagram whenever the knowledge layers, retrieval tools, or delivery paths
+> change.
+
+```mermaid
+flowchart TD
+    Chat["Fiji Chat (in-app)"]
+    MCP["Fiji MCP (local server)"]
+    Skills["Client adapters (.github/skills and agents)"]
+    Guides["Shared Fiji guidance (AgentGuide plugins)"]
+    Live["Live Fiji state (AiToolPlugin tools)"]
+    External["External references (planned links)"]
+
+    Chat -->|"fiji_guide_list / read"| Guides
+    Chat -->|"inspect state and run"| Live
+    MCP -->|"fiji_guide_list / read"| Guides
+    MCP -->|"inspect state and run"| Live
+    Skills -.->|"client instructions"| MCP
+    Guides -.->|"curated links"| External
+```
+
 ### Shared Fiji guidance
 
 This layer contains reusable, Fiji-specific knowledge that affects how an

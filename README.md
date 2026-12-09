@@ -8,7 +8,7 @@ The `fiji-llm` repository contains the implementation of Fiji AI Connect.
 
 ## Overview
 
-![Parallel Fiji Chat and Fiji MCP paths for AI-assisted workflows in Fiji](doc/images/fiji-llm-user-perspective.png)
+![Overview of Fiji AI Connect showing AI models, Fiji Chat, Fiji MCP, AI clients, Agent Tools, Domain Knowledge, and Fiji](doc/images/fiji-ai-connect-overview.svg)
 
 Fiji AI Connect lets you use Fiji through natural language with the AI model that fits your needs.
 
@@ -359,9 +359,9 @@ Related human-facing evaluation material:
 - [Guidance Evaluation](doc/GUIDANCE_EVALUATION.md) for structured guidance
   retrieval and workflow evaluation.
 
-Keep the integration test document, technical summary, README, and relevant VS
-Code agent files in sync when public tools or APIs are added, removed, renamed,
-or behavior changes.
+Keep the integration test document, technical summary, README, diagrams in
+`doc/images/*.svg`, and relevant client agent files in sync when public tools,
+APIs, core dependencies, or architecture change.
 
 ### [ChatbotService](src/main/java/sc/fiji/llm/ui/ChatbotService.java)
 
