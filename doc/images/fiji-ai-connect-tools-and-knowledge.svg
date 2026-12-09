@@ -1,0 +1,206 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="title desc">
+  <title id="title">Fiji AI Connect: Agent Tools, Domain Knowledge, and Safeguards</title>
+  <desc id="desc">Zoom-in diagram of the extensible SciJava plugin core inside Fiji AI Connect. Agent Tools (AiToolPlugin) defines what the agent can do in Fiji across GUI and Dialogs, Images and Data, Scripts and Macros, and Commands. Domain Knowledge (AgentGuide) informs tool use with Fiji Guides available now and expanding Bioimage Best Practices. Both pillars sit above Safeguards covering Pixel Privacy Opt-In, Scoped Fail-Safe Actions, and Dialog-Safe Tracked Runs.</desc>
+  <defs>
+    <style>
+      .font { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+      .product-title { font-size: 48px; font-weight: 700; fill: #1f242b; letter-spacing: -0.8px; }
+      .product-sub { font-size: 25px; font-weight: 600; fill: #2f4744; letter-spacing: -0.2px; }
+      .pillar-title { font-size: 29px; font-weight: 700; letter-spacing: -0.3px; }
+      .pillar-sub { font-size: 18px; font-weight: 600; }
+      .plugin-pill { font-size: 18px; font-weight: 700; }
+      .tile-title-tool { font-size: 22.5px; font-weight: 700; fill: #0e3a33; letter-spacing: -0.2px; }
+      .tile-title-know { font-size: 22.5px; font-weight: 700; fill: #0b4958; letter-spacing: -0.2px; }
+      .tile-body-tool { font-size: 18px; font-weight: 500; fill: #23403c; }
+      .tile-body-know { font-size: 18px; font-weight: 500; fill: #21424d; }
+      .status-pill { font-size: 15px; font-weight: 700; fill: #0b4958; }
+      .connector-label { font-size: 19px; font-weight: 700; fill: #0b4958; }
+      .guard-head { font-size: 25px; font-weight: 700; fill: #173a36; letter-spacing: -0.2px; }
+      .guard-title { font-size: 20.5px; font-weight: 700; fill: #163834; letter-spacing: -0.1px; }
+      .guard-body { font-size: 17.5px; font-weight: 500; fill: #2b4542; }
+      .guard-code { font-size: 16.5px; font-weight: 600; fill: #14453e; }
+    </style>
+
+    <!-- userSpaceOnUse keeps arrowhead size fixed regardless of stroke-width -->
+    <marker id="arrowKnow" viewBox="0 0 23 21" refX="13.5" refY="10.5" markerWidth="23" markerHeight="21" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 1 1.6 L 22 10.5 L 1 19.4 Z" fill="#0e6478"/>
+    </marker>
+  </defs>
+
+  <!-- Explicit white rounded card ensures contrast on GitHub light and dark themes -->
+  <rect x="0" y="0" width="1600" height="900" rx="24" fill="#ffffff"/>
+
+  <g id="fiji-ai-connect-frame">
+    <rect x="56" y="32" width="1488" height="836" rx="30" fill="#f5f3ea" stroke="#d8d1be" stroke-width="2"/>
+    <text x="800" y="96" text-anchor="middle" class="font product-title">Fiji AI Connect</text>
+    <text x="800" y="136" text-anchor="middle" class="font product-sub">Extensible SciJava plugin core for bioimage analysis agents</text>
+  </g>
+
+  <g id="agent-tools-card">
+    <rect x="90" y="170" width="696" height="474" rx="20" fill="#f3faf8"/>
+    <path d="M 90 190 Q 90 170 110 170 L 766 170 Q 786 170 786 190 L 786 268 L 90 268 Z" fill="#d4ece3"/>
+    <line x1="90" y1="268" x2="786" y2="268" stroke="#a6d1c5" stroke-width="1.5"/>
+    <rect x="90" y="170" width="696" height="474" rx="20" fill="none" stroke="#0f6e5e" stroke-width="3.2"/>
+
+    <text x="116" y="214" class="font pillar-title" fill="#094a3f">Agent Tools</text>
+    <text x="116" y="244" class="font pillar-sub" fill="#1d5e54">What the agent can do in Fiji</text>
+
+    <rect x="494" y="196" width="268" height="46" rx="23" fill="#ffffff" stroke="#4b9688" stroke-width="1.8"/>
+    <text x="628" y="225" text-anchor="middle" class="mono plugin-pill" fill="#094a3f">@Plugin(AiToolPlugin)</text>
+
+    <g id="tool-gui-dialogs">
+      <rect x="114" y="292" width="316" height="154" rx="14" fill="#ffffff" stroke="#b6dcd2" stroke-width="1.6"/>
+      <rect x="134" y="312" width="48" height="48" rx="12" fill="#e3f3ed"/>
+      <g transform="translate(142.4, 320.4) scale(1.3)" fill="none" stroke="#0f6e5e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+        <line x1="3" y1="9" x2="21" y2="9"/>
+        <circle cx="6.5" cy="6.5" r="0.7" fill="#0f6e5e" stroke="none"/>
+        <circle cx="9.2" cy="6.5" r="0.7" fill="#0f6e5e" stroke="none"/>
+        <polygon points="11 12 17.5 14.8 14.5 15.8 13.5 18.8"/>
+      </g>
+      <text x="196" y="344" class="font tile-title-tool">GUI &amp; Dialogs</text>
+      <text x="134" y="396" class="font tile-body-tool">Inspect and interact with</text>
+      <text x="134" y="424" class="font tile-body-tool">Fiji windows and dialogs</text>
+    </g>
+
+    <g id="tool-images-data">
+      <rect x="446" y="292" width="316" height="154" rx="14" fill="#ffffff" stroke="#b6dcd2" stroke-width="1.6"/>
+      <rect x="466" y="312" width="48" height="48" rx="12" fill="#e3f3ed"/>
+      <g transform="translate(474.4, 320.4) scale(1.3)" fill="none" stroke="#0f6e5e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+        <circle cx="8.5" cy="9.5" r="1.5"/>
+        <path d="M 21 15.5 L 16 10.5 L 7 19.5"/>
+      </g>
+      <text x="528" y="344" class="font tile-title-tool">Images &amp; Data</text>
+      <text x="466" y="396" class="font tile-body-tool">View open images, ROIs,</text>
+      <text x="466" y="424" class="font tile-body-tool">and Results tables</text>
+    </g>
+
+    <g id="tool-scripts-macros">
+      <rect x="114" y="466" width="316" height="154" rx="14" fill="#ffffff" stroke="#b6dcd2" stroke-width="1.6"/>
+      <rect x="134" y="486" width="48" height="48" rx="12" fill="#e3f3ed"/>
+      <g transform="translate(142.4, 494.4) scale(1.3)" fill="none" stroke="#0f6e5e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="8 7 3 12 8 17"/>
+        <polyline points="16 7 21 12 16 17"/>
+        <line x1="14" y1="5" x2="10" y2="19"/>
+      </g>
+      <text x="196" y="518" class="font tile-title-tool">Scripts &amp; Macros</text>
+      <text x="134" y="570" class="font tile-body-tool">Edit and run in Script Editor</text>
+      <text x="134" y="598" class="font tile-body-tool">or record with Macro Recorder</text>
+    </g>
+
+    <g id="tool-commands">
+      <rect x="446" y="466" width="316" height="154" rx="14" fill="#ffffff" stroke="#b6dcd2" stroke-width="1.6"/>
+      <rect x="466" y="486" width="48" height="48" rx="12" fill="#e3f3ed"/>
+      <g transform="translate(474.4, 494.4) scale(1.3)" fill="none" stroke="#0f6e5e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+        <polyline points="7.5 10 10.5 12.5 7.5 15"/>
+        <line x1="13" y1="15" x2="16.5" y2="15"/>
+      </g>
+      <text x="528" y="518" class="font tile-title-tool">Commands</text>
+      <text x="466" y="570" class="font tile-body-tool">Search and run any</text>
+      <text x="466" y="598" class="font tile-body-tool">installed ImageJ command</text>
+    </g>
+  </g>
+
+  <g id="domain-knowledge-card">
+    <rect x="924" y="170" width="586" height="474" rx="20" fill="#f3f8fa"/>
+    <path d="M 924 190 Q 924 170 944 170 L 1490 170 Q 1510 170 1510 190 L 1510 268 L 924 268 Z" fill="#d3e8f0"/>
+    <line x1="924" y1="268" x2="1510" y2="268" stroke="#a7cbd6" stroke-width="1.5"/>
+    <rect x="924" y="170" width="586" height="474" rx="20" fill="none" stroke="#0e6478" stroke-width="3.2"/>
+
+    <text x="950" y="214" class="font pillar-title" fill="#0b4958">Domain Knowledge</text>
+    <text x="950" y="244" class="font pillar-sub" fill="#1d5a6a">How and when to apply tools</text>
+
+    <rect x="1244" y="196" width="242" height="46" rx="23" fill="#ffffff" stroke="#4f8fa3" stroke-width="1.8"/>
+    <text x="1365" y="225" text-anchor="middle" class="mono plugin-pill" fill="#0b4958">@Plugin(AgentGuide)</text>
+
+    <g id="knowledge-fiji-guides">
+      <rect x="948" y="292" width="538" height="154" rx="14" fill="#ffffff" stroke="#b5d4df" stroke-width="1.6"/>
+      <rect x="968" y="312" width="48" height="48" rx="12" fill="#e2f1f6"/>
+      <g transform="translate(976.4, 319.8) scale(1.3)" fill="none" stroke="#0e6478" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 3 6.5 C 6 5.2 9.5 5.5 12 7.5 C 14.5 5.5 18 5.2 21 6.5 V 18.5 C 18 17.2 14.5 17.5 12 19.5 C 9.5 17.5 6 17.2 3 18.5 Z"/>
+        <line x1="12" y1="7.5" x2="12" y2="19.5"/>
+      </g>
+      <text x="1030" y="344" class="font tile-title-know">Fiji Guides</text>
+      <rect x="1328" y="320" width="138" height="32" rx="16" fill="#dff0f6" stroke="#6da7b8" stroke-width="1.4"/>
+      <text x="1397" y="341" text-anchor="middle" class="font status-pill">Available now</text>
+      <text x="968" y="396" class="font tile-body-know">Task-specific know-how loaded on demand</text>
+      <text x="968" y="424" class="font tile-body-know">to ground the agent in the live Fiji environment</text>
+    </g>
+
+    <g id="knowledge-best-practices">
+      <rect x="948" y="466" width="538" height="154" rx="14" fill="#fafdff" stroke="#5b99ab" stroke-width="1.8" stroke-dasharray="7 5"/>
+      <rect x="968" y="486" width="48" height="48" rx="12" fill="#e2f1f6"/>
+      <g transform="translate(976.4, 494.4) scale(1.3)" fill="none" stroke="#0e6478" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 6.5 4 H 14.2 L 18.2 8 V 19 A 1 1 0 0 1 17.2 20 H 6.8 A 1 1 0 0 1 5.8 19 V 5 A 1 1 0 0 1 6.8 4 Z"/>
+        <polyline points="14 4 14 8.2 18.2 8.2"/>
+        <polyline points="8.8 14.2 11.1 16.4 15.4 11.8"/>
+      </g>
+      <text x="1030" y="518" class="font tile-title-know">Bioimage Best Practices</text>
+      <rect x="1354" y="494" width="112" height="32" rx="16" fill="#edf6fa" stroke="#4b8ea0" stroke-width="1.4" stroke-dasharray="5 3"/>
+      <text x="1410" y="515" text-anchor="middle" class="font status-pill">Expanding</text>
+      <text x="968" y="570" class="font tile-body-know">Trusted scientific image analysis resources</text>
+      <text x="968" y="598" class="font tile-body-know">so agents produce valid, reproducible results</text>
+    </g>
+  </g>
+
+  <g id="informs-connector">
+    <text x="855" y="435" text-anchor="middle" class="font connector-label">informs</text>
+    <line x1="906" y1="456" x2="812.5" y2="456" stroke="#0e6478" stroke-width="6" marker-end="url(#arrowKnow)"/>
+  </g>
+
+  <g id="safeguards-bar">
+    <rect x="90" y="676" width="1420" height="160" rx="18" fill="#ffffff"/>
+    <path d="M 108 676 L 280 676 L 280 836 L 108 836 Q 90 836 90 818 L 90 694 Q 90 676 108 676 Z" fill="#e3efed"/>
+    <line x1="280" y1="676" x2="280" y2="836" stroke="#b9d0cd" stroke-width="1.5"/>
+    <rect x="90" y="676" width="1420" height="160" rx="18" fill="none" stroke="#3a5f5b" stroke-width="2.8"/>
+
+    <g transform="translate(159.2, 704) scale(2.15)" fill="none" stroke="#173a36" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 12 3 L 19 6 V 11.5 C 19 16.2 15.9 19.8 12 21 C 8.1 19.8 5 16.2 5 11.5 V 6 Z"/>
+      <polyline points="9 12 11.2 14.2 15.2 9.8"/>
+    </g>
+    <text x="185" y="798" text-anchor="middle" class="font guard-head">Safeguards</text>
+
+    <g id="safeguard-pixel-privacy">
+      <rect x="306" y="700" width="42" height="42" rx="10" fill="#e8f4f1"/>
+      <g transform="translate(313.2, 707.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="11" width="14" height="9.5" rx="2"/>
+        <path d="M 8 11 V 8 A 4 4 0 0 1 16 8 V 11"/>
+      </g>
+      <text x="360" y="728" class="font guard-title">Pixel Privacy Opt-In</text>
+      <text x="306" y="776" class="font guard-body">Pixels stay off cloud models unless enabled.</text>
+      <text x="306" y="803" class="font guard-body">Local models run offline.</text>
+    </g>
+
+    <line x1="690" y1="702" x2="690" y2="810" stroke="#d5e3e1" stroke-width="1.5"/>
+
+    <g id="safeguard-scoped-calls">
+      <rect x="716" y="700" width="42" height="42" rx="10" fill="#e8f4f1"/>
+      <g transform="translate(723.2, 707.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="8" x2="20" y2="8"/>
+        <circle cx="9.5" cy="8" r="2.3" fill="#e8f4f1"/>
+        <line x1="4" y1="16" x2="20" y2="16"/>
+        <circle cx="15" cy="16" r="2.3" fill="#e8f4f1"/>
+      </g>
+      <text x="770" y="728" class="font guard-title">Scoped, Fail-Safe Actions</text>
+      <text x="716" y="776" class="font guard-body"><tspan class="mono guard-code">ToolScope</tspan> keeps chat-only tools off MCP.</text>
+      <text x="716" y="803" class="font guard-body">UI tools block passwords and ambiguous calls.</text>
+    </g>
+
+    <line x1="1100" y1="702" x2="1100" y2="810" stroke="#d5e3e1" stroke-width="1.5"/>
+
+    <g id="safeguard-dialog-safe">
+      <rect x="1126" y="700" width="42" height="42" rx="10" fill="#e8f4f1"/>
+      <g transform="translate(1133.2, 707.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="8.5"/>
+        <line x1="9.6" y1="8.8" x2="9.6" y2="15.2"/>
+        <line x1="14.4" y1="8.8" x2="14.4" y2="15.2"/>
+      </g>
+      <text x="1180" y="728" class="font guard-title">Dialog-Safe, Tracked Runs</text>
+      <text x="1126" y="776" class="font guard-body">Pauses for modal and save dialogs.</text>
+      <text x="1126" y="803" class="font guard-body">Reports before and after state changes.</text>
+    </g>
+  </g>
+</svg>

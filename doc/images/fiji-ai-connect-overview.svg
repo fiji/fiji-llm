@@ -151,26 +151,29 @@
       <line x1="14" y1="5" x2="10" y2="19"/>
     </g>
     <text x="488" y="616" text-anchor="middle" class="font col-label">Scripts &amp;</text>
-    <text x="488" y="640" text-anchor="middle" class="font col-label">Macros</text>
+    <text x="488" y="640" text-anchor="middle" class="font col-label">Commands</text>
 
     <line x1="566" y1="532" x2="566" y2="642" stroke="#c3e0d6" stroke-width="1.4"/>
 
     <g transform="translate(615.8, 532) scale(2.35)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3" y="4" width="18" height="16" rx="2.5"/>
-      <polyline points="7.5 10 10.5 12.5 7.5 15"/>
-      <line x1="13" y1="15" x2="16.5" y2="15"/>
+      <circle cx="8.5" cy="9.5" r="1.5"/>
+      <path d="M 21 15.5 L 16 10.5 L 7 19.5"/>
     </g>
-    <text x="644" y="628" text-anchor="middle" class="font col-label">Commands</text>
+    <text x="644" y="616" text-anchor="middle" class="font col-label">Images &amp;</text>
+    <text x="644" y="640" text-anchor="middle" class="font col-label">Data</text>
 
     <line x1="722" y1="532" x2="722" y2="642" stroke="#c3e0d6" stroke-width="1.4"/>
 
     <g transform="translate(771.8, 532) scale(2.35)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3" y="4" width="18" height="16" rx="2.5"/>
-      <circle cx="8.5" cy="9.5" r="1.5"/>
-      <path d="M 21 15.5 L 16 10.5 L 7 19.5"/>
+      <line x1="3" y1="9" x2="21" y2="9"/>
+      <circle cx="6.5" cy="6.5" r="0.7" fill="#0f6e5e" stroke="none"/>
+      <circle cx="9.2" cy="6.5" r="0.7" fill="#0f6e5e" stroke="none"/>
+      <polygon points="11 12 17.5 14.8 14.5 15.8 13.5 18.8"/>
     </g>
-    <text x="800" y="616" text-anchor="middle" class="font col-label">Images &amp;</text>
-    <text x="800" y="640" text-anchor="middle" class="font col-label">Data</text>
+    <text x="800" y="616" text-anchor="middle" class="font col-label">User</text>
+    <text x="800" y="640" text-anchor="middle" class="font col-label">Interface</text>
 
     <g transform="translate(927.8, 530.8) scale(2.35)" fill="none" stroke="#0e6478" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
       <path d="M 3 6.5 C 6 5.2 9.5 5.5 12 7.5 C 14.5 5.5 18 5.2 21 6.5 V 18.5 C 18 17.2 14.5 17.5 12 19.5 C 9.5 17.5 6 17.2 3 18.5 Z"/>

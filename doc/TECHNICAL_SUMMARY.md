@@ -83,7 +83,7 @@ Both `AbstractLLMProvider` and `AbstractOllamaProvider` attach a `ChatModelLogge
 
 Providers report model image-input support through `LLMProvider.VisionSupport`. Hosted providers maintain this classification for their fixed model lists. Ollama queries `/api/show` after preparing a model and caches the reported capabilities; unavailable capability metadata is represented as `UNKNOWN`.
 
-Providers configured and tested by the Fiji developers return true from `LLMProvider.isCurated()`. The Fiji Chat service chooser marks them with a leading `*` in its labels only; provider names, which key lookups and saved preferences, carry no marker.
+Providers expose at-a-glance selection metadata for `Fiji_Chat`. Hosted providers extending `AbstractHostedProvider` report standard token pricing via `LLMProvider.ModelCost`, which `Fiji_Chat` renders as a three-segment Relative API Cost meter. Curated local providers extending `AbstractCuratedModelProvider` (`Gemma4Provider` and `GlimmerProviderIQ2`) pull quantized Hugging Face GGUF models through Ollama, map them to size aliases such as `XS`, `S`, `M`, and `L`, and report memory demand via `LLMProvider.ModelDemand` for a three-segment Relative Local Demand meter alongside plain-language cloud versus local privacy notices.
 
 ### Assistant Construction
 
@@ -106,6 +106,8 @@ AiServices.builder(assistantInterface)
 ---
 
 ## Tool Use
+
+![Agent Tools and Domain Knowledge in Fiji AI Connect showing extensible SciJava plugins and safeguards](images/fiji-ai-connect-tools-and-knowledge.svg)
 
 ### AiToolPlugin
 
@@ -221,7 +223,7 @@ MCP registration excludes tools with the `CHAT` scope. Those tools remain availa
 
 `DefaultMCPService` honors per-launch JVM system property and environment variable overrides (`sc.fiji.mcp.launchOnStartup` / `FIJI_MCP_LAUNCH_ON_STARTUP`, `sc.fiji.mcp.port` / `FIJI_MCP_PORT`, `sc.fiji.mcp.portFile` / `FIJI_MCP_PORT_FILE`, and `sc.fiji.mcp.controlToken` / `FIJI_MCP_CONTROL_TOKEN`) in precedence order system property > environment variable > saved `PrefService` preference > default without mutating saved preferences. Port overrides accept `0` or `auto` for an OS-assigned free port; once started, `DefaultMCPService` logs the bound endpoint at `DEBUG` level (`Fiji MCP server listening on http://127.0.0.1:<port>/mcp`) and atomically writes the bound port to `portFile` when configured (deleting it on shutdown). `MCPService.getPortConfig()` and `MCPService.getLaunchOnStartupConfig()` expose typed `ConfigValue<T>` records with their `ConfigSource` so `Manage_MCP` renders overridden settings read-only while leaving saved preferences intact. The loopback Jetty server exposes a read-only `GET /health` readiness endpoint and a token-authenticated `POST /shutdown` endpoint that triggers Fiji's graceful `File > Quit` path (`IJ1Helper.appQuit()` in legacy mode or `AppEventService.quit()`) only when a control token was configured at launch.
 
-The standalone external launcher in [`fiji-mcp/`](../fiji-mcp/README.md) (Node.js/TypeScript, packaged as both `@fiji/fiji-mcp` and a cross-platform `.mcpb` bundle) provisions `Fiji-latest` with the Fiji AI Connect update site (`https://sites.imagej.net/Fiji-chat/`), attaches to an already-running Fiji on a fixed port or spawns a managed one (including `--auto-port` / `--port auto` and the `.mcpb` **Automatically Choose a Free Port** toggle using `FIJI_MCP_PORT=0` and `FIJI_MCP_PORT_FILE`), forwards interactive Fiji tools directly over localhost Streamable HTTP without duplicating schemas, and adds supervisor meta-tools (`fiji_app_status`, `fiji_app_restart` with optional `port` or `auto_port`, `fiji_app_shutdown`, and `fiji_headless_run`).
+The standalone external launcher in [`fiji-mcp/`](../fiji-mcp/README.md) (Node.js/TypeScript, packaged as both `@fiji/fiji-mcp` and a cross-platform `.mcpb` bundle) provisions `Fiji-latest` with the Fiji AI Connect update site (`https://sites.imagej.net/Fiji-chat/`), serves `initialize` and `tools/list` from a JAR-fingerprinted `tools-cache.json` to defer launching Fiji until a tool runs, attaches read-only to an already-running Fiji on a fixed port or spawns a managed one (including `--auto-port` / `--port auto` and the `.mcpb` **Automatically Choose a Free Port** toggle using `FIJI_MCP_PORT=0` and `FIJI_MCP_PORT_FILE`), forwards interactive Fiji tools directly over localhost Streamable HTTP without duplicating schemas, and adds supervisor meta-tools (`fiji_app_status`, `fiji_app_restart` with optional `port` or `auto_port`, `fiji_app_shutdown`, and `fiji_headless_run`).
 
 The MCP server instructions retain only MCP and live-session behavior and
 direct clients to read the shared `onboarding` guidance document for
@@ -240,14 +242,9 @@ onboarding entry point while retaining chat role and context framing.
 `ContextItem` supports merging (multiple items of the same type collapse into one) before being serialized into the user message payload.
 Context items may also provide tooltip text for the chat attachment menu.
 
-Each chat message also carries a `SessionSnapshot`: the current output of `fiji_script_list` and `fiji_image_list` (names and IDs only, at most 20 images with the active one always kept), appended to the text sent to the model. It lets the model know which scripts and images are open without sending their content; the system prompt tells it to read relevant items with tools. Like attached context, the snapshot is neither displayed nor saved with the conversation. The active script falls back to the most recent visible Script Editor tab when no editor focus has been recorded.
+Each chat message also carries a `SessionSnapshot`: the current output of `fiji_script_list` and `fiji_image_list` (names and IDs only, at most 20 images with the active one always kept), appended to the text sent to the model along with optional `PromptRecommendations` for attached context. It lets the model know which scripts and images are open without sending their content; the system prompt tells it to read relevant items with tools. Like attached context, the snapshot is neither displayed nor saved with the conversation. The active script falls back to the most recent visible Script Editor tab when no editor focus has been recorded.
 
-`ImageRenderingService` is the separate transient image payload layer. It copies the
-plane currently shown for an `ImagePlus`, preserving its LUTs, channel ranges,
-composite mode, and channel/slice/frame position, then bounds and encodes it as a
-PNG-backed LangChain4j `ImageContent`. `RenderedImageResult` keeps that payload
-separate from `ImageRenderMetadata`; optional ROI drawing uses the image's
-ImageJ ROI.
+`ImageRenderingService` is the separate transient image payload layer. `DefaultImageRenderingService.isPixelSharingAllowed()` gates pixel and screenshot rendering for hosted models behind an explicit user opt-in preference while allowing local models offline; image metadata remains readable when pixel sharing is disabled. When permitted, the service copies the plane currently shown for an `ImagePlus`, preserving its LUTs, channel ranges, composite mode, and channel/slice/frame position, then bounds and encodes it as a PNG-backed LangChain4j `ImageContent`. `RenderedImageResult` keeps that payload separate from `ImageRenderMetadata`; optional ROI drawing uses the image's ImageJ ROI. `ImageToolResultNormalizer` converts multimodal image tool results for models that do not accept images directly inside tool responses.
 
 Image tools, context suppliers, rendering, and environment snapshots obtain open
 images through `IJ1Helper` via `ImageJ1HelperService`. The service keeps those
@@ -290,9 +287,9 @@ Swing-based UI integrated into Fiji as SciJava `Command` plugins:
 - **`Manage_Keys`** — API key management dialog
 - **`Manage_MCP`** — MCP server status and configuration
 
-Markdown responses are rendered in the chat UI via **flexmark**.
+Markdown responses are rendered in the chat UI via **flexmark**. `FijiAssistantChat` includes clickable starter scientific prompts and an `InteractiveGuide` tour with an inspect-mode overlay explaining each toolbar control.
 
-While a response streams, `ChatMessagePanel` shows a `ThinkingIndicator` (animated status line with elapsed time and the running tool) and an `ActivityLog` (collapsible record of streamed thinking and tool calls, fed by the `TokenStream` thinking and tool hooks in `FijiAssistantChat`). The resulting `ActivityRecord` is saved with the conversation (see below).
+While a response streams, `ChatMessagePanel` shows a `ThinkingIndicator` (animated status line with elapsed time and the running tool) and an `ActivityLog` (collapsible record of streamed thinking and tool calls, fed by the `TokenStream` thinking and tool hooks in `FijiAssistantChat`). The resulting `ActivityRecord` is saved with the conversation (see [Conversation Management](#conversation-management)).
 
 ---
 
