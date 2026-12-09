@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="title desc">
+  <title id="title">Fiji Chat and AI Models: Extensible Plugins for In-App Assistance</title>
+  <desc id="desc">Zoom-in diagram combining extensible AI model connectivity and Fiji Chat. On the top left, AI Model Connectivity (@Plugin(LLMProvider)) connects offline Local Open-Weight Models via Ollama with memory meters and GPU warnings, and hosted Cloud Models with cost meters and an encrypted key vault (APIKeyService). Below it as a separate card running regularly on remote CI, Automated Provider Health (ProviderHealthProbe) monitors hosted docs and key URLs to flag drift and update status badges. Through LangChain4j, AI Model Connectivity powers Fiji Chat (Fiji_Chat) for conversational image analysis on the right, providing Guided Onboarding (InteractiveGuide UI tour, inspect overlay, and starter prompts), Live Context and Vision (@Plugin(ContextItemSupplier) attaching scripts, display-faithful images, and session state), Model-Independent History (ConversationService allowing switching between local and cloud models without losing work), and Shared Tools and Guides (AiToolService, single source for AiToolPlugin and AgentGuide).</desc>
+  <defs>
+    <style>
+      .font { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+      .product-title { font-size: 46px; font-weight: 700; fill: #1f242b; letter-spacing: -0.8px; }
+      .product-sub { font-size: 24px; font-weight: 600; fill: #2c3d52; letter-spacing: -0.2px; }
+      .pillar-title { font-size: 27px; font-weight: 700; letter-spacing: -0.3px; }
+      .pillar-sub { font-size: 17.5px; font-weight: 600; }
+      .ci-title { font-size: 22px; font-weight: 700; fill: #243845; letter-spacing: -0.3px; }
+      .ci-sub { font-size: 15.5px; font-weight: 600; fill: #4a6070; }
+      .header-pill { font-size: 16.5px; font-weight: 700; }
+      .tile-title-model { font-size: 21px; font-weight: 700; fill: #2f3670; letter-spacing: -0.2px; }
+      .tile-title-local { font-size: 21px; font-weight: 700; fill: #134173; letter-spacing: -0.2px; }
+      .tile-title-chat { font-size: 20.5px; font-weight: 700; fill: #134173; letter-spacing: -0.2px; }
+      .tile-title-core { font-size: 20.5px; font-weight: 700; fill: #094a3f; letter-spacing: -0.2px; }
+      .tile-pill { font-size: 14px; font-weight: 700; }
+      .tile-pill-sm { font-size: 13.5px; font-weight: 700; }
+      .tile-body-model { font-size: 17.2px; font-weight: 500; fill: #353c66; }
+      .tile-body-ci { font-size: 17.2px; font-weight: 500; fill: #2c404f; }
+      .tile-body-chat { font-size: 17.2px; font-weight: 500; fill: #244261; }
+      .tile-body-core { font-size: 17.2px; font-weight: 500; fill: #1e423d; }
+      .inline-code-core { font-size: 15.8px; font-weight: 700; fill: #094a3f; }
+      .conn-label { font-size: 18px; font-weight: 700; fill: #2f3670; }
+      .ci-conn-label { font-size: 15.5px; font-weight: 700; fill: #4a6070; }
+    </style>
+
+    <!-- userSpaceOnUse keeps arrowhead size fixed regardless of stroke-width; tip extends 7.5px past endpoint -->
+    <marker id="arrowModel" viewBox="0 0 21 19" refX="12.5" refY="9.5" markerWidth="21" markerHeight="19" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 1 1.6 L 20 9.5 L 1 17.4 Z" fill="#1b6ec2"/>
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 19 17" refX="11.5" refY="8.5" markerWidth="19" markerHeight="17" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 18 8.5 L 1 15.5 Z" fill="#4a6070"/>
+    </marker>
+  </defs>
+
+  <!-- Explicit white rounded card ensures contrast on GitHub light and dark themes -->
+  <rect x="0" y="0" width="1600" height="900" rx="24" fill="#ffffff"/>
+
+  <g id="fiji-chat-models-frame">
+    <rect x="56" y="32" width="1488" height="836" rx="30" fill="#f5f3ea" stroke="#d8d1be" stroke-width="2"/>
+    <text x="800" y="92" text-anchor="middle" class="font product-title">Fiji Chat &amp; AI Models</text>
+    <text x="800" y="132" text-anchor="middle" class="font product-sub">Extensible plugins for in-app assistance</text>
+  </g>
+
+  <g id="ai-models-pillar">
+    <rect x="90" y="168" width="636" height="414" rx="20" fill="#f7f8fc"/>
+    <path d="M 90 188 Q 90 168 110 168 L 706 168 Q 726 168 726 188 L 726 264 L 90 264 Z" fill="#e6e8f6"/>
+    <line x1="90" y1="264" x2="726" y2="264" stroke="#c8cde8" stroke-width="1.5"/>
+    <rect x="90" y="168" width="636" height="414" rx="20" fill="none" stroke="#57609e" stroke-width="3.2"/>
+
+    <text x="116" y="211" class="font pillar-title" fill="#2f3670">AI Model Connectivity</text>
+    <text x="116" y="241" class="font pillar-sub" fill="#4f5891">Swappable backend plugins</text>
+
+    <rect x="468" y="193" width="234" height="44" rx="22" fill="#ffffff" stroke="#8a91c4" stroke-width="1.8"/>
+    <text x="585" y="221" text-anchor="middle" class="mono header-pill" fill="#2f3670">@Plugin(LLMProvider)</text>
+
+    <g id="models-local">
+      <rect x="114" y="292" width="588" height="120" rx="14" fill="#ffffff" stroke="#b7d4f2" stroke-width="1.6"/>
+      <rect x="134" y="309" width="42" height="42" rx="11" fill="#e6f1fc"/>
+      <g transform="translate(141.2, 316.2) scale(1.15)" fill="none" stroke="#1b6ec2" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3.5" y="5" width="17" height="11" rx="2"/>
+        <line x1="1.5" y1="19" x2="22.5" y2="19"/>
+      </g>
+      <text x="190" y="338" class="font tile-title-local">Local Open-Weight Models</text>
+      <text x="134" y="388" class="font tile-body-model">Runs offline via Ollama with memory meters and GPU warnings</text>
+    </g>
+
+    <g id="models-cloud">
+      <rect x="114" y="434" width="588" height="120" rx="14" fill="#ffffff" stroke="#c8cde8" stroke-width="1.6"/>
+      <rect x="134" y="451" width="42" height="42" rx="11" fill="#eceef9"/>
+      <g transform="translate(141.2, 458.2) scale(1.15)" fill="none" stroke="#4f5891" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 6 18 H 18 a 4 4 0 0 0 0.6 -7.95 A 5.5 5.5 0 0 0 7.5 8.6 A 4.2 4.2 0 0 0 6 18 Z"/>
+      </g>
+      <text x="190" y="480" class="font tile-title-model">Cloud Models</text>
+      <rect x="536" y="457" width="146" height="30" rx="15" fill="#f3f4fb" stroke="#9aa0ce" stroke-width="1.4"/>
+      <text x="609" y="477" text-anchor="middle" class="mono tile-pill" fill="#2f3670">APIKeyService</text>
+      <text x="134" y="530" class="font tile-body-model">Hosted providers with cost meters and an encrypted key vault</text>
+    </g>
+  </g>
+
+  <g id="provider-health-connector">
+    <line x1="408" y1="646" x2="408" y2="598" stroke="#4a6070" stroke-width="3.6" stroke-dasharray="7 5" marker-end="url(#arrowSlate)"/>
+    <text x="424" y="626" class="font ci-conn-label">monitors</text>
+  </g>
+
+  <g id="provider-health-card">
+    <rect x="90" y="658" width="636" height="178" rx="20" fill="#ffffff"/>
+    <path d="M 90 678 Q 90 658 110 658 L 706 658 Q 726 658 726 678 L 726 746 L 90 746 Z" fill="#e7eef2"/>
+    <line x1="90" y1="746" x2="726" y2="746" stroke="#c4d3dc" stroke-width="1.5"/>
+    <rect x="90" y="658" width="636" height="178" rx="20" fill="none" stroke="#4a6070" stroke-width="2.8"/>
+
+    <rect x="114" y="681" width="42" height="42" rx="11" fill="#ffffff" stroke="#b9cbd6" stroke-width="1.4"/>
+    <g transform="translate(121.2, 688.2) scale(1.15)" fill="none" stroke="#354d5c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="3 12 7 12 9.5 5.5 14 18.5 16.5 12 21 12"/>
+    </g>
+    <text x="170" y="700" class="font ci-title">Automated Provider Health</text>
+    <text x="170" y="725" class="font ci-sub">Runs regularly on remote CI</text>
+
+    <rect x="514" y="686" width="190" height="32" rx="16" fill="#ffffff" stroke="#8fa6b5" stroke-width="1.5"/>
+    <text x="609" y="707" text-anchor="middle" class="mono tile-pill-sm" fill="#243845">ProviderHealthProbe</text>
+
+    <text x="116" y="798" class="font tile-body-ci">Tracks hosted docs and key URLs to flag drift and update badges</text>
+  </g>
+
+  <g id="connector">
+    <text x="800" y="352" text-anchor="middle" class="mono conn-label">LangChain4j</text>
+    <line x1="744" y1="375" x2="856" y2="375" stroke="#1b6ec2" stroke-width="5.6" marker-start="url(#arrowModel)" marker-end="url(#arrowModel)"/>
+  </g>
+
+  <g id="fiji-chat-pillar">
+    <rect x="874" y="168" width="636" height="668" rx="20" fill="#f3f8fe"/>
+    <path d="M 874 188 Q 874 168 894 168 L 1490 168 Q 1510 168 1510 188 L 1510 264 L 874 264 Z" fill="#dcebfa"/>
+    <line x1="874" y1="264" x2="1510" y2="264" stroke="#aecfef" stroke-width="1.5"/>
+    <rect x="874" y="168" width="636" height="668" rx="20" fill="none" stroke="#1b6ec2" stroke-width="3.2"/>
+
+    <g transform="translate(894, 192) scale(1.92)" fill="none" stroke="#1b6ec2" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 4 5.5 A 2.5 2.5 0 0 1 6.5 3 H 17.5 A 2.5 2.5 0 0 1 20 5.5 V 13.5 A 2.5 2.5 0 0 1 17.5 16 H 10 L 5.5 19.5 V 16 H 6.5 A 2.5 2.5 0 0 1 4 13.5 Z"/>
+      <circle cx="8.5" cy="9.5" r="0.95" fill="#1b6ec2" stroke="none"/>
+      <circle cx="12" cy="9.5" r="0.95" fill="#1b6ec2" stroke="none"/>
+      <circle cx="15.5" cy="9.5" r="0.95" fill="#1b6ec2" stroke="none"/>
+    </g>
+    <text x="952" y="211" class="font pillar-title" fill="#134173">Fiji Chat</text>
+    <text x="952" y="241" class="font pillar-sub" fill="#1d528a">Conversational image analysis</text>
+
+    <rect x="1352" y="193" width="134" height="44" rx="22" fill="#ffffff" stroke="#6ea4db" stroke-width="1.8"/>
+    <text x="1419" y="221" text-anchor="middle" class="mono header-pill" fill="#134173">Fiji_Chat</text>
+
+    <g id="chat-onboarding">
+      <rect x="898" y="292" width="588" height="112" rx="14" fill="#ffffff" stroke="#b7d4f2" stroke-width="1.6"/>
+      <rect x="916" y="308" width="38" height="38" rx="10" fill="#e6f1fc"/>
+      <g transform="translate(922.5, 314.5) scale(1.04)" fill="none" stroke="#1b6ec2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/>
+        <polygon points="15.5 8.5 13.8 13.8 8.5 15.5 10.2 10.2"/>
+      </g>
+      <text x="966" y="334" class="font tile-title-chat">Guided Onboarding</text>
+      <rect x="1302" y="312" width="166" height="30" rx="15" fill="#f2f7fe" stroke="#7aaae0" stroke-width="1.4"/>
+      <text x="1385" y="332" text-anchor="middle" class="mono tile-pill" fill="#134173">InteractiveGuide</text>
+      <text x="916" y="381" class="font tile-body-chat">Built-in UI tour, inspect overlay, and starter prompts</text>
+    </g>
+
+    <g id="chat-context">
+      <rect x="898" y="426" width="588" height="112" rx="14" fill="#ffffff" stroke="#b7d4f2" stroke-width="1.6"/>
+      <rect x="916" y="442" width="38" height="38" rx="10" fill="#e6f1fc"/>
+      <g transform="translate(922.5, 448.5) scale(1.04)" fill="none" stroke="#1b6ec2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="12 3.5 21 8.5 12 13.5 3 8.5"/>
+        <polyline points="3 13 12 18 21 13"/>
+        <polyline points="3 17 12 22 21 17"/>
+      </g>
+      <text x="966" y="468" class="font tile-title-chat">Live Context &amp; Vision</text>
+      <rect x="1200" y="446" width="268" height="30" rx="15" fill="#f2f7fe" stroke="#7aaae0" stroke-width="1.4"/>
+      <text x="1334" y="466" text-anchor="middle" class="mono tile-pill-sm" fill="#134173">@Plugin(ContextItemSupplier)</text>
+      <text x="916" y="515" class="font tile-body-chat">Attaches scripts, display-faithful images, and session state</text>
+    </g>
+
+    <g id="chat-history">
+      <rect x="898" y="560" width="588" height="112" rx="14" fill="#ffffff" stroke="#b7d4f2" stroke-width="1.6"/>
+      <rect x="916" y="576" width="38" height="38" rx="10" fill="#e6f1fc"/>
+      <g transform="translate(922.5, 582.5) scale(1.04)" fill="none" stroke="#1b6ec2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 4 7 A 2 2 0 0 1 6 5 H 10 L 12 7 H 18 A 2 2 0 0 1 20 9 V 17 A 2 2 0 0 1 18 19 H 6 A 2 2 0 0 1 4 17 Z"/>
+        <line x1="8" y1="12" x2="16" y2="12"/>
+        <line x1="8" y1="15.5" x2="13.5" y2="15.5"/>
+      </g>
+      <text x="966" y="602" class="font tile-title-chat">Model-Independent History</text>
+      <rect x="1280" y="580" width="188" height="30" rx="15" fill="#f2f7fe" stroke="#7aaae0" stroke-width="1.4"/>
+      <text x="1374" y="600" text-anchor="middle" class="mono tile-pill-sm" fill="#134173">ConversationService</text>
+      <text x="916" y="649" class="font tile-body-chat">Switch between local and cloud models without losing work</text>
+    </g>
+
+    <g id="chat-shared-tools">
+      <rect x="898" y="694" width="588" height="112" rx="14" fill="#f3faf8" stroke="#0f6e5e" stroke-width="2.4"/>
+      <rect x="916" y="710" width="38" height="38" rx="10" fill="#d4ece3"/>
+      <g transform="translate(922.5, 716.5) scale(1.04)" fill="none" stroke="#0f6e5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="8 7 3 12 8 17"/>
+        <polyline points="16 7 21 12 16 17"/>
+        <line x1="14" y1="5" x2="10" y2="19"/>
+      </g>
+      <text x="966" y="736" class="font tile-title-core">Shared Tools &amp; Guides</text>
+      <rect x="1322" y="714" width="146" height="30" rx="15" fill="#ffffff" stroke="#4b9688" stroke-width="1.5"/>
+      <text x="1395" y="734" text-anchor="middle" class="mono tile-pill" fill="#094a3f">AiToolService</text>
+      <text x="916" y="783" class="font tile-body-core">Single source for <tspan class="mono inline-code-core">AiToolPlugin</tspan> and <tspan class="mono inline-code-core">AgentGuide</tspan></text>
+    </g>
+  </g>
+</svg>

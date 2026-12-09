@@ -33,6 +33,8 @@ add topic keywords without extending the enum.
 
 ## Core LLM Integration
 
+![Fiji Chat and AI Models architecture showing extensible LLMProvider connectivity, automated provider health, guided Fiji Chat workspace, live context, and shared in-process tools](images/fiji-ai-connect-chat-and-models.svg)
+
 ### Abstraction Layer
 
 **LangChain4j** is the sole LLM integration framework. It provides:
