@@ -2,6 +2,8 @@
 
 ## Overview
 
+![Fiji AI Connect architecture overview showing Fiji Chat, Fiji MCP, Shared SciJava Core with Domain Knowledge and Agent Tools, verifiable Fiji script output, community plugin extensibility, and safeguards and reliability](images/fiji-ai-connect-architecture.svg)
+
 The `fiji-llm` repository contains the implementation of Fiji AI Connect, Fiji's extensible framework for AI-assisted image analysis. It provides Fiji Chat, the integrated user interface, and Fiji MCP, which exposes agentic tools to external AI assistants.
 
 - **Language**: Java 17+
