@@ -17,9 +17,9 @@
       .body-bold { font-size: 17.5px; font-weight: 700; }
       .tile-label { font-size: 18px; font-weight: 700; fill: #0e3a33; }
       .tile-sub { font-size: 14.5px; font-weight: 500; fill: #21424d; }
-      .code-head { font-size: 14.5px; font-weight: 700; fill: #134173; }
+      .code-head { font-size: 14.5px; font-weight: 700; fill: #4c1e59; }
       .code-line { font-size: 15.2px; font-weight: 600; fill: #1e2d3d; }
-      .code-comment { font-size: 15.2px; font-weight: 600; fill: #0f6e5e; }
+      .code-comment { font-size: 15.2px; font-weight: 600; fill: #602b6e; }
       .conn-label { font-size: 16.5px; font-weight: 700; }
       .guard-head { font-size: 20.5px; font-weight: 700; fill: #173a36; letter-spacing: -0.2px; }
       .guard-title { font-size: 20px; font-weight: 700; fill: #163834; letter-spacing: -0.1px; }
@@ -33,8 +33,8 @@
     <marker id="arrowKnow" viewBox="0 0 19 17" refX="11.5" refY="8.5" markerWidth="19" markerHeight="17" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
       <path d="M 1 1.5 L 18 8.5 L 1 15.5 Z" fill="#0e6478"/>
     </marker>
-    <marker id="arrowBlue" viewBox="0 0 21 19" refX="12.5" refY="9.5" markerWidth="21" markerHeight="19" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-      <path d="M 1 1.6 L 20 9.5 L 1 17.4 Z" fill="#1b6ec2"/>
+    <marker id="arrowPurple" viewBox="0 0 21 19" refX="12.5" refY="9.5" markerWidth="21" markerHeight="19" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M 1 1.6 L 20 9.5 L 1 17.4 Z" fill="#733982"/>
     </marker>
   </defs>
 
@@ -234,8 +234,8 @@
 
   <!-- Connector 2 -> 3A (builds) -->
   <g id="connector-2-to-3a">
-    <text x="1070" y="297" text-anchor="middle" class="font conn-label" fill="#134173">builds</text>
-    <line x1="1038" y1="315" x2="1098" y2="315" stroke="#1b6ec2" stroke-width="4.8" marker-end="url(#arrowBlue)"/>
+    <text x="1070" y="297" text-anchor="middle" class="font conn-label" fill="#4c1e59">builds</text>
+    <line x1="1038" y1="315" x2="1098" y2="315" stroke="#733982" stroke-width="4.8" marker-end="url(#arrowPurple)"/>
   </g>
 
   <!-- Connector 3B -> 2 (extends) -->
@@ -246,23 +246,23 @@
 
   <!-- STAGE 3A: Verifiable Workflow -->
   <g id="stage3-reproducible-output">
-    <rect x="1114" y="172" width="414" height="286" rx="18" fill="#f3f8fe"/>
-    <path d="M 1114 190 Q 1114 172 1132 172 L 1510 172 Q 1528 172 1528 190 L 1528 240 L 1114 240 Z" fill="#dcebfa"/>
-    <line x1="1114" y1="240" x2="1528" y2="240" stroke="#aecfef" stroke-width="1.5"/>
-    <rect x="1114" y="172" width="414" height="286" rx="18" fill="none" stroke="#1b6ec2" stroke-width="3"/>
+    <rect x="1114" y="172" width="414" height="286" rx="18" fill="#faf6fc"/>
+    <path d="M 1114 190 Q 1114 172 1132 172 L 1510 172 Q 1528 172 1528 190 L 1528 240 L 1114 240 Z" fill="#efe3f3"/>
+    <line x1="1114" y1="240" x2="1528" y2="240" stroke="#d3b7dc" stroke-width="1.5"/>
+    <rect x="1114" y="172" width="414" height="286" rx="18" fill="none" stroke="#733982" stroke-width="3"/>
 
-    <g transform="translate(1132, 187) scale(1.38)" fill="none" stroke="#1b6ec2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(1132, 187) scale(1.38)" fill="none" stroke="#733982" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <path d="M 6.5 4 H 14.2 L 18.2 8 V 19 A 1 1 0 0 1 17.2 20 H 6.8 A 1 1 0 0 1 5.8 19 V 5 A 1 1 0 0 1 6.8 4 Z"/>
       <polyline points="14 4 14 8.2 18.2 8.2"/>
       <polyline points="8.8 14.2 11.1 16.4 15.4 11.8"/>
     </g>
-    <text x="1172" y="205" class="font card-title" fill="#134173">Verifiable Workflow</text>
-    <text x="1172" y="228" class="font card-sub" fill="#1d528a">Standard Fiji scripts, not black boxes</text>
+    <text x="1172" y="205" class="font card-title" fill="#4c1e59">Verifiable Workflow</text>
+    <text x="1172" y="228" class="font card-sub" fill="#602b6e">Standard Fiji scripts, not black boxes</text>
 
     <!-- Stylized readable Script Editor card -->
-    <rect x="1132" y="258" width="378" height="180" rx="13" fill="#ffffff" stroke="#b7d4f2" stroke-width="1.6"/>
-    <path d="M 1132 271 Q 1132 258 1145 258 L 1497 258 Q 1510 258 1510 271 L 1510 294 L 1132 294 Z" fill="#eef5fc"/>
-    <line x1="1132" y1="294" x2="1510" y2="294" stroke="#d0e2f5" stroke-width="1.2"/>
+    <rect x="1132" y="258" width="378" height="180" rx="13" fill="#ffffff" stroke="#d5bde0" stroke-width="1.6"/>
+    <path d="M 1132 271 Q 1132 258 1145 258 L 1497 258 Q 1510 258 1510 271 L 1510 294 L 1132 294 Z" fill="#f4ebf7"/>
+    <line x1="1132" y1="294" x2="1510" y2="294" stroke="#e2cfe9" stroke-width="1.2"/>
     <text x="1148" y="281" class="mono code-head">Script Editor · measure_nuclei.ijm</text>
 
     <text x="1148" y="325" class="mono code-line">run("Gaussian Blur...", "sigma=2");</text>
@@ -327,8 +327,8 @@
         <circle cx="15" cy="16" r="2.3" fill="#e8f4f1"/>
       </g>
       <text x="772" y="746" class="font guard-title">Scoped Actions</text>
-      <text x="722" y="790" class="font guard-body">ToolScope isolates chat tools; UI blocks</text>
-      <text x="722" y="816" class="font guard-body">passwords and ambiguous targets.</text>
+      <text x="722" y="790" class="font guard-body">ToolScope keeps chat-only tools off MCP.</text>
+      <text x="722" y="816" class="font guard-body">No agent password access. Ambiguity fails.</text>
     </g>
 
     <line x1="1112" y1="722" x2="1112" y2="824" stroke="#d5e3e1" stroke-width="1.5"/>

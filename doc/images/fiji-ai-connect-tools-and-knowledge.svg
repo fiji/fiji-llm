@@ -186,7 +186,7 @@
       </g>
       <text x="770" y="728" class="font guard-title">Scoped, Fail-Safe Actions</text>
       <text x="716" y="776" class="font guard-body"><tspan class="mono guard-code">ToolScope</tspan> keeps chat-only tools off MCP.</text>
-      <text x="716" y="803" class="font guard-body">UI tools block passwords and ambiguous calls.</text>
+      <text x="716" y="803" class="font guard-body">No agent password access. Ambiguity fails.</text>
     </g>
 
     <line x1="1100" y1="702" x2="1100" y2="810" stroke="#d5e3e1" stroke-width="1.5"/>
