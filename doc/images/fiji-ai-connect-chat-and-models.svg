@@ -40,6 +40,40 @@
     <marker id="arrowSlate" viewBox="0 0 19 17" refX="11.5" refY="8.5" markerWidth="19" markerHeight="17" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
       <path d="M 1 1.5 L 18 8.5 L 1 15.5 Z" fill="#4a6070"/>
     </marker>
+
+    <symbol id="icon-chat" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 4 5.5 A 2.5 2.5 0 0 1 6.5 3 H 17.5 A 2.5 2.5 0 0 1 20 5.5 V 13.5 A 2.5 2.5 0 0 1 17.5 16 H 10 L 5.5 19.5 V 16 H 6.5 A 2.5 2.5 0 0 1 4 13.5 Z"/>
+      <circle cx="8.5" cy="9.5" r="0.95" fill="currentColor" stroke="none"/>
+      <circle cx="12" cy="9.5" r="0.95" fill="currentColor" stroke="none"/>
+      <circle cx="15.5" cy="9.5" r="0.95" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="icon-cloud" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 6 18 H 18 a 4 4 0 0 0 0.6 -7.95 A 5.5 5.5 0 0 0 7.5 8.6 A 4.2 4.2 0 0 0 6 18 Z"/>
+    </symbol>
+    <symbol id="icon-compass" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/>
+      <polygon points="15.5 8.5 13.8 13.8 8.5 15.5 10.2 10.2"/>
+    </symbol>
+    <symbol id="icon-folder-lines" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 4 7 A 2 2 0 0 1 6 5 H 10 L 12 7 H 18 A 2 2 0 0 1 20 9 V 17 A 2 2 0 0 1 18 19 H 6 A 2 2 0 0 1 4 17 Z"/>
+      <line x1="8" y1="12" x2="16" y2="12"/>
+      <line x1="8" y1="15.5" x2="13.5" y2="15.5"/>
+    </symbol>
+    <symbol id="icon-laptop" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="5" width="17" height="11" rx="2"/>
+      <line x1="1.5" y1="19" x2="22.5" y2="19"/>
+    </symbol>
+    <symbol id="icon-layers" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12 3.5 21 8.5 12 13.5 3 8.5"/>
+      <polyline points="3 13 12 18 21 13"/>
+      <polyline points="3 17 12 22 21 17"/>
+    </symbol>
+    <symbol id="icon-pulse" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="3 12 7 12 9.5 5.5 14 18.5 16.5 12 21 12"/>
+    </symbol>
+    <symbol id="icon-tools" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 14.7 6.3 A 1 1 0 0 0 14.7 7.7 L 16.3 9.3 A 1 1 0 0 0 17.7 9.3 L 21.47 5.53 A 6 6 0 0 1 13.53 13.47 L 6.62 20.38 A 2.12 2.12 0 0 1 3.62 17.38 L 10.53 10.47 A 6 6 0 0 1 18.47 2.53 Z"/>
+    </symbol>
   </defs>
 
   <!-- Explicit white rounded card ensures contrast on GitHub light and dark themes -->
@@ -66,10 +100,7 @@
     <g id="models-local">
       <rect x="114" y="292" width="588" height="120" rx="14" fill="#ffffff" stroke="#b7d4f2" stroke-width="2"/>
       <rect x="134" y="309" width="42" height="42" rx="11" fill="#e6f1fc"/>
-      <g transform="translate(141.2, 316.2) scale(1.15)" fill="none" stroke="#1b6ec2" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3.5" y="5" width="17" height="11" rx="2"/>
-        <line x1="1.5" y1="19" x2="22.5" y2="19"/>
-      </g>
+      <use href="#icon-laptop" x="141" y="316" width="28" height="28" color="#1b6ec2" stroke-width="1.95"/>
       <text x="190" y="338" class="font tile-title" fill="#134173">Local Open-Weight Models</text>
       <text x="134" y="388" class="font body-text" fill="#3f4778">Runs offline via Ollama with memory meters and GPU warnings</text>
     </g>
@@ -77,9 +108,7 @@
     <g id="models-cloud">
       <rect x="114" y="434" width="588" height="120" rx="14" fill="#ffffff" stroke="#c8cde8" stroke-width="2"/>
       <rect x="134" y="451" width="42" height="42" rx="11" fill="#e6e8f6"/>
-      <g transform="translate(141.2, 458.2) scale(1.15)" fill="none" stroke="#3f4778" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M 6 18 H 18 a 4 4 0 0 0 0.6 -7.95 A 5.5 5.5 0 0 0 7.5 8.6 A 4.2 4.2 0 0 0 6 18 Z"/>
-      </g>
+      <use href="#icon-cloud" x="141" y="458" width="28" height="28" color="#3f4778" stroke-width="1.95"/>
       <text x="190" y="480" class="font tile-title" fill="#2f3670">Cloud Models</text>
       <rect x="530" y="456" width="152" height="32" rx="16" fill="#f7f8fc" stroke="#8a91c4" stroke-width="1.8"/>
       <text x="606" y="477" text-anchor="middle" class="mono pill-sm" fill="#2f3670">APIKeyService</text>
@@ -99,9 +128,7 @@
     <rect x="90" y="658" width="636" height="178" rx="20" fill="none" stroke="#4a6070" stroke-width="3.2"/>
 
     <rect x="114" y="681" width="42" height="42" rx="11" fill="#ffffff" stroke="#c4d3dc" stroke-width="1.8"/>
-    <g transform="translate(121.2, 688.2) scale(1.15)" fill="none" stroke="#4a6070" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="3 12 7 12 9.5 5.5 14 18.5 16.5 12 21 12"/>
-    </g>
+    <use href="#icon-pulse" x="121" y="688" width="28" height="28" color="#4a6070" stroke-width="2"/>
     <text x="170" y="700" class="font tile-title" fill="#2b4542">Automated Provider Health</text>
     <text x="170" y="726" class="font conn-sub" fill="#4a6070">Runs regularly on remote CI</text>
 
@@ -122,12 +149,7 @@
     <line x1="874" y1="264" x2="1510" y2="264" stroke="#b7d4f2" stroke-width="1.8"/>
     <rect x="874" y="168" width="636" height="668" rx="20" fill="none" stroke="#1b6ec2" stroke-width="3.5"/>
 
-    <g transform="translate(894, 192) scale(1.92)" fill="none" stroke="#1b6ec2" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M 4 5.5 A 2.5 2.5 0 0 1 6.5 3 H 17.5 A 2.5 2.5 0 0 1 20 5.5 V 13.5 A 2.5 2.5 0 0 1 17.5 16 H 10 L 5.5 19.5 V 16 H 6.5 A 2.5 2.5 0 0 1 4 13.5 Z"/>
-      <circle cx="8.5" cy="9.5" r="0.95" fill="#1b6ec2" stroke="none"/>
-      <circle cx="12" cy="9.5" r="0.95" fill="#1b6ec2" stroke="none"/>
-      <circle cx="15.5" cy="9.5" r="0.95" fill="#1b6ec2" stroke="none"/>
-    </g>
+    <use href="#icon-chat" x="894" y="192" width="46" height="46" color="#1b6ec2" stroke-width="1.55"/>
     <text x="952" y="211" class="font card-title" fill="#134173">Fiji Chat</text>
     <text x="952" y="242" class="font card-sub" fill="#244261">Conversational image analysis</text>
 
@@ -137,10 +159,7 @@
     <g id="chat-onboarding">
       <rect x="898" y="292" width="588" height="112" rx="14" fill="#ffffff" stroke="#b7d4f2" stroke-width="2"/>
       <rect x="916" y="308" width="38" height="38" rx="10" fill="#e6f1fc"/>
-      <g transform="translate(922.5, 314.5) scale(1.04)" fill="none" stroke="#1b6ec2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="9"/>
-        <polygon points="15.5 8.5 13.8 13.8 8.5 15.5 10.2 10.2"/>
-      </g>
+      <use href="#icon-compass" x="922.5" y="314.5" width="25" height="25" color="#1b6ec2" stroke-width="2"/>
       <text x="966" y="334" class="font tile-title" fill="#134173">Guided Onboarding</text>
       <rect x="1294" y="311" width="174" height="32" rx="16" fill="#f3f8fe" stroke="#6ea4db" stroke-width="1.8"/>
       <text x="1381" y="332" text-anchor="middle" class="mono pill-sm" fill="#134173">InteractiveGuide</text>
@@ -150,11 +169,7 @@
     <g id="chat-context">
       <rect x="898" y="426" width="588" height="112" rx="14" fill="#ffffff" stroke="#b7d4f2" stroke-width="2"/>
       <rect x="916" y="442" width="38" height="38" rx="10" fill="#e6f1fc"/>
-      <g transform="translate(922.5, 448.5) scale(1.04)" fill="none" stroke="#1b6ec2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polygon points="12 3.5 21 8.5 12 13.5 3 8.5"/>
-        <polyline points="3 13 12 18 21 13"/>
-        <polyline points="3 17 12 22 21 17"/>
-      </g>
+      <use href="#icon-layers" x="922.5" y="448.5" width="25" height="25" color="#1b6ec2" stroke-width="2"/>
       <text x="966" y="468" class="font tile-title" fill="#134173">Live Context &amp; Vision</text>
       <rect x="1194" y="445" width="274" height="32" rx="16" fill="#f3f8fe" stroke="#6ea4db" stroke-width="1.8"/>
       <text x="1331" y="466" text-anchor="middle" class="mono pill-sm" fill="#134173">@Plugin(ContextItemSupplier)</text>
@@ -164,11 +179,7 @@
     <g id="chat-history">
       <rect x="898" y="560" width="588" height="112" rx="14" fill="#ffffff" stroke="#b7d4f2" stroke-width="2"/>
       <rect x="916" y="576" width="38" height="38" rx="10" fill="#e6f1fc"/>
-      <g transform="translate(922.5, 582.5) scale(1.04)" fill="none" stroke="#1b6ec2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M 4 7 A 2 2 0 0 1 6 5 H 10 L 12 7 H 18 A 2 2 0 0 1 20 9 V 17 A 2 2 0 0 1 18 19 H 6 A 2 2 0 0 1 4 17 Z"/>
-        <line x1="8" y1="12" x2="16" y2="12"/>
-        <line x1="8" y1="15.5" x2="13.5" y2="15.5"/>
-      </g>
+      <use href="#icon-folder-lines" x="922.5" y="582.5" width="25" height="25" color="#1b6ec2" stroke-width="2"/>
       <text x="966" y="602" class="font tile-title" fill="#134173">Model-Independent History</text>
       <rect x="1270" y="579" width="198" height="32" rx="16" fill="#f3f8fe" stroke="#6ea4db" stroke-width="1.8"/>
       <text x="1369" y="600" text-anchor="middle" class="mono pill-sm" fill="#134173">ConversationService</text>
@@ -178,11 +189,7 @@
     <g id="chat-shared-tools">
       <rect x="898" y="694" width="588" height="112" rx="14" fill="#f3faf8" stroke="#0f6e5e" stroke-width="2.5"/>
       <rect x="916" y="710" width="38" height="38" rx="10" fill="#d4ece3"/>
-      <g transform="translate(922.5, 716.5) scale(1.04)" fill="none" stroke="#0f6e5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="8 7 3 12 8 17"/>
-        <polyline points="16 7 21 12 16 17"/>
-        <line x1="14" y1="5" x2="10" y2="19"/>
-      </g>
+      <use href="#icon-tools" x="922.5" y="716.5" width="25" height="25" color="#0f6e5e" stroke-width="2"/>
       <text x="966" y="736" class="font tile-title" fill="#094a3f">Shared Tools &amp; Guides</text>
       <rect x="1316" y="713" width="152" height="32" rx="16" fill="#ffffff" stroke="#4b9688" stroke-width="1.8"/>
       <text x="1392" y="734" text-anchor="middle" class="mono pill-sm" fill="#094a3f">AiToolService</text>

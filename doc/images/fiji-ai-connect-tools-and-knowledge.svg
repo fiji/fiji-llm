@@ -37,6 +37,59 @@
     <marker id="arrowKnow" viewBox="0 0 21 19" refX="12.5" refY="9.5" markerWidth="21" markerHeight="19" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
       <path d="M 1 1.6 L 20 9.5 L 1 17.4 Z" fill="#0e6478"/>
     </marker>
+
+    <symbol id="icon-best-practices" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="9.2" r="5.8"/>
+      <polyline points="9.4 9.3 11.2 11.1 14.8 7.5"/>
+      <path d="M 8.6 14 L 7.4 21 L 12 18.6 L 16.6 21 L 15.4 14"/>
+    </symbol>
+    <symbol id="icon-book" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 3 6.5 C 6 5.2 9.5 5.5 12 7.5 C 14.5 5.5 18 5.2 21 6.5 V 18.5 C 18 17.2 14.5 17.5 12 19.5 C 9.5 17.5 6 17.2 3 18.5 Z"/>
+      <line x1="12" y1="7.5" x2="12" y2="19.5"/>
+    </symbol>
+    <symbol id="icon-code" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="8 7 3 12 8 17"/>
+      <polyline points="16 7 21 12 16 17"/>
+      <line x1="14" y1="5" x2="10" y2="19"/>
+    </symbol>
+    <symbol id="icon-gui" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+      <line x1="3" y1="9" x2="21" y2="9"/>
+      <circle cx="6.5" cy="6.5" r="0.75" fill="currentColor" stroke="none"/>
+      <circle cx="9.2" cy="6.5" r="0.75" fill="currentColor" stroke="none"/>
+      <polygon points="11 12 17.5 14.8 14.5 15.8 13.5 18.8"/>
+    </symbol>
+    <symbol id="icon-image" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+      <circle cx="8.5" cy="9.5" r="1.5"/>
+      <path d="M 21 15.5 L 16 10.5 L 7 19.5"/>
+    </symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5" y="11" width="14" height="9.5" rx="2"/>
+      <path d="M 8 11 V 8 A 4 4 0 0 1 16 8 V 11"/>
+    </symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="8.5"/>
+      <line x1="9.6" y1="8.8" x2="9.6" y2="15.2"/>
+      <line x1="14.4" y1="8.8" x2="14.4" y2="15.2"/>
+    </symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 12 3 L 19 6 V 11.5 C 19 16.2 15.9 19.8 12 21 C 8.1 19.8 5 16.2 5 11.5 V 6 Z"/>
+      <polyline points="9 12 11.2 14.2 15.2 9.8"/>
+    </symbol>
+    <symbol id="icon-sliders" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="4" y1="8" x2="7.2" y2="8"/>
+      <circle cx="9.5" cy="8" r="2.3"/>
+      <line x1="11.8" y1="8" x2="20" y2="8"/>
+      <line x1="4" y1="16" x2="12.7" y2="16"/>
+      <circle cx="15" cy="16" r="2.3"/>
+      <line x1="17.3" y1="16" x2="20" y2="16"/>
+    </symbol>
+    <symbol id="icon-terminal" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+      <polyline points="7.5 10 10.5 12.5 7.5 15"/>
+      <line x1="13" y1="15" x2="16.5" y2="15"/>
+    </symbol>
   </defs>
 
   <!-- Explicit white rounded card ensures contrast on GitHub light and dark themes -->
@@ -63,13 +116,7 @@
     <g id="tool-gui-dialogs">
       <rect x="114" y="290" width="316" height="154" rx="14" fill="#ffffff" stroke="#b6dcd2" stroke-width="2"/>
       <rect x="134" y="310" width="48" height="48" rx="12" fill="#e3f3ed"/>
-      <g transform="translate(142.4, 318.4) scale(1.3)" fill="none" stroke="#0f6e5e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="16" rx="2.5"/>
-        <line x1="3" y1="9" x2="21" y2="9"/>
-        <circle cx="6.5" cy="6.5" r="0.7" fill="#0f6e5e" stroke="none"/>
-        <circle cx="9.2" cy="6.5" r="0.7" fill="#0f6e5e" stroke="none"/>
-        <polygon points="11 12 17.5 14.8 14.5 15.8 13.5 18.8"/>
-      </g>
+      <use href="#icon-gui" x="142.5" y="318.5" width="31" height="31" color="#0f6e5e" stroke-width="1.9"/>
       <text x="196" y="342" class="font tile-title" fill="#094a3f">GUI &amp; Dialogs</text>
       <text x="134" y="394" class="font body-text" fill="#1f423d">Inspect and interact with</text>
       <text x="134" y="422" class="font body-text" fill="#1f423d">Fiji windows and dialogs</text>
@@ -78,11 +125,7 @@
     <g id="tool-images-data">
       <rect x="446" y="290" width="316" height="154" rx="14" fill="#ffffff" stroke="#b6dcd2" stroke-width="2"/>
       <rect x="466" y="310" width="48" height="48" rx="12" fill="#e3f3ed"/>
-      <g transform="translate(474.4, 318.4) scale(1.3)" fill="none" stroke="#0f6e5e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="16" rx="2.5"/>
-        <circle cx="8.5" cy="9.5" r="1.5"/>
-        <path d="M 21 15.5 L 16 10.5 L 7 19.5"/>
-      </g>
+      <use href="#icon-image" x="474.5" y="318.5" width="31" height="31" color="#0f6e5e" stroke-width="1.9"/>
       <text x="528" y="342" class="font tile-title" fill="#094a3f">Images &amp; Data</text>
       <text x="466" y="394" class="font body-text" fill="#1f423d">View open images, ROIs,</text>
       <text x="466" y="422" class="font body-text" fill="#1f423d">and Results tables</text>
@@ -91,11 +134,7 @@
     <g id="tool-scripts-macros">
       <rect x="114" y="466" width="316" height="154" rx="14" fill="#ffffff" stroke="#b6dcd2" stroke-width="2"/>
       <rect x="134" y="486" width="48" height="48" rx="12" fill="#e3f3ed"/>
-      <g transform="translate(142.4, 494.4) scale(1.3)" fill="none" stroke="#0f6e5e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="8 7 3 12 8 17"/>
-        <polyline points="16 7 21 12 16 17"/>
-        <line x1="14" y1="5" x2="10" y2="19"/>
-      </g>
+      <use href="#icon-code" x="142.5" y="494.5" width="31" height="31" color="#0f6e5e" stroke-width="1.9"/>
       <text x="196" y="518" class="font tile-title" fill="#094a3f">Scripts &amp; Macros</text>
       <text x="134" y="570" class="font body-text" fill="#1f423d">Edit and run in Script Editor</text>
       <text x="134" y="598" class="font body-text" fill="#1f423d">or record with Macro Recorder</text>
@@ -104,11 +143,7 @@
     <g id="tool-commands">
       <rect x="446" y="466" width="316" height="154" rx="14" fill="#ffffff" stroke="#b6dcd2" stroke-width="2"/>
       <rect x="466" y="486" width="48" height="48" rx="12" fill="#e3f3ed"/>
-      <g transform="translate(474.4, 494.4) scale(1.3)" fill="none" stroke="#0f6e5e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="16" rx="2.5"/>
-        <polyline points="7.5 10 10.5 12.5 7.5 15"/>
-        <line x1="13" y1="15" x2="16.5" y2="15"/>
-      </g>
+      <use href="#icon-terminal" x="474.5" y="494.5" width="31" height="31" color="#0f6e5e" stroke-width="1.9"/>
       <text x="528" y="518" class="font tile-title" fill="#094a3f">Commands</text>
       <text x="466" y="570" class="font body-text" fill="#1f423d">Search and run any</text>
       <text x="466" y="598" class="font body-text" fill="#1f423d">installed ImageJ command</text>
@@ -130,10 +165,7 @@
     <g id="knowledge-fiji-guides">
       <rect x="948" y="290" width="538" height="154" rx="14" fill="#ffffff" stroke="#b5d4df" stroke-width="2"/>
       <rect x="968" y="310" width="48" height="48" rx="12" fill="#e2f1f6"/>
-      <g transform="translate(976.4, 317.8) scale(1.3)" fill="none" stroke="#0e6478" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M 3 6.5 C 6 5.2 9.5 5.5 12 7.5 C 14.5 5.5 18 5.2 21 6.5 V 18.5 C 18 17.2 14.5 17.5 12 19.5 C 9.5 17.5 6 17.2 3 18.5 Z"/>
-        <line x1="12" y1="7.5" x2="12" y2="19.5"/>
-      </g>
+      <use href="#icon-book" x="976.5" y="318.5" width="31" height="31" color="#0e6478" stroke-width="1.9"/>
       <text x="1030" y="342" class="font tile-title" fill="#0b4958">Fiji Guides</text>
       <rect x="1328" y="317" width="138" height="32" rx="16" fill="#e2f1f6" stroke="#4f8fa3" stroke-width="1.8"/>
       <text x="1397" y="338" text-anchor="middle" class="font pill-sm" fill="#0b4958">Available now</text>
@@ -144,11 +176,7 @@
     <g id="knowledge-best-practices">
       <rect x="948" y="466" width="538" height="154" rx="14" fill="#f3f8fa" stroke="#4f8fa3" stroke-width="2.2" stroke-dasharray="7 5"/>
       <rect x="968" y="486" width="48" height="48" rx="12" fill="#e2f1f6"/>
-      <g transform="translate(976.4, 494.4) scale(1.3)" fill="none" stroke="#0e6478" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M 6.5 4 H 14.2 L 18.2 8 V 19 A 1 1 0 0 1 17.2 20 H 6.8 A 1 1 0 0 1 5.8 19 V 5 A 1 1 0 0 1 6.8 4 Z"/>
-        <polyline points="14 4 14 8.2 18.2 8.2"/>
-        <polyline points="8.8 14.2 11.1 16.4 15.4 11.8"/>
-      </g>
+      <use href="#icon-best-practices" x="976.5" y="494.5" width="31" height="31" color="#0e6478" stroke-width="1.9"/>
       <text x="1030" y="518" class="font tile-title" fill="#0b4958">Bioimage Best Practices</text>
       <rect x="1352" y="493" width="114" height="32" rx="16" fill="#e2f1f6" stroke="#4f8fa3" stroke-width="1.8" stroke-dasharray="5 3"/>
       <text x="1409" y="514" text-anchor="middle" class="font pill-sm" fill="#0b4958">Expanding</text>
@@ -168,18 +196,12 @@
     <line x1="280" y1="680" x2="280" y2="840" stroke="#c4d3dc" stroke-width="2"/>
     <rect x="90" y="680" width="1420" height="160" rx="18" fill="none" stroke="#3a5f5b" stroke-width="3.2"/>
 
-    <g transform="translate(159.2, 708) scale(2.15)" fill="none" stroke="#173a36" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M 12 3 L 19 6 V 11.5 C 19 16.2 15.9 19.8 12 21 C 8.1 19.8 5 16.2 5 11.5 V 6 Z"/>
-      <polyline points="9 12 11.2 14.2 15.2 9.8"/>
-    </g>
+    <use href="#icon-shield" x="159" y="708" width="52" height="52" color="#173a36" stroke-width="1.95"/>
     <text x="185" y="803" text-anchor="middle" class="font guard-head">Safeguards</text>
 
     <g id="safeguard-pixel-privacy">
       <rect x="306" y="704" width="42" height="42" rx="10" fill="#e3f3ed"/>
-      <g transform="translate(313.2, 711.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="5" y="11" width="14" height="9.5" rx="2"/>
-        <path d="M 8 11 V 8 A 4 4 0 0 1 16 8 V 11"/>
-      </g>
+      <use href="#icon-lock" x="313" y="711" width="28" height="28" color="#0f6e5e" stroke-width="1.95"/>
       <text x="360" y="732" class="font guard-title">Pixel Privacy Opt-In</text>
       <text x="306" y="778" class="font guard-body">Pixels stay off cloud models unless enabled.</text>
       <text x="306" y="806" class="font guard-body">Local models run offline.</text>
@@ -189,12 +211,7 @@
 
     <g id="safeguard-scoped-calls">
       <rect x="716" y="704" width="42" height="42" rx="10" fill="#e3f3ed"/>
-      <g transform="translate(723.2, 711.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="4" y1="8" x2="20" y2="8"/>
-        <circle cx="9.5" cy="8" r="2.3" fill="#e3f3ed"/>
-        <line x1="4" y1="16" x2="20" y2="16"/>
-        <circle cx="15" cy="16" r="2.3" fill="#e3f3ed"/>
-      </g>
+      <use href="#icon-sliders" x="723" y="711" width="28" height="28" color="#0f6e5e" stroke-width="1.95"/>
       <text x="770" y="732" class="font guard-title">Scoped, Fail-Safe Actions</text>
       <text x="716" y="778" class="font guard-body"><tspan class="mono guard-code">ToolScope</tspan> keeps chat-only tools off MCP.</text>
       <text x="716" y="806" class="font guard-body">No agent password access. Ambiguity fails.</text>
@@ -204,11 +221,7 @@
 
     <g id="safeguard-dialog-safe">
       <rect x="1126" y="704" width="42" height="42" rx="10" fill="#e3f3ed"/>
-      <g transform="translate(1133.2, 711.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="8.5"/>
-        <line x1="9.6" y1="8.8" x2="9.6" y2="15.2"/>
-        <line x1="14.4" y1="8.8" x2="14.4" y2="15.2"/>
-      </g>
+      <use href="#icon-pause" x="1133" y="711" width="28" height="28" color="#0f6e5e" stroke-width="1.95"/>
       <text x="1180" y="732" class="font guard-title">Dialog-Safe, Tracked Runs</text>
       <text x="1126" y="778" class="font guard-body">Pauses for modal and save dialogs.</text>
       <text x="1126" y="806" class="font guard-body">Reports before and after state changes.</text>

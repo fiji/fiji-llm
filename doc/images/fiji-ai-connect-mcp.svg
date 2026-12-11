@@ -37,6 +37,83 @@
     <marker id="arrowTerra" viewBox="0 0 21 19" refX="12.5" refY="9.5" markerWidth="21" markerHeight="19" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
       <path d="M 1 1.6 L 20 9.5 L 1 17.4 Z" fill="#b84a27"/>
     </marker>
+
+    <symbol id="icon-brackets" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="8 7 3 12 8 17"/>
+      <polyline points="16 7 21 12 16 17"/>
+    </symbol>
+    <symbol id="icon-cursor" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="5 4 19 11 12.5 13 10 19.5"/>
+    </symbol>
+    <symbol id="icon-desktop" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4.5" width="18" height="12" rx="2"/>
+      <line x1="8" y1="20" x2="16" y2="20"/>
+      <line x1="12" y1="16.5" x2="12" y2="20"/>
+    </symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 12 3 V 15"/>
+      <polyline points="7.5 10.5 12 15 16.5 10.5"/>
+      <path d="M 4 17.5 V 19 A 1.5 1.5 0 0 0 5.5 20.5 H 18.5 A 1.5 1.5 0 0 0 20 19 V 17.5"/>
+    </symbol>
+    <symbol id="icon-fiji" viewBox="0 0 52 52" overflow="visible" fill="currentColor" stroke="none">
+      <rect x="4" y="4" width="44" height="8" rx="1.4"/>
+      <rect x="4" y="4" width="8" height="44" rx="1.4"/>
+      <rect x="16" y="16" width="8" height="20" rx="1.4"/>
+      <rect x="28" y="16" width="8" height="32" rx="1.4"/>
+      <rect x="16" y="40" width="20" height="8" rx="1.4"/>
+      <rect x="40" y="16" width="8" height="20" rx="1.4"/>
+    </symbol>
+    <symbol id="icon-folder-check" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 4 7 A 2 2 0 0 1 6 5 H 10 L 12 7 H 18 A 2 2 0 0 1 20 9 V 17 A 2 2 0 0 1 18 19 H 6 A 2 2 0 0 1 4 17 Z"/>
+      <polyline points="9.2 13 11.2 15 15 11.2"/>
+    </symbol>
+    <symbol id="icon-gear" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M 10.4 2.2 H 13.6 L 14.2 4.4 A 6.6 6.6 0 0 1 15.8 5.1 L 17.8 4 L 20 6.2 L 18.9 8.2 A 6.6 6.6 0 0 1 19.6 9.8 L 21.8 10.4 V 13.6 L 19.6 14.2 A 6.6 6.6 0 0 1 18.9 15.8 L 20 17.8 L 17.8 20 L 15.8 18.9 A 6.6 6.6 0 0 1 14.2 19.6 L 13.6 21.8 H 10.4 L 9.8 19.6 A 6.6 6.6 0 0 1 8.2 18.9 L 6.2 20 L 4 17.8 L 5.1 15.8 A 6.6 6.6 0 0 1 4.4 14.2 L 2.2 13.6 V 10.4 L 4.4 9.8 A 6.6 6.6 0 0 1 5.1 8.2 L 4 6.2 L 6.2 4 L 8.2 5.1 A 6.6 6.6 0 0 1 9.8 4.4 Z"/>
+    </symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5" y="11" width="14" height="9.5" rx="2"/>
+      <path d="M 8 11 V 8 A 4 4 0 0 1 16 8 V 11"/>
+    </symbol>
+    <symbol id="icon-mcp" viewBox="0 0 28 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="2" y1="12" x2="5.5" y2="12"/>
+      <path d="M 9.5 7.5 H 11.2 V 16.5 H 9.5 A 4 4 0 0 1 5.5 12.5 V 11.5 A 4 4 0 0 1 9.5 7.5 Z"/>
+      <line x1="11.4" y1="9.8" x2="14.6" y2="9.8"/>
+      <line x1="11.4" y1="14.2" x2="14.6" y2="14.2"/>
+      <path d="M 18.8 7.5 H 16.8 V 16.5 H 18.8 A 4 4 0 0 0 22.8 12.5 V 11.5 A 4 4 0 0 0 18.8 7.5 Z"/>
+      <line x1="22.8" y1="12" x2="26.5" y2="12"/>
+    </symbol>
+    <symbol id="icon-nav-arrow" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12 4 19.5 19.5 12 16 4.5 19.5"/>
+    </symbol>
+    <symbol id="icon-power" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 12 3 V 11"/>
+      <path d="M 7.5 6.2 A 7.5 7.5 0 1 0 16.5 6.2"/>
+    </symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 12 3 L 19 6 V 11.5 C 19 16.2 15.9 19.8 12 21 C 8.1 19.8 5 16.2 5 11.5 V 6 Z"/>
+      <polyline points="9 12 11.2 14.2 15.2 9.8"/>
+    </symbol>
+    <symbol id="icon-supervisor" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="6" y="6" width="12" height="12" rx="2"/>
+      <rect x="9.5" y="9.5" width="5" height="5" rx="0.8"/>
+      <line x1="9.5" y1="3" x2="9.5" y2="6"/>
+      <line x1="14.5" y1="3" x2="14.5" y2="6"/>
+      <line x1="9.5" y1="18" x2="9.5" y2="21"/>
+      <line x1="14.5" y1="18" x2="14.5" y2="21"/>
+      <line x1="3" y1="9.5" x2="6" y2="9.5"/>
+      <line x1="3" y1="14.5" x2="6" y2="14.5"/>
+      <line x1="18" y1="9.5" x2="21" y2="9.5"/>
+      <line x1="18" y1="14.5" x2="21" y2="14.5"/>
+    </symbol>
+    <symbol id="icon-terminal" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+      <polyline points="7.5 10 10.5 12.5 7.5 15"/>
+      <line x1="13" y1="15" x2="16.5" y2="15"/>
+    </symbol>
+    <symbol id="icon-tools" viewBox="0 0 24 24" overflow="visible" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 14.7 6.3 A 1 1 0 0 0 14.7 7.7 L 16.3 9.3 A 1 1 0 0 0 17.7 9.3 L 21.47 5.53 A 6 6 0 0 1 13.53 13.47 L 6.62 20.38 A 2.12 2.12 0 0 1 3.62 17.38 L 10.53 10.47 A 6 6 0 0 1 18.47 2.53 Z"/>
+    </symbol>
   </defs>
 
   <!-- Explicit white rounded card ensures contrast on GitHub light and dark themes -->
@@ -55,34 +132,19 @@
     <rect x="90" y="162" width="234" height="418" rx="18" fill="none" stroke="#b84a27" stroke-width="3.5"/>
     <text x="207" y="206" text-anchor="middle" class="font card-title" fill="#7d2c12">AI Clients</text>
 
-    <g transform="translate(106, 250) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="4.5" width="18" height="12" rx="2"/>
-      <line x1="8" y1="20" x2="16" y2="20"/>
-      <line x1="12" y1="16.5" x2="12" y2="20"/>
-    </g>
+    <use href="#icon-desktop" x="106" y="250" width="25" height="25" color="#b84a27" stroke-width="2.1"/>
     <text x="140" y="268" class="font list-item">Claude Desktop</text>
 
-    <g transform="translate(106, 298) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="8 7 3 12 8 17"/>
-      <polyline points="16 7 21 12 16 17"/>
-    </g>
+    <use href="#icon-brackets" x="106" y="298" width="25" height="25" color="#b84a27" stroke-width="2.1"/>
     <text x="140" y="316" class="font list-item">VS Code</text>
 
-    <g transform="translate(106, 346) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="4" width="18" height="16" rx="2.5"/>
-      <polyline points="7.5 10 10.5 12.5 7.5 15"/>
-      <line x1="13" y1="15" x2="16.5" y2="15"/>
-    </g>
+    <use href="#icon-terminal" x="106" y="346" width="25" height="25" color="#b84a27" stroke-width="2.1"/>
     <text x="140" y="364" class="font list-item">Claude Code</text>
 
-    <g transform="translate(106, 394) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-      <polygon points="12 4 19.5 19.5 12 16 4.5 19.5"/>
-    </g>
+    <use href="#icon-nav-arrow" x="106" y="394" width="25" height="25" color="#b84a27" stroke-width="2.1"/>
     <text x="140" y="412" class="font list-item">Antigravity</text>
 
-    <g transform="translate(106, 442) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-      <polygon points="5 4 19 11 12.5 13 10 19.5"/>
-    </g>
+    <use href="#icon-cursor" x="106" y="442" width="25" height="25" color="#b84a27" stroke-width="2.1"/>
     <text x="140" y="460" class="font list-item">Cursor</text>
 
     <circle cx="191" cy="512" r="3" fill="#4a6070"/>
@@ -97,14 +159,7 @@
     <line x1="412" y1="242" x2="910" y2="242" stroke="#e4b9a6" stroke-width="1.8"/>
     <rect x="412" y="162" width="498" height="418" rx="20" fill="none" stroke="#b84a27" stroke-width="3.5"/>
 
-    <g transform="translate(428, 187) scale(1.22)" fill="none" stroke="#b84a27" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-      <line x1="2" y1="12" x2="5.5" y2="12"/>
-      <path d="M 9.5 7.5 H 11.2 V 16.5 H 9.5 A 4 4 0 0 1 5.5 12.5 V 11.5 A 4 4 0 0 1 9.5 7.5 Z"/>
-      <line x1="11.4" y1="9.8" x2="14.6" y2="9.8"/>
-      <line x1="11.4" y1="14.2" x2="14.6" y2="14.2"/>
-      <path d="M 18.8 7.5 H 16.8 V 16.5 H 18.8 A 4 4 0 0 0 22.8 12.5 V 11.5 A 4 4 0 0 0 18.8 7.5 Z"/>
-      <line x1="22.8" y1="12" x2="26.5" y2="12"/>
-    </g>
+    <use href="#icon-mcp" x="428" y="187" width="34" height="29" color="#b84a27" stroke-width="1.85"/>
     <text x="472" y="201" class="font card-title" fill="#7d2c12">fiji-mcp</text>
     <text x="472" y="227" class="font card-sub" fill="#472a20">Recommended launcher</text>
 
@@ -114,11 +169,7 @@
     <g id="launcher-provisioning">
       <rect x="426" y="258" width="470" height="148" rx="14" fill="#ffffff" stroke="#e4b9a6" stroke-width="2"/>
       <rect x="438" y="271" width="34" height="34" rx="9" fill="#fbece4"/>
-      <g transform="translate(444.2, 277.2) scale(0.9)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M 12 3 V 15"/>
-        <polyline points="7.5 10.5 12 15 16.5 10.5"/>
-        <path d="M 4 17.5 V 19 A 1.5 1.5 0 0 0 5.5 20.5 H 18.5 A 1.5 1.5 0 0 0 20 19 V 17.5"/>
-      </g>
+      <use href="#icon-download" x="444" y="277" width="22" height="22" color="#b84a27" stroke-width="2.1"/>
       <text x="482" y="295" class="font tile-title" fill="#7d2c12">Provisioning &amp; Lazy Launch</text>
 
       <circle cx="446" cy="328" r="3.5" fill="#b84a27"/>
@@ -134,11 +185,7 @@
     <g id="launcher-meta-tools">
       <rect x="426" y="422" width="470" height="142" rx="14" fill="#ffffff" stroke="#e4b9a6" stroke-width="2"/>
       <rect x="438" y="434" width="34" height="34" rx="9" fill="#fbece4"/>
-      <g transform="translate(443.5, 439.5) scale(0.95)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="16" rx="2.5"/>
-        <polyline points="7.5 10 10.5 12.5 7.5 15"/>
-        <line x1="13" y1="15" x2="16.5" y2="15"/>
-      </g>
+      <use href="#icon-supervisor" x="443.5" y="439.5" width="23" height="23" color="#b84a27" stroke-width="2.1"/>
       <text x="482" y="458" class="font tile-title" fill="#7d2c12">Supervisor Meta-Tools</text>
 
       <rect x="440" y="478" width="216" height="32" rx="10" fill="#fdf6f2" stroke="#e4b9a6" stroke-width="1.8"/>
@@ -161,14 +208,7 @@
     <line x1="1008" y1="242" x2="1510" y2="242" stroke="#b7d4f2" stroke-width="1.8"/>
     <rect x="1008" y="162" width="502" height="490" rx="20" fill="none" stroke="#1b6ec2" stroke-width="3.5"/>
 
-    <g transform="translate(1024, 183.4) scale(0.72)">
-      <rect x="4" y="4" width="44" height="8" rx="1.4" fill="#1b6ec2"/>
-      <rect x="4" y="4" width="8" height="44" rx="1.4" fill="#1b6ec2"/>
-      <rect x="16" y="16" width="8" height="20" rx="1.4" fill="#1b6ec2"/>
-      <rect x="28" y="16" width="8" height="32" rx="1.4" fill="#1b6ec2"/>
-      <rect x="16" y="40" width="20" height="8" rx="1.4" fill="#1b6ec2"/>
-      <rect x="40" y="16" width="8" height="20" rx="1.4" fill="#1b6ec2"/>
-    </g>
+    <use href="#icon-fiji" x="1024" y="183.5" width="37" height="37" color="#1b6ec2"/>
     <text x="1072" y="201" class="font card-title" fill="#134173">Fiji MCP Server</text>
     <text x="1072" y="227" class="font card-sub" fill="#244261">Runs inside Fiji</text>
 
@@ -198,11 +238,7 @@
     <g id="fiji-shared-tool-core">
       <rect x="1024" y="450" width="470" height="86" rx="14" fill="#f3faf8" stroke="#0f6e5e" stroke-width="2.5"/>
       <rect x="1038" y="462" width="34" height="34" rx="9" fill="#d4ece3"/>
-      <g transform="translate(1043.6, 467.6) scale(0.95)" fill="none" stroke="#0f6e5e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="8 7 3 12 8 17"/>
-        <polyline points="16 7 21 12 16 17"/>
-        <line x1="14" y1="5" x2="10" y2="19"/>
-      </g>
+      <use href="#icon-tools" x="1043.5" y="467.5" width="23" height="23" color="#0f6e5e" stroke-width="2.1"/>
       <text x="1082" y="486" class="font tile-title" fill="#094a3f">Shared Tools &amp; Guides</text>
       <rect x="1330" y="463" width="152" height="32" rx="16" fill="#ffffff" stroke="#4b9688" stroke-width="1.8"/>
       <text x="1406" y="484" text-anchor="middle" class="mono pill-sm" fill="#094a3f">AiToolService</text>
@@ -212,12 +248,7 @@
     <g id="fiji-manage-mcp">
       <rect x="1024" y="550" width="470" height="86" rx="13" fill="#ffffff" stroke="#b7d4f2" stroke-width="2"/>
       <rect x="1038" y="562" width="34" height="34" rx="9" fill="#e6f1fc"/>
-      <g transform="translate(1043.6, 567.6) scale(0.95)" fill="none" stroke="#1b6ec2" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="4" y1="8" x2="20" y2="8"/>
-        <circle cx="9.5" cy="8" r="2.3" fill="#e6f1fc"/>
-        <line x1="4" y1="16" x2="20" y2="16"/>
-        <circle cx="15" cy="16" r="2.3" fill="#e6f1fc"/>
-      </g>
+      <use href="#icon-gear" x="1043.5" y="567.5" width="23" height="23" color="#1b6ec2" stroke-width="2.1"/>
       <text x="1082" y="586" class="font tile-title" fill="#134173">Manage Fiji MCP Server...</text>
       <rect x="1360" y="563" width="122" height="32" rx="16" fill="#f3f8fe" stroke="#6ea4db" stroke-width="1.8"/>
       <text x="1421" y="584" text-anchor="middle" class="mono pill-sm" fill="#134173">Manage_MCP</text>
@@ -248,18 +279,12 @@
     <line x1="280" y1="680" x2="280" y2="840" stroke="#c4d3dc" stroke-width="2"/>
     <rect x="90" y="680" width="1420" height="160" rx="18" fill="none" stroke="#3a5f5b" stroke-width="3.2"/>
 
-    <g transform="translate(159.2, 708) scale(2.15)" fill="none" stroke="#173a36" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M 12 3 L 19 6 V 11.5 C 19 16.2 15.9 19.8 12 21 C 8.1 19.8 5 16.2 5 11.5 V 6 Z"/>
-      <polyline points="9 12 11.2 14.2 15.2 9.8"/>
-    </g>
+    <use href="#icon-shield" x="159" y="708" width="52" height="52" color="#173a36" stroke-width="1.95"/>
     <text x="185" y="803" text-anchor="middle" class="font guard-head">Safeguards</text>
 
     <g id="safeguard-ownership">
       <rect x="306" y="704" width="42" height="42" rx="10" fill="#e3f3ed"/>
-      <g transform="translate(313.2, 711.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M 12 3 V 11"/>
-        <path d="M 7.5 6.2 A 7.5 7.5 0 1 0 16.5 6.2"/>
-      </g>
+      <use href="#icon-power" x="313" y="711" width="28" height="28" color="#0f6e5e" stroke-width="1.95"/>
       <text x="360" y="732" class="font guard-title">Safe Ownership &amp; Exit</text>
       <text x="306" y="778" class="font guard-body">Read-only attach leaves your Fiji open.</text>
       <text x="306" y="806" class="font guard-body">Managed quit respects unsaved prompts.</text>
@@ -269,10 +294,7 @@
 
     <g id="safeguard-installs">
       <rect x="716" y="704" width="42" height="42" rx="10" fill="#e3f3ed"/>
-      <g transform="translate(723.2, 711.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M 4 7 A 2 2 0 0 1 6 5 H 10 L 12 7 H 18 A 2 2 0 0 1 20 9 V 17 A 2 2 0 0 1 18 19 H 6 A 2 2 0 0 1 4 17 Z"/>
-        <polyline points="9.2 13 11.2 15 15 11.2"/>
-      </g>
+      <use href="#icon-folder-check" x="723" y="711" width="28" height="28" color="#0f6e5e" stroke-width="1.95"/>
       <text x="770" y="732" class="font guard-title">Protected Fiji Installs</text>
       <text x="716" y="778" class="font guard-body">Checks Java 17+ and SHA-256 downloads.</text>
       <text x="716" y="806" class="font guard-body">Never edits your Fiji without opt-in.</text>
@@ -282,10 +304,7 @@
 
     <g id="safeguard-local-access">
       <rect x="1126" y="704" width="42" height="42" rx="10" fill="#e3f3ed"/>
-      <g transform="translate(1133.2, 711.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="5" y="11" width="14" height="9.5" rx="2"/>
-        <path d="M 8 11 V 8 A 4 4 0 0 1 16 8 V 11"/>
-      </g>
+      <use href="#icon-lock" x="1133" y="711" width="28" height="28" color="#0f6e5e" stroke-width="1.95"/>
       <text x="1180" y="732" class="font guard-title">Local-Only Access</text>
       <text x="1126" y="778" class="font guard-body">Reachable only on your computer.</text>
       <text x="1126" y="806" class="font guard-body">Blocks requests from remote web pages.</text>

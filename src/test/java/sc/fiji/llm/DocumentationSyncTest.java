@@ -40,10 +40,13 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -56,8 +59,10 @@ import javax.xml.parsers.ParserConfigurationException;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.w3c.dom.Attr;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.ErrorHandler;
@@ -72,6 +77,7 @@ import org.xml.sax.SAXParseException;
 public class DocumentationSyncTest {
 
 	private static final String SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+	private static final String SHARED_ICONS_FILE = "shared-icons.svg";
 	private static final String SHARED_STYLES_BEGIN = "/* BEGIN SHARED STYLES */";
 	private static final String SHARED_STYLES_END = "/* END SHARED STYLES */";
 	private static final String STANDARD_CANVAS_VIEWBOX = "0 0 1600 900";
@@ -131,23 +137,44 @@ public class DocumentationSyncTest {
 	}
 
 	@Test
+	public void testSharedIconsLibraryIsValid() throws IOException {
+		final Path sharedIconsFile = repoRoot().resolve("doc").resolve("images")
+			.resolve(SHARED_ICONS_FILE);
+		assertTrue("Expected doc/images/shared-icons.svg to exist",
+			Files.isRegularFile(sharedIconsFile));
+
+		final String content = Files.readString(sharedIconsFile,
+			StandardCharsets.UTF_8);
+		final List<String> violations = validateSharedIconsLibrary(
+			"doc/images/" + SHARED_ICONS_FILE, content);
+		assertTrue("Shared icon library violations:\n" + String.join("\n",
+			violations), violations.isEmpty());
+	}
+
+	@Test
 	public void testRepositorySvgsFollowSharedStyleContract() throws IOException {
 		final Path imagesDir = repoRoot().resolve("doc").resolve("images");
 		final Path sharedCssFile = imagesDir.resolve("shared-styles.css");
+		final Path sharedIconsFile = imagesDir.resolve(SHARED_ICONS_FILE);
 		assertTrue("Expected doc/images/shared-styles.css to exist",
 			Files.isRegularFile(sharedCssFile));
+		assertTrue("Expected doc/images/shared-icons.svg to exist",
+			Files.isRegularFile(sharedIconsFile));
 
 		final SharedSvgStyle style = parseSharedSvgStyle(Files.readString(
 			sharedCssFile, StandardCharsets.UTF_8));
-		final List<Path> svgFiles = listRepositorySvgs(imagesDir);
+		final SharedSvgIcons icons = parseSharedSvgIcons(Files.readString(
+			sharedIconsFile, StandardCharsets.UTF_8));
+		final List<Path> svgFiles = listDiagramSvgs(imagesDir);
 
 		final List<String> violations = new ArrayList<>();
 		for (final Path svgFile : svgFiles) {
+			final String label = repoRoot().relativize(svgFile).toString();
 			final String content = Files.readString(svgFile, StandardCharsets.UTF_8);
-			violations.addAll(validateSvgStyle(repoRoot().relativize(svgFile)
-				.toString(), content, style));
+			violations.addAll(validateSvgStyle(label, content, style));
+			violations.addAll(validateSvgIcons(label, content, icons));
 		}
-		assertTrue("SVG style contract violations:\n" + String.join("\n",
+		assertTrue("SVG style or icon contract violations:\n" + String.join("\n",
 			violations), violations.isEmpty());
 	}
 
@@ -311,6 +338,62 @@ public class DocumentationSyncTest {
 			"width=\"38\" height=\"38\"");
 		assertTrue(validateSvgStyle("tile.svg", smallIconTile, style).stream()
 			.anyMatch(v -> v.contains("icon tile must be 42x42")));
+	}
+
+	@Test
+	public void testSvgIconValidatorRejectsDriftDuplicatesAndRawGroups() {
+		final String libraryXml =
+			"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><defs>" +
+				"<symbol id=\"icon-chat\" viewBox=\"0 0 24 24\" overflow=\"visible\" fill=\"none\" stroke=\"currentColor\">" +
+				"<circle cx=\"12\" cy=\"12\" r=\"9\"/></symbol>" +
+				"<symbol id=\"icon-tools\" viewBox=\"0 0 24 24\" overflow=\"visible\" fill=\"none\" stroke=\"currentColor\">" +
+				"<line x1=\"4\" y1=\"4\" x2=\"20\" y2=\"20\"/></symbol>" +
+				"</defs></svg>";
+		assertTrue(validateSharedIconsLibrary("shared-icons.svg", libraryXml)
+			.isEmpty());
+
+		final String badLibraryColor = libraryXml.replace("currentColor",
+			"#1b6ec2");
+		assertTrue(validateSharedIconsLibrary("shared-icons.svg", badLibraryColor)
+			.stream().anyMatch(v -> v.contains("hardcoded hex color")));
+
+		final SharedSvgIcons icons = parseSharedSvgIcons(libraryXml);
+		final String validDiagram =
+			"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1600 900\"><defs>" +
+				"<symbol id=\"icon-chat\" viewBox=\"0 0 24 24\" overflow=\"visible\" fill=\"none\" stroke=\"currentColor\">" +
+				"<circle cx=\"12\" cy=\"12\" r=\"9\"/></symbol>" +
+				"</defs><use href=\"#icon-chat\" x=\"10\" y=\"10\" width=\"24\" height=\"24\" color=\"#1b6ec2\"/></svg>";
+		assertTrue(validateSvgIcons("ok.svg", validDiagram, icons).isEmpty());
+
+		final String driftedSymbol = validDiagram.replace("r=\"9\"", "r=\"8\"");
+		assertTrue(validateSvgIcons("drift.svg", driftedSymbol, icons).stream()
+			.anyMatch(v -> v.contains("diverges from doc/images/shared-icons.svg")));
+
+		final String unknownSymbol = validDiagram.replace("icon-chat",
+			"icon-unknown");
+		assertTrue(validateSvgIcons("unknown.svg", unknownSymbol, icons).stream()
+			.anyMatch(v -> v.contains("not defined in doc/images/shared-icons.svg")));
+
+		final String duplicateUse = validDiagram.replace("</svg>",
+			"<use href=\"#icon-chat\" x=\"50\" y=\"10\" width=\"24\" height=\"24\" color=\"#1b6ec2\"/></svg>");
+		assertTrue(validateSvgIcons("dup.svg", duplicateUse, icons).stream()
+			.anyMatch(v -> v.contains("reuses icon '#icon-chat' more than once")));
+
+		final String unusedSymbol = validDiagram.replace("</defs>",
+			"<symbol id=\"icon-tools\" viewBox=\"0 0 24 24\" overflow=\"visible\" fill=\"none\" stroke=\"currentColor\">" +
+				"<line x1=\"4\" y1=\"4\" x2=\"20\" y2=\"20\"/></symbol></defs>");
+		assertTrue(validateSvgIcons("unused.svg", unusedSymbol, icons).stream()
+			.anyMatch(v -> v.contains("unused <symbol id=\"icon-tools\">")));
+
+		final String missingTarget = validDiagram.replace("</svg>",
+			"<use href=\"#icon-tools\" x=\"50\" y=\"10\" width=\"24\" height=\"24\"/></svg>");
+		assertTrue(validateSvgIcons("missing.svg", missingTarget, icons).stream()
+			.anyMatch(v -> v.contains("references undefined symbol '#icon-tools'")));
+
+		final String rawIconGroup = validDiagram.replace("</svg>",
+			"<g transform=\"translate(10, 10) scale(1)\"><circle cx=\"5\" cy=\"5\" r=\"3\"/></g></svg>");
+		assertTrue(validateSvgIcons("raw.svg", rawIconGroup, icons).stream()
+			.anyMatch(v -> v.contains("raw transformed <g>")));
 	}
 
 	@Test
@@ -743,6 +826,190 @@ public class DocumentationSyncTest {
 					where);
 			}
 		}
+	}
+
+	private static List<Path> listDiagramSvgs(final Path imagesDir)
+		throws IOException
+	{
+		final List<Path> diagramSvgs = listRepositorySvgs(imagesDir).stream()
+			.filter(path -> !SHARED_ICONS_FILE.equalsIgnoreCase(path.getFileName()
+				.toString())).toList();
+		assertFalse("Expected at least one diagram SVG under doc/images/",
+			diagramSvgs.isEmpty());
+		return diagramSvgs;
+	}
+
+	static List<String> validateSharedIconsLibrary(final String label,
+		final String content)
+	{
+		final List<String> violations = new ArrayList<>();
+		final Document doc;
+		try {
+			doc = parseXmlQuietly(content);
+		}
+		catch (final SAXException | IOException e) {
+			violations.add(label + ": invalid XML (" + e.getMessage() + ")");
+			return violations;
+		}
+
+		final NodeList symbols = doc.getElementsByTagNameNS("*", "symbol");
+		if (symbols.getLength() == 0) {
+			violations.add(label + ": expected at least one <symbol> definition");
+			return violations;
+		}
+		final Set<String> seenIds = new HashSet<>();
+		for (int i = 0; i < symbols.getLength(); i++) {
+			final Element symbol = (Element) symbols.item(i);
+			final String id = symbol.getAttribute("id").trim();
+			if (id.isEmpty() || !id.startsWith("icon-")) {
+				violations.add(label + ": <symbol> id must start with 'icon-' (got '" +
+					id + "')");
+			}
+			else if (!seenIds.add(id)) {
+				violations.add(label + ": duplicate <symbol id=\"" + id + "\">");
+			}
+			if (symbol.getAttribute("viewBox").isBlank()) {
+				violations.add(label + ": <symbol id=\"" + id +
+					"\"> missing viewBox");
+			}
+			if (!"visible".equals(symbol.getAttribute("overflow").trim())) {
+				violations.add(label + ": <symbol id=\"" + id +
+					"\"> must set overflow=\"visible\"");
+			}
+			final String canonical = canonicalizeElement(symbol);
+			final Matcher hex = HEX_COLOR_PATTERN.matcher(canonical);
+			if (hex.find()) {
+				violations.add(label + ": <symbol id=\"" + id +
+					"\"> contains hardcoded hex color '" + hex.group() +
+					"' (use currentColor instead)");
+			}
+		}
+		return violations;
+	}
+
+	static SharedSvgIcons parseSharedSvgIcons(final String content) {
+		final Document doc;
+		try {
+			doc = parseXmlQuietly(content);
+		}
+		catch (final SAXException | IOException e) {
+			throw new IllegalStateException("Failed to parse shared-icons.svg", e);
+		}
+		final Map<String, String> symbols = new LinkedHashMap<>();
+		final NodeList nodes = doc.getElementsByTagNameNS("*", "symbol");
+		for (int i = 0; i < nodes.getLength(); i++) {
+			final Element symbol = (Element) nodes.item(i);
+			final String id = symbol.getAttribute("id").trim();
+			if (!id.isEmpty()) {
+				symbols.put(id, canonicalizeElement(symbol));
+			}
+		}
+		return new SharedSvgIcons(symbols);
+	}
+
+	static List<String> validateSvgIcons(final String label, final String content,
+		final SharedSvgIcons icons)
+	{
+		final List<String> violations = new ArrayList<>();
+		final Document doc;
+		try {
+			doc = parseXmlQuietly(content);
+		}
+		catch (final SAXException | IOException e) {
+			violations.add(label + ": invalid XML (" + e.getMessage() + ")");
+			return violations;
+		}
+
+		final Set<String> definedSymbols = new LinkedHashSet<>();
+		final NodeList symbolNodes = doc.getElementsByTagNameNS("*", "symbol");
+		for (int i = 0; i < symbolNodes.getLength(); i++) {
+			final Element symbol = (Element) symbolNodes.item(i);
+			final String id = symbol.getAttribute("id").trim();
+			if (id.isEmpty()) {
+				violations.add(label + ": <symbol> missing id");
+				continue;
+			}
+			if (!definedSymbols.add(id)) {
+				violations.add(label + ": duplicate <symbol id=\"" + id + "\">");
+			}
+			final String expected = icons.canonicalSymbols.get(id);
+			if (expected == null) {
+				violations.add(label + ": <symbol id=\"" + id +
+					"\"> is not defined in doc/images/" + SHARED_ICONS_FILE);
+			}
+			else if (!expected.equals(canonicalizeElement(symbol))) {
+				violations.add(label + ": <symbol id=\"" + id +
+					"\"> diverges from doc/images/" + SHARED_ICONS_FILE);
+			}
+		}
+
+		final Set<String> usedIcons = new LinkedHashSet<>();
+		final NodeList useNodes = doc.getElementsByTagNameNS("*", "use");
+		for (int i = 0; i < useNodes.getLength(); i++) {
+			final Element use = (Element) useNodes.item(i);
+			final String href = use.getAttribute("href").trim();
+			if (!href.startsWith("#") || href.length() == 1) {
+				violations.add(label +
+					": <use> must reference a local fragment href=\"#icon-...\" (got '" +
+					href + "')");
+				continue;
+			}
+			final String id = href.substring(1);
+			if (!definedSymbols.contains(id)) {
+				violations.add(label + ": <use> references undefined symbol '" + href +
+					"'");
+			}
+			if (id.startsWith("icon-") && !usedIcons.add(id)) {
+				violations.add(label + ": reuses icon '" + href +
+					"' more than once in the same diagram");
+			}
+		}
+
+		for (final String id : definedSymbols) {
+			if (!usedIcons.contains(id)) {
+				violations.add(label + ": unused <symbol id=\"" + id + "\">");
+			}
+		}
+
+		final NodeList groups = doc.getElementsByTagNameNS("*", "g");
+		for (int i = 0; i < groups.getLength(); i++) {
+			final Element group = (Element) groups.item(i);
+			if (!group.getAttribute("transform").isBlank()) {
+				violations.add(label + ": raw transformed <g> ('" + group.getAttribute(
+					"transform") + "') must use a canonical symbol from doc/images/" +
+					SHARED_ICONS_FILE);
+			}
+		}
+		return violations;
+	}
+
+	private static String canonicalizeElement(final Element el) {
+		final StringBuilder out = new StringBuilder();
+		final String name = el.getLocalName() != null ? el.getLocalName()
+			: el.getTagName();
+		out.append('<').append(name);
+		final Map<String, String> attrs = new TreeMap<>();
+		final NamedNodeMap map = el.getAttributes();
+		for (int i = 0; i < map.getLength(); i++) {
+			final Attr attr = (Attr) map.item(i);
+			final String attrName = attr.getName();
+			if (attrName.equals("xmlns") || attrName.startsWith("xmlns:")) continue;
+			attrs.put(attrName, attr.getValue().trim().replaceAll("\\s+", " "));
+		}
+		for (final Map.Entry<String, String> entry : attrs.entrySet()) {
+			out.append(' ').append(entry.getKey()).append("=\"").append(entry
+				.getValue()).append('"');
+		}
+		out.append('>');
+		final NodeList children = el.getChildNodes();
+		for (int i = 0; i < children.getLength(); i++) {
+			final Node child = children.item(i);
+			if (child instanceof Element) {
+				out.append(canonicalizeElement((Element) child));
+			}
+		}
+		out.append("</").append(name).append('>');
+		return out.toString();
 	}
 
 	private static List<String> extractDelimitedLines(final String text) {
@@ -1189,6 +1456,15 @@ public class DocumentationSyncTest {
 			this.sharedClassNames = Collections.unmodifiableSet(sharedClassNames);
 			this.allowedFontSizes = Collections.unmodifiableSet(allowedFontSizes);
 			this.allowedColors = Collections.unmodifiableSet(allowedColors);
+		}
+	}
+
+	static final class SharedSvgIcons {
+
+		private final Map<String, String> canonicalSymbols;
+
+		SharedSvgIcons(final Map<String, String> canonicalSymbols) {
+			this.canonicalSymbols = Collections.unmodifiableMap(canonicalSymbols);
 		}
 	}
 
