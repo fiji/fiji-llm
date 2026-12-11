@@ -31,8 +31,8 @@ architecture.
   - SciJava `@Plugin` extension points or provider families
   - product branding (`Fiji AI Connect`, `Fiji Chat`, `Fiji MCP`, `fiji-llm`)
 - Keep `pom.xml` as the single source of truth for dependency versions. Do not duplicate pinned versions or exact tool/guide counts inside prose or SVG diagrams.
-- Author repository diagrams in `doc/images/` as self-contained plain-text SVGs (inline styles, system fonts, inline icons, explicit light background card for GitHub light and dark themes) or inline Mermaid in Markdown. Do not commit binary PNG exports generated for slide decks.
-- Automated enforcement: `DocumentationSyncTest` (`mvn test`) verifies SVG XML validity and GitHub CSP safety under `doc/images/`, local Markdown image targets in `README.md` and `doc/`, and `doc/TECHNICAL_SUMMARY.md` provider, tool, extension-point, UI command, and `pom.xml` dependency references. After editing an SVG, also render it to PNG (for example with headless Chrome or Edge) and visually inspect the image for clipping, overlaps, and contrast.
+- Author repository diagrams in `doc/images/` as self-contained plain-text SVGs (inline styles synced with `doc/images/shared-styles.css`, system fonts, inline icons, explicit light background card for GitHub light and dark themes) or inline Mermaid in Markdown. Do not commit binary PNG exports generated for slide decks.
+- Automated enforcement: `DocumentationSyncTest` (`mvn test`) verifies SVG XML validity, GitHub CSP safety, and conformance with `doc/images/shared-styles.css` (embedded shared `<style>` block, closed font-size scale and color palette, canonical marker sizes, and `#safeguards-bar` geometry) under `doc/images/`, local Markdown image targets in `README.md` and `doc/`, and `doc/TECHNICAL_SUMMARY.md` provider, tool, extension-point, UI command, and `pom.xml` dependency references. After editing an SVG, also render it to PNG (for example with headless Chrome or Edge) and visually inspect the image for clipping, overlaps, and contrast.
 
 ## Validation
 - This code is meant to run in a live Fiji app and interact with arbitrary LLMs.

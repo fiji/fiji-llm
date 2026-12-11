@@ -1,29 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="title desc">
   <title id="title">Fiji AI Connect: Architecture Overview</title>
-  <desc id="desc">Tier-2 architecture overview of Fiji AI Connect showing how Fiji Chat (with pluggable LLMProvider models via LangChain4j) and Fiji MCP (via @fiji/fiji-mcp stdio launcher or localhost Streamable HTTP) both connect to the same Shared SciJava Core, where Domain Knowledge (AgentGuide) informs Agent Tools (AiToolPlugin). The core builds verifiable, inspectable Fiji scripts and macros while third-party plugins extend the same core. A Safeguards and Reliability strip spans the bottom covering Pixel Privacy, Scoped Actions, and Provider Health.</desc>
+  <desc id="desc">Tier-2 architecture overview of Fiji AI Connect showing how Fiji Chat (with pluggable LLMProvider models via LangChain4j) and Fiji MCP (via @fiji/fiji-mcp stdio launcher or localhost Streamable HTTP) both connect to the same Shared SciJava Core, where Domain Knowledge (AgentGuide) informs Agent Tools (AiToolPlugin). The core builds verifiable, inspectable Fiji scripts and macros while third-party plugins extend the same core. A Safeguards strip spans the bottom covering Pixel Privacy, Scoped Actions, and Provider Health.</desc>
   <defs>
     <style>
+      /* BEGIN SHARED STYLES */
       .font { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
       .mono { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
-      .product-title { font-size: 44px; font-weight: 700; fill: #1f242b; letter-spacing: -0.7px; }
-      .product-sub { font-size: 23px; font-weight: 600; fill: #3b4652; letter-spacing: -0.2px; }
-      .stage-eyebrow { font-size: 14.5px; font-weight: 700; fill: #5a5244; letter-spacing: 1.1px; }
-      .card-title { font-size: 25px; font-weight: 700; letter-spacing: -0.3px; }
-      .card-sub { font-size: 16.5px; font-weight: 600; }
-      .sub-title { font-size: 21px; font-weight: 700; letter-spacing: -0.2px; }
-      .pill-mono { font-size: 14px; font-weight: 700; }
-      .pill-sm { font-size: 13.5px; font-weight: 700; }
-      .body-text { font-size: 17px; font-weight: 500; }
-      .body-bold { font-size: 17.5px; font-weight: 700; }
-      .tile-label { font-size: 18px; font-weight: 700; fill: #0e3a33; }
-      .tile-sub { font-size: 14.5px; font-weight: 500; fill: #21424d; }
-      .code-head { font-size: 14.5px; font-weight: 700; fill: #4c1e59; }
-      .code-line { font-size: 15.2px; font-weight: 600; fill: #1e2d3d; }
-      .code-comment { font-size: 15.2px; font-weight: 600; fill: #602b6e; }
-      .conn-label { font-size: 16.5px; font-weight: 700; }
-      .guard-head { font-size: 20.5px; font-weight: 700; fill: #173a36; letter-spacing: -0.2px; }
-      .guard-title { font-size: 20px; font-weight: 700; fill: #163834; letter-spacing: -0.1px; }
-      .guard-body { font-size: 17px; font-weight: 500; fill: #2b4542; }
+      .wordmark { font-size: 50px; font-weight: 700; fill: #134173; letter-spacing: 0.3px; }
+      .product-title { font-size: 48px; font-weight: 700; fill: #1f242b; letter-spacing: -0.8px; }
+      .hero-title { font-size: 32px; font-weight: 700; letter-spacing: -0.3px; }
+      .card-title { font-size: 28px; font-weight: 700; letter-spacing: -0.3px; }
+      .product-sub { font-size: 25px; font-weight: 600; fill: #3b4652; letter-spacing: -0.2px; }
+      .section-title { font-size: 25px; font-weight: 700; letter-spacing: -0.2px; }
+      .guard-head { font-size: 25px; font-weight: 700; fill: #173a36; letter-spacing: -0.2px; }
+      .tile-title { font-size: 21px; font-weight: 700; letter-spacing: -0.2px; }
+      .list-item { font-size: 21px; font-weight: 600; fill: #1f242b; }
+      .guard-title { font-size: 21px; font-weight: 700; fill: #173a36; letter-spacing: -0.1px; }
+      .card-sub { font-size: 18px; font-weight: 600; }
+      .body-text { font-size: 18px; font-weight: 500; }
+      .body-bold { font-size: 18px; font-weight: 700; }
+      .conn-label { font-size: 18px; font-weight: 700; }
+      .muted-label { font-size: 18px; font-weight: 600; fill: #4a6070; }
+      .guard-body { font-size: 18px; font-weight: 500; fill: #2b4542; }
+      .pill-mono { font-size: 16px; font-weight: 700; }
+      .inline-code { font-size: 16px; font-weight: 700; }
+      .code-line { font-size: 16px; font-weight: 600; fill: #244261; }
+      .conn-sub { font-size: 16px; font-weight: 600; }
+      .guard-code { font-size: 16px; font-weight: 700; fill: #094a3f; }
+      .eyebrow { font-size: 15px; font-weight: 700; letter-spacing: 1.1px; }
+      .pill-sm { font-size: 15px; font-weight: 700; }
+      .caption { font-size: 15px; font-weight: 500; }
+      /* END SHARED STYLES */
     </style>
 
     <!-- userSpaceOnUse keeps arrowhead size fixed regardless of stroke-width -->
@@ -43,54 +50,54 @@
 
   <!-- Outer warm cream frame matching the repository SVG family -->
   <g id="outer-frame">
-    <rect x="40" y="24" width="1520" height="852" rx="28" fill="#f5f3ea" stroke="#d8d1be" stroke-width="2"/>
-    <text x="800" y="78" text-anchor="middle" class="font product-title">Fiji AI Connect</text>
-    <text x="800" y="114" text-anchor="middle" class="font product-sub">Extensible AI architecture for reproducible bioimage analysis workflows</text>
+    <rect x="56" y="32" width="1488" height="836" rx="30" fill="#f5f3ea" stroke="#d8d1be" stroke-width="2.5"/>
+    <text x="800" y="90" text-anchor="middle" class="font product-title">Fiji AI Connect</text>
+    <text x="800" y="128" text-anchor="middle" class="font product-sub">Extensible AI architecture for reproducible bioimage analysis workflows</text>
   </g>
 
   <!-- Stage eyebrows -->
-  <text x="272" y="156" text-anchor="middle" class="font stage-eyebrow">1. ENTRY POINT</text>
-  <text x="784" y="156" text-anchor="middle" class="font stage-eyebrow">2. FIJI INTEGRATION</text>
-  <text x="1321" y="156" text-anchor="middle" class="font stage-eyebrow">3. OUTPUT &amp; ECOSYSTEM</text>
+  <text x="288" y="156" text-anchor="middle" class="font eyebrow" fill="#5a5244">1. ENTRY POINT</text>
+  <text x="779" y="156" text-anchor="middle" class="font eyebrow" fill="#5a5244">2. FIJI INTEGRATION</text>
+  <text x="1307" y="156" text-anchor="middle" class="font eyebrow" fill="#5a5244">3. OUTPUT &amp; ECOSYSTEM</text>
 
   <!-- STAGE 1A: Fiji Chat -->
   <g id="stage1-fiji-chat">
-    <rect x="72" y="172" width="400" height="236" rx="18" fill="#f3f8fe"/>
-    <path d="M 72 190 Q 72 172 90 172 L 454 172 Q 472 172 472 190 L 472 240 L 72 240 Z" fill="#dcebfa"/>
-    <line x1="72" y1="240" x2="472" y2="240" stroke="#aecfef" stroke-width="1.5"/>
-    <rect x="72" y="172" width="400" height="236" rx="18" fill="none" stroke="#1b6ec2" stroke-width="3"/>
+    <rect x="90" y="168" width="396" height="232" rx="18" fill="#f3f8fe"/>
+    <path d="M 90 186 Q 90 168 108 168 L 468 168 Q 486 168 486 186 L 486 238 L 90 238 Z" fill="#dcebfa"/>
+    <line x1="90" y1="238" x2="486" y2="238" stroke="#b7d4f2" stroke-width="1.8"/>
+    <rect x="90" y="168" width="396" height="232" rx="18" fill="none" stroke="#1b6ec2" stroke-width="3.5"/>
 
-    <g transform="translate(88, 187) scale(1.42)" fill="none" stroke="#1b6ec2" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(104, 184) scale(1.42)" fill="none" stroke="#1b6ec2" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
       <path d="M 4 5.5 A 2.5 2.5 0 0 1 6.5 3 H 17.5 A 2.5 2.5 0 0 1 20 5.5 V 13.5 A 2.5 2.5 0 0 1 17.5 16 H 10 L 5.5 19.5 V 16 H 6.5 A 2.5 2.5 0 0 1 4 13.5 Z"/>
       <circle cx="8.5" cy="9.5" r="0.95" fill="#1b6ec2" stroke="none"/>
       <circle cx="12" cy="9.5" r="0.95" fill="#1b6ec2" stroke="none"/>
       <circle cx="15.5" cy="9.5" r="0.95" fill="#1b6ec2" stroke="none"/>
     </g>
-    <text x="132" y="205" class="font card-title" fill="#134173">Fiji Chat</text>
-    <text x="132" y="228" class="font card-sub" fill="#1d528a">In-app assistant for scientists</text>
+    <text x="148" y="202" class="font card-title" fill="#134173">Fiji Chat</text>
+    <text x="148" y="226" class="font card-sub" fill="#244261">In-app assistant for scientists</text>
 
     <!-- Pluggable LLMProvider pill -->
-    <rect x="88" y="256" width="368" height="36" rx="18" fill="#f7f8fc" stroke="#7d85bd" stroke-width="1.6"/>
-    <text x="272" y="279" text-anchor="middle" class="mono pill-mono" fill="#2f3670">@Plugin(LLMProvider) · LangChain4j</text>
+    <rect x="100" y="252" width="376" height="36" rx="18" fill="#f7f8fc" stroke="#8a91c4" stroke-width="1.8"/>
+    <text x="288" y="275" text-anchor="middle" class="mono pill-sm" fill="#2f3670">@Plugin(LLMProvider) · LangChain4j</text>
 
-    <circle cx="102" cy="317" r="4" fill="#1b6ec2"/>
-    <text x="116" y="323" class="font body-text" fill="#203b57">Local Ollama or hosted cloud models</text>
+    <circle cx="110" cy="313" r="4" fill="#1b6ec2"/>
+    <text x="122" y="319" class="font body-text" fill="#244261">Local Ollama or hosted cloud models</text>
 
-    <circle cx="102" cy="350" r="4" fill="#1b6ec2"/>
-    <text x="116" y="356" class="font body-text" fill="#203b57">Guided onboarding &amp; live image context</text>
+    <circle cx="110" cy="345" r="4" fill="#1b6ec2"/>
+    <text x="122" y="351" class="font body-text" fill="#244261">Guided onboarding &amp; live image context</text>
 
-    <circle cx="102" cy="383" r="4" fill="#1b6ec2"/>
-    <text x="116" y="389" class="font body-text" fill="#203b57">Model-independent chat history</text>
+    <circle cx="110" cy="377" r="4" fill="#1b6ec2"/>
+    <text x="122" y="383" class="font body-text" fill="#244261">Model-independent chat history</text>
   </g>
 
   <!-- STAGE 1B: Fiji MCP -->
   <g id="stage1-fiji-mcp">
-    <rect x="72" y="432" width="400" height="236" rx="18" fill="#fdf6f2"/>
-    <path d="M 72 450 Q 72 432 90 432 L 454 432 Q 472 432 472 450 L 472 500 L 72 500 Z" fill="#f9dfd3"/>
-    <line x1="72" y1="500" x2="472" y2="500" stroke="#e4b9a6" stroke-width="1.5"/>
-    <rect x="72" y="432" width="400" height="236" rx="18" fill="none" stroke="#b84a27" stroke-width="3"/>
+    <rect x="90" y="422" width="396" height="232" rx="18" fill="#fdf6f2"/>
+    <path d="M 90 440 Q 90 422 108 422 L 468 422 Q 486 422 486 440 L 486 492 L 90 492 Z" fill="#f9dfd3"/>
+    <line x1="90" y1="492" x2="486" y2="492" stroke="#e4b9a6" stroke-width="1.8"/>
+    <rect x="90" y="422" width="396" height="232" rx="18" fill="none" stroke="#b84a27" stroke-width="3.5"/>
 
-    <g transform="translate(86, 449) scale(1.22)" fill="none" stroke="#b84a27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(102, 440) scale(1.22)" fill="none" stroke="#b84a27" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
       <line x1="2" y1="12" x2="5.5" y2="12"/>
       <path d="M 9.5 7.5 H 11.2 V 16.5 H 9.5 A 4 4 0 0 1 5.5 12.5 V 11.5 A 4 4 0 0 1 9.5 7.5 Z"/>
       <line x1="11.4" y1="9.8" x2="14.6" y2="9.8"/>
@@ -98,38 +105,38 @@
       <path d="M 18.8 7.5 H 16.8 V 16.5 H 18.8 A 4 4 0 0 0 22.8 12.5 V 11.5 A 4 4 0 0 0 18.8 7.5 Z"/>
       <line x1="22.8" y1="12" x2="26.5" y2="12"/>
     </g>
-    <text x="132" y="465" class="font card-title" fill="#7d2c12">Fiji MCP</text>
-    <text x="132" y="488" class="font card-sub" fill="#8a3b20">External AI clients &amp; coding IDEs</text>
+    <text x="148" y="456" class="font card-title" fill="#7d2c12">Fiji MCP</text>
+    <text x="148" y="480" class="font card-sub" fill="#472a20">External AI clients &amp; coding IDEs</text>
 
     <!-- Symmetric transport/package pill -->
-    <rect x="88" y="516" width="368" height="36" rx="18" fill="#ffffff" stroke="#cf7c5e" stroke-width="1.6"/>
-    <text x="272" y="539" text-anchor="middle" class="mono pill-sm" fill="#7d2c12">@fiji/fiji-mcp · stdio / Streamable HTTP</text>
+    <rect x="100" y="506" width="376" height="36" rx="18" fill="#ffffff" stroke="#cf7c5e" stroke-width="1.8"/>
+    <text x="288" y="529" text-anchor="middle" class="mono pill-sm" fill="#7d2c12">@fiji/fiji-mcp · stdio / Streamable HTTP</text>
 
-    <circle cx="102" cy="577" r="4" fill="#b84a27"/>
-    <text x="116" y="583" class="font body-text" fill="#472a20">Zero-setup launcher (.mcpb or npx)</text>
+    <circle cx="110" cy="567" r="4" fill="#b84a27"/>
+    <text x="122" y="573" class="font body-text" fill="#472a20">Zero-setup launcher (.mcpb or npx)</text>
 
-    <circle cx="102" cy="610" r="4" fill="#b84a27"/>
-    <text x="116" y="616" class="font body-text" fill="#472a20">Attach to open Fiji or run headless batches</text>
+    <circle cx="110" cy="599" r="4" fill="#b84a27"/>
+    <text x="122" y="605" class="font body-text" fill="#472a20">Attach to open Fiji or run headless batches</text>
 
-    <circle cx="102" cy="643" r="4" fill="#b84a27"/>
-    <text x="116" y="649" class="font body-text" fill="#472a20">Direct localhost /mcp without Node.js</text>
+    <circle cx="110" cy="631" r="4" fill="#b84a27"/>
+    <text x="122" y="637" class="font body-text" fill="#472a20">Direct localhost /mcp without Node.js</text>
   </g>
 
   <!-- Dual-merge connector from Stage 1A + 1B into Stage 2 Shared Core -->
   <g id="connector-1-to-2">
-    <path d="M 486 290 L 496 290 Q 508 290 508 302 L 508 408 Q 508 420 520 420 L 528 420" fill="none" stroke="#0f6e5e" stroke-width="4.8" marker-start="url(#arrowTeal)" marker-end="url(#arrowTeal)"/>
-    <path d="M 486 550 L 496 550 Q 508 550 508 538 L 508 432 Q 508 420 520 420 L 524 420" fill="none" stroke="#0f6e5e" stroke-width="4.8" marker-start="url(#arrowTeal)"/>
+    <path d="M 499 284 L 502 284 Q 512 284 512 294 L 512 401 Q 512 411 522 411 L 525 411" fill="none" stroke="#0f6e5e" stroke-width="4.8" marker-start="url(#arrowTeal)" marker-end="url(#arrowTeal)"/>
+    <path d="M 499 538 L 502 538 Q 512 538 512 528 L 512 421 Q 512 411 522 411 L 524 411" fill="none" stroke="#0f6e5e" stroke-width="4.8" marker-start="url(#arrowTeal)"/>
   </g>
 
   <!-- STAGE 2: Shared SciJava Core -->
   <g id="stage2-shared-core">
-    <rect x="542" y="172" width="484" height="496" rx="20" fill="#f4faf9"/>
-    <path d="M 542 192 Q 542 172 562 172 L 1006 172 Q 1026 172 1026 192 L 1026 244 L 542 244 Z" fill="#d4ece3"/>
-    <line x1="542" y1="244" x2="1026" y2="244" stroke="#a6d1c5" stroke-width="1.5"/>
-    <rect x="542" y="172" width="484" height="496" rx="20" fill="none" stroke="#0f6e5e" stroke-width="3.2"/>
+    <rect x="538" y="168" width="482" height="486" rx="20" fill="#f3faf8"/>
+    <path d="M 538 188 Q 538 168 558 168 L 1000 168 Q 1020 168 1020 188 L 1020 240 L 538 240 Z" fill="#d4ece3"/>
+    <line x1="538" y1="240" x2="1020" y2="240" stroke="#b6dcd2" stroke-width="1.8"/>
+    <rect x="538" y="168" width="482" height="486" rx="20" fill="none" stroke="#0f6e5e" stroke-width="3.5"/>
 
     <!-- Mini Fiji icon in header -->
-    <g transform="translate(560, 189) scale(0.72)">
+    <g transform="translate(554, 185) scale(0.72)">
       <rect x="4" y="4" width="44" height="8" rx="1.4" fill="#1b6ec2"/>
       <rect x="4" y="4" width="8" height="44" rx="1.4" fill="#1b6ec2"/>
       <rect x="16" y="16" width="8" height="20" rx="1.4" fill="#1b6ec2"/>
@@ -137,211 +144,209 @@
       <rect x="16" y="40" width="20" height="8" rx="1.4" fill="#1b6ec2"/>
       <rect x="40" y="16" width="8" height="20" rx="1.4" fill="#1b6ec2"/>
     </g>
-    <text x="608" y="206" class="font card-title" fill="#094a3f">Shared SciJava Core</text>
-    <text x="608" y="231" class="font card-sub" fill="#1d5e54">One plugin registry serving Chat and MCP</text>
+    <text x="602" y="202" class="font card-title" fill="#094a3f">Shared SciJava Core</text>
+    <text x="602" y="227" class="font card-sub" fill="#1f423d">One plugin registry serving Chat and MCP</text>
 
     <!-- Domain Knowledge block -->
     <g id="core-domain-knowledge">
-      <rect x="560" y="262" width="448" height="156" rx="15" fill="#f3f8fa" stroke="#0e6478" stroke-width="2.2"/>
-      <rect x="574" y="276" width="34" height="34" rx="9" fill="#d3e8f0"/>
-      <g transform="translate(579.8, 281.5) scale(0.95)" fill="none" stroke="#0e6478" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="550" y="254" width="458" height="154" rx="15" fill="#f3f8fa" stroke="#0e6478" stroke-width="2.5"/>
+      <rect x="562" y="266" width="34" height="34" rx="9" fill="#d3e8f0"/>
+      <g transform="translate(567.8, 271.5) scale(0.95)" fill="none" stroke="#0e6478" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M 3 6.5 C 6 5.2 9.5 5.5 12 7.5 C 14.5 5.5 18 5.2 21 6.5 V 18.5 C 18 17.2 14.5 17.5 12 19.5 C 9.5 17.5 6 17.2 3 18.5 Z"/>
         <line x1="12" y1="7.5" x2="12" y2="19.5"/>
       </g>
-      <text x="618" y="300" class="font sub-title" fill="#0b4958">Domain Knowledge</text>
-      <rect x="816" y="277" width="178" height="32" rx="16" fill="#ffffff" stroke="#4f8fa3" stroke-width="1.5"/>
-      <text x="905" y="298" text-anchor="middle" class="mono pill-sm" fill="#0b4958">@Plugin(AgentGuide)</text>
+      <text x="604" y="290" class="font tile-title" fill="#0b4958">Domain Knowledge</text>
+      <rect x="816" y="267" width="180" height="32" rx="16" fill="#ffffff" stroke="#4f8fa3" stroke-width="1.8"/>
+      <text x="906" y="288" text-anchor="middle" class="mono pill-sm" fill="#0b4958">@Plugin(AgentGuide)</text>
 
       <!-- Two guide cards side by side -->
-      <rect x="574" y="324" width="204" height="78" rx="11" fill="#ffffff" stroke="#b5d4df" stroke-width="1.5"/>
-      <text x="588" y="350" class="font body-bold" fill="#0b4958">Fiji Guides</text>
-      <text x="588" y="373" class="font tile-sub">On-demand environment</text>
-      <text x="588" y="392" class="font tile-sub">&amp; scripting know-how</text>
+      <rect x="562" y="312" width="211" height="82" rx="11" fill="#ffffff" stroke="#b5d4df" stroke-width="2"/>
+      <text x="574" y="338" class="font body-bold" fill="#0b4958">Fiji Guides</text>
+      <text x="574" y="362" class="font caption" fill="#21424d">On-demand environment</text>
+      <text x="574" y="382" class="font caption" fill="#21424d">&amp; scripting know-how</text>
 
-      <rect x="790" y="324" width="204" height="78" rx="11" fill="#fafdff" stroke="#5b99ab" stroke-width="1.6" stroke-dasharray="6 4"/>
-      <text x="804" y="350" class="font body-bold" fill="#0b4958">Best Practices</text>
-      <text x="804" y="373" class="font tile-sub">Trusted bioimage analysis</text>
-      <text x="804" y="392" class="font tile-sub">resources (expanding)</text>
+      <rect x="785" y="312" width="211" height="82" rx="11" fill="#f3f8fa" stroke="#4f8fa3" stroke-width="2" stroke-dasharray="6 4"/>
+      <text x="797" y="338" class="font body-bold" fill="#0b4958">Best Practices</text>
+      <text x="797" y="362" class="font caption" fill="#21424d">Trusted bioimage analysis</text>
+      <text x="797" y="382" class="font caption" fill="#21424d">resources (expanding)</text>
     </g>
 
     <!-- Downward informs connector -->
     <g id="informs-arrow">
-      <line x1="784" y1="422" x2="784" y2="449" stroke="#0e6478" stroke-width="4.4" marker-end="url(#arrowKnow)"/>
-      <text x="802" y="443" class="font conn-label" fill="#0b4958">informs</text>
+      <line x1="779" y1="412" x2="779" y2="439" stroke="#0e6478" stroke-width="4.6" marker-end="url(#arrowKnow)"/>
+      <text x="797" y="434" class="font conn-label" fill="#0b4958">informs</text>
     </g>
 
     <!-- Agent Tools block -->
     <g id="core-agent-tools">
-      <rect x="560" y="462" width="448" height="186" rx="15" fill="#ffffff" stroke="#0f6e5e" stroke-width="2.2"/>
-      <rect x="574" y="476" width="34" height="34" rx="9" fill="#d4ece3"/>
-      <g transform="translate(579.8, 481.8) scale(0.95)" fill="none" stroke="#0f6e5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="550" y="452" width="458" height="186" rx="15" fill="#ffffff" stroke="#0f6e5e" stroke-width="2.5"/>
+      <rect x="562" y="466" width="34" height="34" rx="9" fill="#d4ece3"/>
+      <g transform="translate(567.8, 471.8) scale(0.95)" fill="none" stroke="#0f6e5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="8 7 3 12 8 17"/>
         <polyline points="16 7 21 12 16 17"/>
         <line x1="14" y1="5" x2="10" y2="19"/>
       </g>
-      <text x="618" y="500" class="font sub-title" fill="#094a3f">Agent Tools</text>
-      <rect x="800" y="477" width="194" height="32" rx="16" fill="#f3faf8" stroke="#4b9688" stroke-width="1.5"/>
-      <text x="897" y="498" text-anchor="middle" class="mono pill-sm" fill="#094a3f">@Plugin(AiToolPlugin)</text>
+      <text x="604" y="490" class="font tile-title" fill="#094a3f">Agent Tools</text>
+      <rect x="798" y="467" width="198" height="32" rx="16" fill="#f3faf8" stroke="#4b9688" stroke-width="1.8"/>
+      <text x="897" y="488" text-anchor="middle" class="mono pill-sm" fill="#094a3f">@Plugin(AiToolPlugin)</text>
 
       <!-- 2x2 clean icon + title capability grid -->
       <g id="tool-tile-scripts">
-        <rect x="574" y="522" width="204" height="52" rx="11" fill="#f4faf9" stroke="#bce0d6" stroke-width="1.4"/>
-        <rect x="584" y="532" width="32" height="32" rx="8" fill="#dff1eb"/>
-        <g transform="translate(589.6, 537.6) scale(0.86)" fill="none" stroke="#0f6e5e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="562" y="512" width="211" height="52" rx="11" fill="#f3faf8" stroke="#b6dcd2" stroke-width="1.8"/>
+        <rect x="572" y="522" width="32" height="32" rx="8" fill="#e3f3ed"/>
+        <g transform="translate(577.6, 527.6) scale(0.86)" fill="none" stroke="#0f6e5e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="8 7 3 12 8 17"/>
           <polyline points="16 7 21 12 16 17"/>
           <line x1="14" y1="5" x2="10" y2="19"/>
         </g>
-        <text x="626" y="554" class="font tile-label">Scripts &amp; Macros</text>
+        <text x="612" y="544" class="font body-bold" fill="#094a3f">Scripts &amp; Macros</text>
       </g>
 
       <g id="tool-tile-images">
-        <rect x="790" y="522" width="204" height="52" rx="11" fill="#f4faf9" stroke="#bce0d6" stroke-width="1.4"/>
-        <rect x="800" y="532" width="32" height="32" rx="8" fill="#dff1eb"/>
-        <g transform="translate(805.6, 537.6) scale(0.86)" fill="none" stroke="#0f6e5e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="785" y="512" width="211" height="52" rx="11" fill="#f3faf8" stroke="#b6dcd2" stroke-width="1.8"/>
+        <rect x="795" y="522" width="32" height="32" rx="8" fill="#e3f3ed"/>
+        <g transform="translate(800.6, 527.6) scale(0.86)" fill="none" stroke="#0f6e5e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="4" width="18" height="16" rx="2.5"/>
           <circle cx="8.5" cy="9.5" r="1.5"/>
           <path d="M 21 15.5 L 16 10.5 L 7 19.5"/>
         </g>
-        <text x="842" y="554" class="font tile-label">Images &amp; Data</text>
+        <text x="835" y="544" class="font body-bold" fill="#094a3f">Images &amp; Data</text>
       </g>
 
       <g id="tool-tile-gui">
-        <rect x="574" y="584" width="204" height="52" rx="11" fill="#f4faf9" stroke="#bce0d6" stroke-width="1.4"/>
-        <rect x="584" y="594" width="32" height="32" rx="8" fill="#dff1eb"/>
-        <g transform="translate(589.6, 599.6) scale(0.86)" fill="none" stroke="#0f6e5e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="562" y="574" width="211" height="52" rx="11" fill="#f3faf8" stroke="#b6dcd2" stroke-width="1.8"/>
+        <rect x="572" y="584" width="32" height="32" rx="8" fill="#e3f3ed"/>
+        <g transform="translate(577.6, 589.6) scale(0.86)" fill="none" stroke="#0f6e5e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="4" width="18" height="16" rx="2.5"/>
           <line x1="3" y1="9" x2="21" y2="9"/>
           <circle cx="6.5" cy="6.5" r="0.8" fill="#0f6e5e" stroke="none"/>
           <circle cx="9.2" cy="6.5" r="0.8" fill="#0f6e5e" stroke="none"/>
           <polygon points="11 12 17.5 14.8 14.5 15.8 13.5 18.8"/>
         </g>
-        <text x="626" y="616" class="font tile-label">GUI &amp; Dialogs</text>
+        <text x="612" y="606" class="font body-bold" fill="#094a3f">GUI &amp; Dialogs</text>
       </g>
 
       <g id="tool-tile-commands">
-        <rect x="790" y="584" width="204" height="52" rx="11" fill="#f4faf9" stroke="#bce0d6" stroke-width="1.4"/>
-        <rect x="800" y="594" width="32" height="32" rx="8" fill="#dff1eb"/>
-        <g transform="translate(805.6, 599.6) scale(0.86)" fill="none" stroke="#0f6e5e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="785" y="574" width="211" height="52" rx="11" fill="#f3faf8" stroke="#b6dcd2" stroke-width="1.8"/>
+        <rect x="795" y="584" width="32" height="32" rx="8" fill="#e3f3ed"/>
+        <g transform="translate(800.6, 589.6) scale(0.86)" fill="none" stroke="#0f6e5e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="4" width="18" height="16" rx="2.5"/>
           <polyline points="7.5 10 10.5 12.5 7.5 15"/>
           <line x1="13" y1="15" x2="16.5" y2="15"/>
         </g>
-        <text x="842" y="616" class="font tile-label">Commands</text>
+        <text x="835" y="606" class="font body-bold" fill="#094a3f">Commands</text>
       </g>
     </g>
   </g>
 
   <!-- Connector 2 -> 3A (builds) -->
   <g id="connector-2-to-3a">
-    <text x="1070" y="297" text-anchor="middle" class="font conn-label" fill="#4c1e59">builds</text>
-    <line x1="1038" y1="315" x2="1098" y2="315" stroke="#733982" stroke-width="4.8" marker-end="url(#arrowPurple)"/>
+    <text x="1062" y="291" text-anchor="middle" class="font conn-label" fill="#4c1e59">builds</text>
+    <line x1="1032" y1="309" x2="1088" y2="309" stroke="#733982" stroke-width="4.8" marker-end="url(#arrowPurple)"/>
   </g>
 
   <!-- Connector 3B -> 2 (extends) -->
   <g id="connector-3b-to-2">
-    <text x="1070" y="557" text-anchor="middle" class="font conn-label" fill="#094a3f">extends</text>
-    <line x1="1106" y1="575" x2="1046" y2="575" stroke="#0f6e5e" stroke-width="4" stroke-dasharray="7 5" marker-end="url(#arrowTeal)"/>
+    <text x="1062" y="545" text-anchor="middle" class="font conn-label" fill="#094a3f">extends</text>
+    <line x1="1092" y1="563" x2="1036" y2="563" stroke="#0f6e5e" stroke-width="4.4" stroke-dasharray="7 5" marker-end="url(#arrowTeal)"/>
   </g>
 
   <!-- STAGE 3A: Verifiable Workflow -->
   <g id="stage3-reproducible-output">
-    <rect x="1114" y="172" width="414" height="286" rx="18" fill="#faf6fc"/>
-    <path d="M 1114 190 Q 1114 172 1132 172 L 1510 172 Q 1528 172 1528 190 L 1528 240 L 1114 240 Z" fill="#efe3f3"/>
-    <line x1="1114" y1="240" x2="1528" y2="240" stroke="#d3b7dc" stroke-width="1.5"/>
-    <rect x="1114" y="172" width="414" height="286" rx="18" fill="none" stroke="#733982" stroke-width="3"/>
+    <rect x="1104" y="168" width="406" height="282" rx="18" fill="#faf6fc"/>
+    <path d="M 1104 186 Q 1104 168 1122 168 L 1492 168 Q 1510 168 1510 186 L 1510 238 L 1104 238 Z" fill="#efe3f3"/>
+    <line x1="1104" y1="238" x2="1510" y2="238" stroke="#d3b7dc" stroke-width="1.8"/>
+    <rect x="1104" y="168" width="406" height="282" rx="18" fill="none" stroke="#733982" stroke-width="3.5"/>
 
-    <g transform="translate(1132, 187) scale(1.38)" fill="none" stroke="#733982" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(1118, 184) scale(1.38)" fill="none" stroke="#733982" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
       <path d="M 6.5 4 H 14.2 L 18.2 8 V 19 A 1 1 0 0 1 17.2 20 H 6.8 A 1 1 0 0 1 5.8 19 V 5 A 1 1 0 0 1 6.8 4 Z"/>
       <polyline points="14 4 14 8.2 18.2 8.2"/>
       <polyline points="8.8 14.2 11.1 16.4 15.4 11.8"/>
     </g>
-    <text x="1172" y="205" class="font card-title" fill="#4c1e59">Verifiable Workflow</text>
-    <text x="1172" y="228" class="font card-sub" fill="#602b6e">Standard Fiji scripts, not black boxes</text>
+    <text x="1158" y="202" class="font card-title" fill="#4c1e59">Verifiable Workflow</text>
+    <text x="1158" y="226" class="font card-sub" fill="#602b6e">Standard Fiji scripts, not black boxes</text>
 
     <!-- Stylized readable Script Editor card -->
-    <rect x="1132" y="258" width="378" height="180" rx="13" fill="#ffffff" stroke="#d5bde0" stroke-width="1.6"/>
-    <path d="M 1132 271 Q 1132 258 1145 258 L 1497 258 Q 1510 258 1510 271 L 1510 294 L 1132 294 Z" fill="#f4ebf7"/>
-    <line x1="1132" y1="294" x2="1510" y2="294" stroke="#e2cfe9" stroke-width="1.2"/>
-    <text x="1148" y="281" class="mono code-head">Script Editor · measure_nuclei.ijm</text>
+    <rect x="1115" y="254" width="384" height="180" rx="13" fill="#ffffff" stroke="#d3b7dc" stroke-width="2"/>
+    <path d="M 1115 267 Q 1115 254 1128 254 L 1486 254 Q 1499 254 1499 267 L 1499 290 L 1115 290 Z" fill="#efe3f3"/>
+    <line x1="1115" y1="290" x2="1499" y2="290" stroke="#d3b7dc" stroke-width="1.6"/>
+    <text x="1129" y="277" class="mono pill-sm" fill="#4c1e59">Script Editor · measure_nuclei.ijm</text>
 
-    <text x="1148" y="325" class="mono code-line">run("Gaussian Blur...", "sigma=2");</text>
-    <text x="1148" y="355" class="mono code-line">setAutoThreshold("Otsu dark");</text>
-    <text x="1148" y="385" class="mono code-line">run("Analyze Particles...", "display");</text>
-    <text x="1148" y="416" class="mono code-comment">// Inspectable, editable, citable</text>
+    <text x="1129" y="321" class="mono code-line">run("Gaussian Blur...", "sigma=2");</text>
+    <text x="1129" y="351" class="mono code-line">setAutoThreshold("Otsu dark");</text>
+    <text x="1129" y="381" class="mono code-line">run("Analyze Particles...", "display");</text>
+    <text x="1129" y="412" class="mono code-line" fill="#602b6e">// Inspectable, editable, citable</text>
   </g>
 
   <!-- STAGE 3B: Community Plugin Ecosystem -->
   <g id="stage3-community-plugins">
-    <rect x="1114" y="482" width="414" height="186" rx="18" fill="#ffffff" stroke="#0f6e5e" stroke-width="2.6" stroke-dasharray="8 5"/>
-    <rect x="1134" y="502" width="40" height="40" rx="10" fill="#e3f3ed"/>
-    <g transform="translate(1142, 510) scale(1.0)" fill="none" stroke="#0f6e5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="1104" y="472" width="406" height="182" rx="18" fill="#ffffff" stroke="#0f6e5e" stroke-width="3.2" stroke-dasharray="8 5"/>
+    <rect x="1120" y="490" width="40" height="40" rx="10" fill="#e3f3ed"/>
+    <g transform="translate(1128, 498) scale(1.0)" fill="none" stroke="#0f6e5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <rect x="4" y="4" width="7" height="7" rx="1.5"/>
       <rect x="13" y="4" width="7" height="7" rx="1.5"/>
       <rect x="4" y="13" width="7" height="7" rx="1.5"/>
       <line x1="16.5" y1="13.5" x2="16.5" y2="19.5"/>
       <line x1="13.5" y1="16.5" x2="19.5" y2="16.5"/>
     </g>
-    <text x="1186" y="529" class="font sub-title" fill="#094a3f">Community Plugin Ecosystem</text>
+    <text x="1172" y="518" class="font tile-title" fill="#094a3f">Community Plugin Ecosystem</text>
 
-    <text x="1134" y="576" class="font body-text" fill="#1f3b37">Third-party Fiji plugins register tools and</text>
-    <text x="1134" y="604" class="font body-text" fill="#1f3b37">guides via SciJava annotations, with zero</text>
-    <text x="1134" y="632" class="font body-text" fill="#094a3f" font-weight="700">extra wiring for Chat or MCP.</text>
+    <text x="1120" y="564" class="font body-text" fill="#1f423d">Third-party Fiji plugins register tools and</text>
+    <text x="1120" y="592" class="font body-text" fill="#1f423d">guides via SciJava annotations, with zero</text>
+    <text x="1120" y="620" class="font body-bold" fill="#094a3f">extra wiring for Chat or MCP.</text>
   </g>
 
-  <!-- BOTTOM FULL-WIDTH SAFEGUARDS & RELIABILITY BAR -->
   <g id="safeguards-bar">
-    <rect x="72" y="700" width="1456" height="146" rx="18" fill="#ffffff"/>
-    <path d="M 90 700 L 280 700 L 280 846 L 90 846 Q 72 846 72 828 L 72 718 Q 72 700 90 700 Z" fill="#e3efed"/>
-    <line x1="280" y1="700" x2="280" y2="846" stroke="#b9d0cd" stroke-width="1.5"/>
-    <rect x="72" y="700" width="1456" height="146" rx="18" fill="none" stroke="#3a5f5b" stroke-width="2.8"/>
+    <rect x="90" y="680" width="1420" height="160" rx="18" fill="#ffffff"/>
+    <path d="M 108 680 L 280 680 L 280 840 L 108 840 Q 90 840 90 822 L 90 698 Q 90 680 108 680 Z" fill="#e3efed"/>
+    <line x1="280" y1="680" x2="280" y2="840" stroke="#c4d3dc" stroke-width="2"/>
+    <rect x="90" y="680" width="1420" height="160" rx="18" fill="none" stroke="#3a5f5b" stroke-width="3.2"/>
 
-    <g transform="translate(154, 718) scale(1.85)" fill="none" stroke="#173a36" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(159.2, 708) scale(2.15)" fill="none" stroke="#173a36" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
       <path d="M 12 3 L 19 6 V 11.5 C 19 16.2 15.9 19.8 12 21 C 8.1 19.8 5 16.2 5 11.5 V 6 Z"/>
       <polyline points="9 12 11.2 14.2 15.2 9.8"/>
     </g>
-    <text x="176" y="794" text-anchor="middle" class="font guard-head">Safeguards &amp;</text>
-    <text x="176" y="820" text-anchor="middle" class="font guard-head">Reliability</text>
+    <text x="185" y="803" text-anchor="middle" class="font guard-head">Safeguards</text>
 
     <!-- Item 1: Pixel Privacy -->
     <g id="safeguard-pixel-privacy">
-      <rect x="306" y="720" width="38" height="38" rx="10" fill="#e8f4f1"/>
-      <g transform="translate(313, 727) scale(1.0)" fill="none" stroke="#0f6e5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="306" y="704" width="42" height="42" rx="10" fill="#e3f3ed"/>
+      <g transform="translate(313.2, 711.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
         <rect x="5" y="11" width="14" height="9.5" rx="2"/>
         <path d="M 8 11 V 8 A 4 4 0 0 1 16 8 V 11"/>
       </g>
-      <text x="356" y="746" class="font guard-title">Pixel Privacy</text>
-      <text x="306" y="790" class="font guard-body">Protect sensitive images with opt-in</text>
-      <text x="306" y="816" class="font guard-body">sharing controls for cloud models.</text>
+      <text x="360" y="732" class="font guard-title">Pixel Privacy</text>
+      <text x="306" y="778" class="font guard-body">Protect sensitive images with opt-in</text>
+      <text x="306" y="806" class="font guard-body">sharing controls for cloud models.</text>
     </g>
 
-    <line x1="696" y1="722" x2="696" y2="824" stroke="#d5e3e1" stroke-width="1.5"/>
+    <line x1="690" y1="706" x2="690" y2="814" stroke="#c4d3dc" stroke-width="2"/>
 
     <!-- Item 2: Scoped Actions -->
     <g id="safeguard-scoped-actions">
-      <rect x="722" y="720" width="38" height="38" rx="10" fill="#e8f4f1"/>
-      <g transform="translate(729, 727) scale(1.0)" fill="none" stroke="#0f6e5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="716" y="704" width="42" height="42" rx="10" fill="#e3f3ed"/>
+      <g transform="translate(723.2, 711.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
         <line x1="4" y1="8" x2="20" y2="8"/>
-        <circle cx="9.5" cy="8" r="2.3" fill="#e8f4f1"/>
+        <circle cx="9.5" cy="8" r="2.3" fill="#e3f3ed"/>
         <line x1="4" y1="16" x2="20" y2="16"/>
-        <circle cx="15" cy="16" r="2.3" fill="#e8f4f1"/>
+        <circle cx="15" cy="16" r="2.3" fill="#e3f3ed"/>
       </g>
-      <text x="772" y="746" class="font guard-title">Scoped Actions</text>
-      <text x="722" y="790" class="font guard-body">ToolScope keeps chat-only tools off MCP.</text>
-      <text x="722" y="816" class="font guard-body">No agent password access. Ambiguity fails.</text>
+      <text x="770" y="732" class="font guard-title">Scoped Actions</text>
+      <text x="716" y="778" class="font guard-body"><tspan class="mono guard-code">ToolScope</tspan> keeps chat-only tools off MCP.</text>
+      <text x="716" y="806" class="font guard-body">No agent password access. Ambiguity fails.</text>
     </g>
 
-    <line x1="1112" y1="722" x2="1112" y2="824" stroke="#d5e3e1" stroke-width="1.5"/>
+    <line x1="1100" y1="706" x2="1100" y2="814" stroke="#c4d3dc" stroke-width="2"/>
 
     <!-- Item 3: Provider Health -->
     <g id="safeguard-provider-health">
-      <rect x="1138" y="720" width="38" height="38" rx="10" fill="#e7eef2"/>
-      <g transform="translate(1145, 727) scale(1.0)" fill="none" stroke="#354d5c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="1126" y="704" width="42" height="42" rx="10" fill="#e7eef2"/>
+      <g transform="translate(1133.2, 711.2) scale(1.15)" fill="none" stroke="#4a6070" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="3 12 7 12 9.5 5.5 14 18.5 16.5 12 21 12"/>
       </g>
-      <text x="1188" y="746" class="font guard-title">Provider Health</text>
-      <text x="1138" y="790" class="font guard-body">Scheduled CI monitors hosted providers</text>
-      <text x="1138" y="816" class="font guard-body">to flag drift and update status badges.</text>
+      <text x="1180" y="732" class="font guard-title">Provider Health</text>
+      <text x="1126" y="778" class="font guard-body">Scheduled CI monitors hosted providers</text>
+      <text x="1126" y="806" class="font guard-body">to flag drift and update status badges.</text>
     </g>
   </g>
 </svg>

@@ -72,11 +72,26 @@ import org.xml.sax.SAXParseException;
 public class DocumentationSyncTest {
 
 	private static final String SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+	private static final String SHARED_STYLES_BEGIN = "/* BEGIN SHARED STYLES */";
+	private static final String SHARED_STYLES_END = "/* END SHARED STYLES */";
+	private static final String STANDARD_CANVAS_VIEWBOX = "0 0 1600 900";
+	private static final Set<String> ALLOWED_MARKER_VIEWBOXES = Set.of(
+		"0 0 21 19", "0 0 19 17");
 	private static final Set<String> DISALLOWED_SVG_ELEMENTS = Set.of("script",
 		"image", "foreignobject");
+	private static final List<String> COLOR_ATTRIBUTES = List.of("fill", "stroke",
+		"stop-color", "flood-color", "lighting-color", "color", "style");
 
 	private static final Pattern EXTERNAL_URL_PATTERN = Pattern.compile(
 		"https?://[^\\s\"'<>)]+");
+	private static final Pattern CSS_FONT_SIZE_PATTERN = Pattern.compile(
+		"font-size\\s*:\\s*([^;}\\s]+)", Pattern.CASE_INSENSITIVE);
+	private static final Pattern CSS_CLASS_DECL_PATTERN = Pattern.compile(
+		"\\.([A-Za-z_][A-Za-z0-9_-]*)\\s*\\{");
+	private static final Pattern CSS_COMMENT_PATTERN = Pattern.compile(
+		"/\\*.*?\\*/", Pattern.DOTALL);
+	private static final Pattern HEX_COLOR_PATTERN = Pattern.compile(
+		"#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])");
 	private static final Pattern FENCED_CODE_BLOCK_PATTERN = Pattern.compile(
 		"(?ms)^```[^\\n]*\\n.*?^```\\s*$");
 	private static final Pattern MARKDOWN_IMAGE_PATTERN = Pattern.compile(
@@ -103,16 +118,7 @@ public class DocumentationSyncTest {
 	@Test
 	public void testRepositorySvgsAreValidAndGitHubSafe() throws IOException {
 		final Path imagesDir = repoRoot().resolve("doc").resolve("images");
-		assertTrue("Expected doc/images directory to exist",
-			Files.isDirectory(imagesDir));
-
-		final List<Path> svgFiles;
-		try (Stream<Path> stream = Files.list(imagesDir)) {
-			svgFiles = stream.filter(path -> path.getFileName().toString()
-				.toLowerCase(Locale.ROOT).endsWith(".svg")).sorted().toList();
-		}
-		assertFalse("Expected at least one SVG file under doc/images/",
-			svgFiles.isEmpty());
+		final List<Path> svgFiles = listRepositorySvgs(imagesDir);
 
 		final List<String> violations = new ArrayList<>();
 		for (final Path svgFile : svgFiles) {
@@ -122,6 +128,27 @@ public class DocumentationSyncTest {
 		}
 		assertTrue("SVG validation violations:\n" + String.join("\n", violations),
 			violations.isEmpty());
+	}
+
+	@Test
+	public void testRepositorySvgsFollowSharedStyleContract() throws IOException {
+		final Path imagesDir = repoRoot().resolve("doc").resolve("images");
+		final Path sharedCssFile = imagesDir.resolve("shared-styles.css");
+		assertTrue("Expected doc/images/shared-styles.css to exist",
+			Files.isRegularFile(sharedCssFile));
+
+		final SharedSvgStyle style = parseSharedSvgStyle(Files.readString(
+			sharedCssFile, StandardCharsets.UTF_8));
+		final List<Path> svgFiles = listRepositorySvgs(imagesDir);
+
+		final List<String> violations = new ArrayList<>();
+		for (final Path svgFile : svgFiles) {
+			final String content = Files.readString(svgFile, StandardCharsets.UTF_8);
+			violations.addAll(validateSvgStyle(repoRoot().relativize(svgFile)
+				.toString(), content, style));
+		}
+		assertTrue("SVG style contract violations:\n" + String.join("\n",
+			violations), violations.isEmpty());
 	}
 
 	@Test
@@ -209,6 +236,81 @@ public class DocumentationSyncTest {
 
 		final String malformedXml = "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect>";
 		assertFalse(validateSvg("broken.svg", malformedXml).isEmpty());
+	}
+
+	@Test
+	public void testSvgStyleValidatorRejectsStyleAndGeometryDrift() {
+		final String sampleCss =
+			"/* Ignored comment color #123456 */\n" +
+				":root { --w: #ffffff; --g1: #173a36; --g2: #2b4542; --g3: #0f6e5e; " +
+				"--g4: #e3efed; --g5: #e3f3ed; --g6: #c4d3dc; --g7: #3a5f5b; }\n" +
+				SHARED_STYLES_BEGIN + "\n" +
+				".font { font-family: system-ui, sans-serif; }\n" +
+				".guard-head { font-size: 24px; font-weight: 700; fill: #173a36; }\n" +
+				".guard-body { font-size: 17px; font-weight: 500; fill: #2b4542; }\n" +
+				SHARED_STYLES_END + "\n";
+		final SharedSvgStyle style = parseSharedSvgStyle(sampleCss);
+
+		final String sharedBlock =
+			"/* BEGIN SHARED STYLES */\n" +
+				".font { font-family: system-ui, sans-serif; }\n" +
+				".guard-head { font-size: 24px; font-weight: 700; fill: #173a36; }\n" +
+				".guard-body { font-size: 17px; font-weight: 500; fill: #2b4542; }\n" +
+				"/* END SHARED STYLES */\n";
+
+		final String validSvg =
+			"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1600 900\">" +
+				"<defs><style>" + sharedBlock + "</style>" +
+				"<marker id=\"a\" viewBox=\"0 0 21 19\" markerUnits=\"userSpaceOnUse\"/></defs>" +
+				"<g id=\"safeguards-bar\">" +
+				"<rect x=\"90\" y=\"680\" width=\"1420\" height=\"160\" rx=\"18\" fill=\"#ffffff\"/>" +
+				"<line x1=\"280\" y1=\"680\" x2=\"280\" y2=\"840\" stroke=\"#c4d3dc\"/>" +
+				"<text x=\"185\" y=\"802\" class=\"font guard-head\">Safeguards</text>" +
+				"<g id=\"safeguard-one\"><rect x=\"306\" y=\"704\" width=\"42\" height=\"42\" rx=\"10\" fill=\"#e3f3ed\"/></g>" +
+				"<line x1=\"690\" y1=\"706\" x2=\"690\" y2=\"814\" stroke=\"#c4d3dc\"/>" +
+				"<line x1=\"1100\" y1=\"706\" x2=\"1100\" y2=\"814\" stroke=\"#c4d3dc\"/>" +
+				"</g></svg>";
+		assertTrue("Expected valid styled SVG to pass: " + validateSvgStyle("ok.svg",
+			validSvg, style), validateSvgStyle("ok.svg", validSvg, style).isEmpty());
+
+		final String driftedStyle = validSvg.replace("font-size: 17px;",
+			"font-size: 17.5px;");
+		assertTrue(validateSvgStyle("drifted.svg", driftedStyle, style).stream()
+			.anyMatch(v -> v.contains("diverges from doc/images/shared-styles.css")));
+
+		final String shadowedClass = validSvg.replace("</style>",
+			".guard-body { font-size: 24px; }</style>");
+		assertTrue(validateSvgStyle("shadow.svg", shadowedClass, style).stream()
+			.anyMatch(v -> v.contains("redeclares shared class .guard-body")));
+
+		final String unlistedInlineSize = validSvg.replace("</svg>",
+			"<text font-size=\"18.5px\">x</text></svg>");
+		assertTrue(validateSvgStyle("size.svg", unlistedInlineSize, style).stream()
+			.anyMatch(v -> v.contains("unlisted font-size attribute '18.5px'")));
+
+		final String offPaletteColor = validSvg.replace("fill=\"#ffffff\"",
+			"fill=\"#123456\"");
+		assertTrue(validateSvgStyle("color.svg", offPaletteColor, style).stream()
+			.anyMatch(v -> v.contains("off-palette hex color '#123456'")));
+
+		final String oddMarker = validSvg.replace("viewBox=\"0 0 21 19\"",
+			"viewBox=\"0 0 23 21\"");
+		assertTrue(validateSvgStyle("marker.svg", oddMarker, style).stream()
+			.anyMatch(v -> v.contains("non-standard viewBox '0 0 23 21'")));
+
+		final String squishedBar = validSvg.replace("height=\"160\"",
+			"height=\"146\"");
+		assertTrue(validateSvgStyle("bar.svg", squishedBar, style).stream()
+			.anyMatch(v -> v.contains("#safeguards-bar outer rect")));
+
+		final String shiftedBar = validSvg.replace("y=\"680\"", "y=\"676\"");
+		assertTrue(validateSvgStyle("shifted-bar.svg", shiftedBar, style).stream()
+			.anyMatch(v -> v.contains("#safeguards-bar outer rect")));
+
+		final String smallIconTile = validSvg.replace("width=\"42\" height=\"42\"",
+			"width=\"38\" height=\"38\"");
+		assertTrue(validateSvgStyle("tile.svg", smallIconTile, style).stream()
+			.anyMatch(v -> v.contains("icon tile must be 42x42")));
 	}
 
 	@Test
@@ -355,6 +457,319 @@ public class DocumentationSyncTest {
 			}
 		}
 		return violations;
+	}
+
+	private static List<Path> listRepositorySvgs(final Path imagesDir)
+		throws IOException
+	{
+		assertTrue("Expected doc/images directory to exist",
+			Files.isDirectory(imagesDir));
+		final List<Path> svgFiles;
+		try (Stream<Path> stream = Files.list(imagesDir)) {
+			svgFiles = stream.filter(path -> path.getFileName().toString()
+				.toLowerCase(Locale.ROOT).endsWith(".svg")).sorted().toList();
+		}
+		assertFalse("Expected at least one SVG file under doc/images/",
+			svgFiles.isEmpty());
+		return svgFiles;
+	}
+
+	static SharedSvgStyle parseSharedSvgStyle(final String cssContent) {
+		final List<String> sharedLines = extractDelimitedLines(cssContent);
+		assertFalse("Expected non-empty " + SHARED_STYLES_BEGIN + " ... " +
+			SHARED_STYLES_END + " block in shared-styles.css", sharedLines.isEmpty());
+
+		final Set<String> sharedClasses = new LinkedHashSet<>();
+		final Set<String> allowedFontSizes = new LinkedHashSet<>();
+		for (final String line : sharedLines) {
+			final Matcher cls = CSS_CLASS_DECL_PATTERN.matcher(line);
+			while (cls.find()) {
+				sharedClasses.add(cls.group(1));
+			}
+			final Matcher sz = CSS_FONT_SIZE_PATTERN.matcher(line);
+			while (sz.find()) {
+				allowedFontSizes.add(sz.group(1).toLowerCase(Locale.ROOT));
+			}
+		}
+
+		final Set<String> allowedColors = new LinkedHashSet<>();
+		final String cssWithoutComments = CSS_COMMENT_PATTERN.matcher(cssContent)
+			.replaceAll("");
+		final Matcher colorMatcher = HEX_COLOR_PATTERN.matcher(cssWithoutComments);
+		while (colorMatcher.find()) {
+			allowedColors.add(colorMatcher.group().toLowerCase(Locale.ROOT));
+		}
+
+		return new SharedSvgStyle(sharedLines, sharedClasses, allowedFontSizes,
+			allowedColors);
+	}
+
+	static List<String> validateSvgStyle(final String label, final String content,
+		final SharedSvgStyle style)
+	{
+		final List<String> violations = new ArrayList<>();
+		final Document doc;
+		try {
+			doc = parseXmlQuietly(content);
+		}
+		catch (final SAXException | IOException e) {
+			violations.add(label + ": invalid XML (" + e.getMessage() + ")");
+			return violations;
+		}
+
+		final Element root = doc.getDocumentElement();
+		if (root == null) return violations;
+		if (!STANDARD_CANVAS_VIEWBOX.equals(root.getAttribute("viewBox").trim())) {
+			violations.add(label + ": expected canonical viewBox \"" +
+				STANDARD_CANVAS_VIEWBOX + "\", got \"" + root.getAttribute("viewBox") +
+				"\"");
+		}
+
+		validateSvgStyleBlock(label, doc, style, violations);
+		validateSvgElementsStyle(label, doc, style, violations);
+		return violations;
+	}
+
+	private static void validateSvgStyleBlock(final String label,
+		final Document doc, final SharedSvgStyle style,
+		final List<String> violations)
+	{
+		final NodeList styleNodes = doc.getElementsByTagNameNS("*", "style");
+		if (styleNodes.getLength() == 0) {
+			violations.add(label + ": missing <style> block");
+			return;
+		}
+		final StringBuilder allStyleText = new StringBuilder();
+		for (int i = 0; i < styleNodes.getLength(); i++) {
+			allStyleText.append(styleNodes.item(i).getTextContent()).append('\n');
+		}
+		final String css = allStyleText.toString();
+		final List<String> embeddedShared = extractDelimitedLines(css);
+		if (embeddedShared.isEmpty()) {
+			violations.add(label + ": missing " + SHARED_STYLES_BEGIN + " ... " +
+				SHARED_STYLES_END + " block inside <style>");
+		}
+		else if (!style.sharedCssLines.equals(embeddedShared)) {
+			violations.add(label +
+				": shared <style> block diverges from doc/images/shared-styles.css");
+		}
+
+		final String outsideShared = stripDelimitedBlock(css);
+		final Matcher cls = CSS_CLASS_DECL_PATTERN.matcher(outsideShared);
+		while (cls.find()) {
+			final String className = cls.group(1);
+			if (style.sharedClassNames.contains(className)) {
+				violations.add(label + ": diagram-local <style> redeclares shared class ." +
+					className);
+			}
+		}
+
+		checkCssFontSizes(label, "<style>", css, style, violations);
+		checkHexColors(label, "<style>", css, style, violations);
+	}
+
+	private static void validateSvgElementsStyle(final String label,
+		final Document doc, final SharedSvgStyle style,
+		final List<String> violations)
+	{
+		final NodeList elements = doc.getElementsByTagName("*");
+		for (int i = 0; i < elements.getLength(); i++) {
+			final Node node = elements.item(i);
+			if (!(node instanceof Element)) continue;
+			final Element el = (Element) node;
+			final String localName = el.getLocalName() != null ? el.getLocalName()
+				: el.getTagName();
+			final String lower = localName.toLowerCase(Locale.ROOT);
+
+			final String fontSizeAttr = el.getAttribute("font-size").trim();
+			if (!fontSizeAttr.isEmpty() && !style.allowedFontSizes.contains(
+				fontSizeAttr.toLowerCase(Locale.ROOT)))
+			{
+				violations.add(label + ": unlisted font-size attribute '" + fontSizeAttr +
+					"' on <" + localName + ">");
+			}
+			final String inlineStyle = el.getAttribute("style");
+			if (!inlineStyle.isEmpty()) {
+				checkCssFontSizes(label, "<" + localName + " style>", inlineStyle,
+					style, violations);
+			}
+			for (final String attr : COLOR_ATTRIBUTES) {
+				final String value = el.getAttribute(attr);
+				if (!value.isEmpty()) {
+					checkHexColors(label, "<" + localName + " " + attr + ">", value,
+						style, violations);
+				}
+			}
+
+			if ("marker".equals(lower)) {
+				validateMarkerElement(label, el, violations);
+			}
+			if ("g".equals(lower) && "safeguards-bar".equals(el.getAttribute("id"))) {
+				validateSafeguardsBar(label, el, violations);
+			}
+		}
+	}
+
+	private static void validateMarkerElement(final String label,
+		final Element marker, final List<String> violations)
+	{
+		final String id = marker.getAttribute("id");
+		final String viewBox = marker.getAttribute("viewBox").trim();
+		if (!ALLOWED_MARKER_VIEWBOXES.contains(viewBox)) {
+			violations.add(label + ": marker '" + id +
+				"' uses non-standard viewBox '" + viewBox + "' (expected one of " +
+				ALLOWED_MARKER_VIEWBOXES + ")");
+		}
+		if (!"userSpaceOnUse".equals(marker.getAttribute("markerUnits").trim())) {
+			violations.add(label + ": marker '" + id +
+				"' must set markerUnits=\"userSpaceOnUse\"");
+		}
+	}
+
+	private static void validateSafeguardsBar(final String label,
+		final Element bar, final List<String> violations)
+	{
+		Element outerRect = null;
+		final Set<String> verticalLineXs = new HashSet<>();
+		int guardHeadCount = 0;
+		int itemGroupCount = 0;
+
+		final NodeList children = bar.getChildNodes();
+		for (int i = 0; i < children.getLength(); i++) {
+			final Node child = children.item(i);
+			if (!(child instanceof Element)) continue;
+			final Element el = (Element) child;
+			final String name = (el.getLocalName() != null ? el.getLocalName()
+				: el.getTagName()).toLowerCase(Locale.ROOT);
+			if ("rect".equals(name) && outerRect == null) {
+				outerRect = el;
+			}
+			else if ("line".equals(name)) {
+				final String x1 = el.getAttribute("x1").trim();
+				final String x2 = el.getAttribute("x2").trim();
+				if (!x1.isEmpty() && x1.equals(x2)) {
+					verticalLineXs.add(x1);
+				}
+			}
+			else if ("text".equals(name) && hasCssClass(el, "guard-head")) {
+				guardHeadCount++;
+			}
+			else if ("g".equals(name) && !el.getAttribute("id").isBlank()) {
+				itemGroupCount++;
+				final Element iconTile = firstDirectChild(el, "rect");
+				if (iconTile == null || !"42".equals(iconTile.getAttribute("width")
+					.trim()) || !"42".equals(iconTile.getAttribute("height").trim()) ||
+					!"10".equals(iconTile.getAttribute("rx").trim()))
+				{
+					violations.add(label + ": safeguards item '" + el.getAttribute("id") +
+						"' icon tile must be 42x42 rx=\"10\"");
+				}
+			}
+		}
+
+		if (outerRect == null || !"90".equals(outerRect.getAttribute("x").trim()) ||
+			!"680".equals(outerRect.getAttribute("y").trim()) || !"1420".equals(
+				outerRect.getAttribute("width").trim()) || !"160".equals(outerRect
+					.getAttribute("height").trim()) || !"18".equals(outerRect
+						.getAttribute("rx").trim()))
+		{
+			violations.add(label +
+				": #safeguards-bar outer rect must use x=\"90\" y=\"680\" width=\"1420\" height=\"160\" rx=\"18\"");
+		}
+		for (final String expectedX : List.of("280", "690", "1100")) {
+			if (!verticalLineXs.contains(expectedX)) {
+				violations.add(label +
+					": #safeguards-bar missing canonical vertical divider at x=\"" +
+					expectedX + "\"");
+			}
+		}
+		if (guardHeadCount != 1) {
+			violations.add(label +
+				": #safeguards-bar must have a single .guard-head text line (found " +
+				guardHeadCount + ")");
+		}
+		if (itemGroupCount == 0) {
+			violations.add(label +
+				": #safeguards-bar must contain named safeguard item groups");
+		}
+	}
+
+	private static Element firstDirectChild(final Element parent,
+		final String localName)
+	{
+		final NodeList children = parent.getChildNodes();
+		for (int i = 0; i < children.getLength(); i++) {
+			final Node child = children.item(i);
+			if (!(child instanceof Element)) continue;
+			final Element el = (Element) child;
+			final String name = (el.getLocalName() != null ? el.getLocalName()
+				: el.getTagName()).toLowerCase(Locale.ROOT);
+			if (localName.equals(name)) return el;
+		}
+		return null;
+	}
+
+	private static boolean hasCssClass(final Element el, final String className) {
+		final String classes = el.getAttribute("class").trim();
+		if (classes.isEmpty()) return false;
+		for (final String token : classes.split("\\s+")) {
+			if (className.equals(token)) return true;
+		}
+		return false;
+	}
+
+	private static void checkCssFontSizes(final String label, final String where,
+		final String css, final SharedSvgStyle style, final List<String> violations)
+	{
+		final Matcher matcher = CSS_FONT_SIZE_PATTERN.matcher(css);
+		while (matcher.find()) {
+			final String size = matcher.group(1).toLowerCase(Locale.ROOT);
+			if (!style.allowedFontSizes.contains(size)) {
+				violations.add(label + ": unlisted font-size '" + size + "' in " +
+					where);
+			}
+		}
+	}
+
+	private static void checkHexColors(final String label, final String where,
+		final String text, final SharedSvgStyle style,
+		final List<String> violations)
+	{
+		final Matcher matcher = HEX_COLOR_PATTERN.matcher(text);
+		while (matcher.find()) {
+			final String hex = matcher.group().toLowerCase(Locale.ROOT);
+			if (!style.allowedColors.contains(hex)) {
+				violations.add(label + ": off-palette hex color '" + hex + "' in " +
+					where);
+			}
+		}
+	}
+
+	private static List<String> extractDelimitedLines(final String text) {
+		final int begin = text.indexOf(SHARED_STYLES_BEGIN);
+		if (begin < 0) return Collections.emptyList();
+		final int afterBegin = begin + SHARED_STYLES_BEGIN.length();
+		final int end = text.indexOf(SHARED_STYLES_END, afterBegin);
+		if (end < 0) return Collections.emptyList();
+
+		final List<String> lines = new ArrayList<>();
+		for (final String rawLine : text.substring(afterBegin, end).split("\\R")) {
+			final String trimmed = rawLine.trim();
+			if (!trimmed.isEmpty()) {
+				lines.add(trimmed);
+			}
+		}
+		return lines;
+	}
+
+	private static String stripDelimitedBlock(final String text) {
+		final int begin = text.indexOf(SHARED_STYLES_BEGIN);
+		if (begin < 0) return text;
+		final int end = text.indexOf(SHARED_STYLES_END, begin + SHARED_STYLES_BEGIN
+			.length());
+		if (end < 0) return text;
+		return text.substring(0, begin) + text.substring(end + SHARED_STYLES_END
+			.length());
 	}
 
 	static List<String> findBrokenLocalImages(final Path markdownFile,
@@ -756,6 +1171,24 @@ public class DocumentationSyncTest {
 		boolean contains(final String token) {
 			return token.contains(":") ? coordinates.contains(token)
 				: artifactIds.contains(token);
+		}
+	}
+
+	static final class SharedSvgStyle {
+
+		private final List<String> sharedCssLines;
+		private final Set<String> sharedClassNames;
+		private final Set<String> allowedFontSizes;
+		private final Set<String> allowedColors;
+
+		SharedSvgStyle(final List<String> sharedCssLines,
+			final Set<String> sharedClassNames, final Set<String> allowedFontSizes,
+			final Set<String> allowedColors)
+		{
+			this.sharedCssLines = Collections.unmodifiableList(sharedCssLines);
+			this.sharedClassNames = Collections.unmodifiableSet(sharedClassNames);
+			this.allowedFontSizes = Collections.unmodifiableSet(allowedFontSizes);
+			this.allowedColors = Collections.unmodifiableSet(allowedColors);
 		}
 	}
 

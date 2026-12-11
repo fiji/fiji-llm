@@ -3,39 +3,34 @@
   <desc id="desc">Zoom-in diagram of Fiji MCP showing two local paths from external AI clients into Fiji. The recommended path runs over stdio through the standalone fiji-mcp launcher (.mcpb or npx), which installs Fiji-latest or wraps a local Fiji, attaches to an open Fiji or starts a managed instance, caches tools-cache.json to defer Fiji launch, and exposes four supervisor meta-tools (fiji_app_status, fiji_app_restart, fiji_app_shutdown, fiji_headless_run). An optional manual direct HTTP path connects straight to localhost:9090/mcp on an already-open Fiji. Inside Fiji, DefaultMCPService exposes /health, /shutdown, and Streamable HTTP /mcp backed by AiToolService (AiToolPlugin and AgentGuide) and configured via Manage Fiji MCP Server, backed by safe ownership, protected Fiji installs, and local-only access safeguards.</desc>
   <defs>
     <style>
+      /* BEGIN SHARED STYLES */
       .font { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
       .mono { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
-      .product-title { font-size: 46px; font-weight: 700; fill: #1f242b; letter-spacing: -0.8px; }
-      .product-sub { font-size: 24px; font-weight: 600; fill: #4a3d38; letter-spacing: -0.2px; }
-      .card-title { font-size: 26px; font-weight: 700; letter-spacing: -0.3px; }
-      .card-sub { font-size: 16.5px; font-weight: 600; }
-      .pill-mono { font-size: 15.5px; font-weight: 700; }
-      .client-item { font-size: 19px; font-weight: 600; fill: #1f242b; }
-      .more { font-size: 17.5px; font-weight: 600; fill: #4a5260; }
-      .tile-title { font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
-      .bullet-body { font-size: 17px; font-weight: 500; fill: #3b2a24; }
-      .bullet-code { font-size: 16px; font-weight: 600; fill: #7d2c12; }
-      .meta-name { font-size: 15.5px; font-weight: 700; fill: #7d2c12; }
-      .ep-pill { font-size: 14px; font-weight: 700; }
-      .ep-desc { font-size: 16px; font-weight: 500; fill: #244261; }
-      .ep-mcp-pill { font-size: 15px; font-weight: 700; fill: #ffffff; }
-      .ep-mcp-title { font-size: 19.5px; font-weight: 700; fill: #134173; letter-spacing: -0.2px; }
-      .ep-mcp-body { font-size: 16.5px; font-weight: 500; fill: #244261; }
-      .core-title { font-size: 19.5px; font-weight: 700; fill: #094a3f; letter-spacing: -0.2px; }
-      .core-pill { font-size: 14.5px; font-weight: 700; fill: #094a3f; }
-      .core-body { font-size: 16.5px; font-weight: 500; fill: #1e423d; }
-      .core-code { font-size: 15.5px; font-weight: 700; fill: #094a3f; }
-      .manage-title { font-size: 18.5px; font-weight: 700; fill: #134173; letter-spacing: -0.2px; }
-      .manage-pill { font-size: 14px; font-weight: 700; fill: #134173; }
-      .manage-body { font-size: 16.5px; font-weight: 500; fill: #244261; }
-      .conn-label { font-size: 17px; font-weight: 700; }
-      .conn-sub { font-size: 15.5px; font-weight: 600; }
-      .bypass-title { font-size: 17px; font-weight: 700; fill: #7d2c12; }
-      .bypass-body { font-size: 16.5px; font-weight: 500; fill: #52443e; }
-      .bypass-code { font-size: 16px; font-weight: 700; fill: #7d2c12; }
+      .wordmark { font-size: 50px; font-weight: 700; fill: #134173; letter-spacing: 0.3px; }
+      .product-title { font-size: 48px; font-weight: 700; fill: #1f242b; letter-spacing: -0.8px; }
+      .hero-title { font-size: 32px; font-weight: 700; letter-spacing: -0.3px; }
+      .card-title { font-size: 28px; font-weight: 700; letter-spacing: -0.3px; }
+      .product-sub { font-size: 25px; font-weight: 600; fill: #3b4652; letter-spacing: -0.2px; }
+      .section-title { font-size: 25px; font-weight: 700; letter-spacing: -0.2px; }
       .guard-head { font-size: 25px; font-weight: 700; fill: #173a36; letter-spacing: -0.2px; }
-      .guard-title { font-size: 20.5px; font-weight: 700; fill: #163834; letter-spacing: -0.1px; }
-      .guard-body { font-size: 17.5px; font-weight: 500; fill: #2b4542; }
+      .tile-title { font-size: 21px; font-weight: 700; letter-spacing: -0.2px; }
+      .list-item { font-size: 21px; font-weight: 600; fill: #1f242b; }
+      .guard-title { font-size: 21px; font-weight: 700; fill: #173a36; letter-spacing: -0.1px; }
+      .card-sub { font-size: 18px; font-weight: 600; }
+      .body-text { font-size: 18px; font-weight: 500; }
+      .body-bold { font-size: 18px; font-weight: 700; }
+      .conn-label { font-size: 18px; font-weight: 700; }
+      .muted-label { font-size: 18px; font-weight: 600; fill: #4a6070; }
+      .guard-body { font-size: 18px; font-weight: 500; fill: #2b4542; }
+      .pill-mono { font-size: 16px; font-weight: 700; }
+      .inline-code { font-size: 16px; font-weight: 700; }
+      .code-line { font-size: 16px; font-weight: 600; fill: #244261; }
+      .conn-sub { font-size: 16px; font-weight: 600; }
+      .guard-code { font-size: 16px; font-weight: 700; fill: #094a3f; }
+      .eyebrow { font-size: 15px; font-weight: 700; letter-spacing: 1.1px; }
+      .pill-sm { font-size: 15px; font-weight: 700; }
+      .caption { font-size: 15px; font-weight: 500; }
+      /* END SHARED STYLES */
     </style>
 
     <!-- userSpaceOnUse keeps arrowhead size fixed regardless of stroke-width; tip extends 7.5px past endpoint -->
@@ -48,7 +43,7 @@
   <rect x="0" y="0" width="1600" height="900" rx="24" fill="#ffffff"/>
 
   <g id="fiji-mcp-frame">
-    <rect x="56" y="32" width="1488" height="836" rx="30" fill="#f5f3ea" stroke="#d8d1be" stroke-width="2"/>
+    <rect x="56" y="32" width="1488" height="836" rx="30" fill="#f5f3ea" stroke="#d8d1be" stroke-width="2.5"/>
     <text x="800" y="90" text-anchor="middle" class="font product-title">Fiji MCP</text>
     <text x="800" y="128" text-anchor="middle" class="font product-sub">Two paths to connect external assistants</text>
   </g>
@@ -56,53 +51,53 @@
   <g id="ai-clients-card">
     <rect x="90" y="162" width="234" height="418" rx="18" fill="#fdf6f2"/>
     <path d="M 90 180 Q 90 162 108 162 L 306 162 Q 324 162 324 180 L 324 228 L 90 228 Z" fill="#f9dfd3"/>
-    <line x1="90" y1="228" x2="324" y2="228" stroke="#e4b9a6" stroke-width="1.5"/>
-    <rect x="90" y="162" width="234" height="418" rx="18" fill="none" stroke="#b84a27" stroke-width="3"/>
-    <text x="207" y="205" text-anchor="middle" class="font card-title" fill="#7d2c12">AI Clients</text>
+    <line x1="90" y1="228" x2="324" y2="228" stroke="#e4b9a6" stroke-width="1.8"/>
+    <rect x="90" y="162" width="234" height="418" rx="18" fill="none" stroke="#b84a27" stroke-width="3.5"/>
+    <text x="207" y="206" text-anchor="middle" class="font card-title" fill="#7d2c12">AI Clients</text>
 
-    <g transform="translate(110, 250) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(106, 250) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3" y="4.5" width="18" height="12" rx="2"/>
       <line x1="8" y1="20" x2="16" y2="20"/>
       <line x1="12" y1="16.5" x2="12" y2="20"/>
     </g>
-    <text x="144" y="268" class="font client-item">Claude Desktop</text>
+    <text x="140" y="268" class="font list-item">Claude Desktop</text>
 
-    <g transform="translate(110, 298) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(106, 298) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
       <polyline points="8 7 3 12 8 17"/>
       <polyline points="16 7 21 12 16 17"/>
     </g>
-    <text x="144" y="316" class="font client-item">VS Code</text>
+    <text x="140" y="316" class="font list-item">VS Code</text>
 
-    <g transform="translate(110, 346) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(106, 346) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3" y="4" width="18" height="16" rx="2.5"/>
       <polyline points="7.5 10 10.5 12.5 7.5 15"/>
       <line x1="13" y1="15" x2="16.5" y2="15"/>
     </g>
-    <text x="144" y="364" class="font client-item">Claude Code</text>
+    <text x="140" y="364" class="font list-item">Claude Code</text>
 
-    <g transform="translate(110, 394) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(106, 394) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
       <polygon points="12 4 19.5 19.5 12 16 4.5 19.5"/>
     </g>
-    <text x="144" y="412" class="font client-item">Antigravity</text>
+    <text x="140" y="412" class="font list-item">Antigravity</text>
 
-    <g transform="translate(110, 442) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(106, 442) scale(1.02)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
       <polygon points="5 4 19 11 12.5 13 10 19.5"/>
     </g>
-    <text x="144" y="460" class="font client-item">Cursor</text>
+    <text x="140" y="460" class="font list-item">Cursor</text>
 
-    <circle cx="191" cy="512" r="3" fill="#4a5260"/>
-    <circle cx="207" cy="512" r="3" fill="#4a5260"/>
-    <circle cx="223" cy="512" r="3" fill="#4a5260"/>
-    <text x="207" y="542" text-anchor="middle" class="font more">and more</text>
+    <circle cx="191" cy="512" r="3" fill="#4a6070"/>
+    <circle cx="207" cy="512" r="3" fill="#4a6070"/>
+    <circle cx="223" cy="512" r="3" fill="#4a6070"/>
+    <text x="207" y="542" text-anchor="middle" class="font muted-label">and more</text>
   </g>
 
   <g id="fiji-mcp-launcher-card">
-    <rect x="420" y="162" width="484" height="418" rx="20" fill="#fdf6f2"/>
-    <path d="M 420 182 Q 420 162 440 162 L 884 162 Q 904 162 904 182 L 904 242 L 420 242 Z" fill="#f9dfd3"/>
-    <line x1="420" y1="242" x2="904" y2="242" stroke="#e4b9a6" stroke-width="1.5"/>
-    <rect x="420" y="162" width="484" height="418" rx="20" fill="none" stroke="#b84a27" stroke-width="3.2"/>
+    <rect x="412" y="162" width="498" height="418" rx="20" fill="#fdf6f2"/>
+    <path d="M 412 182 Q 412 162 432 162 L 890 162 Q 910 162 910 182 L 910 242 L 412 242 Z" fill="#f9dfd3"/>
+    <line x1="412" y1="242" x2="910" y2="242" stroke="#e4b9a6" stroke-width="1.8"/>
+    <rect x="412" y="162" width="498" height="418" rx="20" fill="none" stroke="#b84a27" stroke-width="3.5"/>
 
-    <g transform="translate(436, 187) scale(1.22)" fill="none" stroke="#b84a27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(428, 187) scale(1.22)" fill="none" stroke="#b84a27" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
       <line x1="2" y1="12" x2="5.5" y2="12"/>
       <path d="M 9.5 7.5 H 11.2 V 16.5 H 9.5 A 4 4 0 0 1 5.5 12.5 V 11.5 A 4 4 0 0 1 9.5 7.5 Z"/>
       <line x1="11.4" y1="9.8" x2="14.6" y2="9.8"/>
@@ -110,63 +105,63 @@
       <path d="M 18.8 7.5 H 16.8 V 16.5 H 18.8 A 4 4 0 0 0 22.8 12.5 V 11.5 A 4 4 0 0 0 18.8 7.5 Z"/>
       <line x1="22.8" y1="12" x2="26.5" y2="12"/>
     </g>
-    <text x="480" y="200" class="font card-title" fill="#7d2c12">fiji-mcp</text>
-    <text x="480" y="225" class="font card-sub" fill="#8a3b20">Recommended launcher</text>
+    <text x="472" y="201" class="font card-title" fill="#7d2c12">fiji-mcp</text>
+    <text x="472" y="227" class="font card-sub" fill="#472a20">Recommended launcher</text>
 
-    <rect x="728" y="182" width="160" height="40" rx="20" fill="#ffffff" stroke="#cf7c5e" stroke-width="1.8"/>
-    <text x="808" y="208" text-anchor="middle" class="mono pill-mono" fill="#7d2c12">@fiji/fiji-mcp</text>
+    <rect x="726" y="181" width="168" height="42" rx="21" fill="#ffffff" stroke="#cf7c5e" stroke-width="2.2"/>
+    <text x="810" y="208" text-anchor="middle" class="mono pill-mono" fill="#7d2c12">@fiji/fiji-mcp</text>
 
     <g id="launcher-provisioning">
-      <rect x="438" y="258" width="448" height="148" rx="14" fill="#ffffff" stroke="#e6c3b4" stroke-width="1.6"/>
-      <rect x="454" y="271" width="34" height="34" rx="9" fill="#fbece4"/>
-      <g transform="translate(460.2, 277.2) scale(0.9)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="426" y="258" width="470" height="148" rx="14" fill="#ffffff" stroke="#e4b9a6" stroke-width="2"/>
+      <rect x="438" y="271" width="34" height="34" rx="9" fill="#fbece4"/>
+      <g transform="translate(444.2, 277.2) scale(0.9)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <path d="M 12 3 V 15"/>
         <polyline points="7.5 10.5 12 15 16.5 10.5"/>
         <path d="M 4 17.5 V 19 A 1.5 1.5 0 0 0 5.5 20.5 H 18.5 A 1.5 1.5 0 0 0 20 19 V 17.5"/>
       </g>
-      <text x="498" y="295" class="font tile-title" fill="#7d2c12">Provisioning &amp; Lazy Launch</text>
+      <text x="482" y="295" class="font tile-title" fill="#7d2c12">Provisioning &amp; Lazy Launch</text>
 
-      <circle cx="464" cy="328" r="3.5" fill="#b84a27"/>
-      <text x="478" y="334" class="font bullet-body">Installs Fiji-latest or wraps a local Fiji</text>
+      <circle cx="446" cy="328" r="3.5" fill="#b84a27"/>
+      <text x="457" y="334" class="font body-text" fill="#472a20">Installs Fiji-latest or wraps a local Fiji</text>
 
-      <circle cx="464" cy="357" r="3.5" fill="#b84a27"/>
-      <text x="478" y="363" class="font bullet-body">Attaches to open Fiji or starts a managed instance</text>
+      <circle cx="446" cy="357" r="3.5" fill="#b84a27"/>
+      <text x="457" y="363" class="font body-text" fill="#472a20">Attaches to open Fiji or starts a managed instance</text>
 
-      <circle cx="464" cy="386" r="3.5" fill="#b84a27"/>
-      <text x="478" y="392" class="font bullet-body">Caches <tspan class="mono bullet-code">tools-cache.json</tspan> to defer Fiji launch</text>
+      <circle cx="446" cy="386" r="3.5" fill="#b84a27"/>
+      <text x="457" y="392" class="font body-text" fill="#472a20">Caches <tspan class="mono inline-code" fill="#7d2c12">tools-cache.json</tspan> to defer Fiji launch</text>
     </g>
 
     <g id="launcher-meta-tools">
-      <rect x="438" y="422" width="448" height="142" rx="14" fill="#ffffff" stroke="#e6c3b4" stroke-width="1.6"/>
-      <rect x="454" y="434" width="34" height="34" rx="9" fill="#fbece4"/>
-      <g transform="translate(459.5, 439.5) scale(0.95)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="426" y="422" width="470" height="142" rx="14" fill="#ffffff" stroke="#e4b9a6" stroke-width="2"/>
+      <rect x="438" y="434" width="34" height="34" rx="9" fill="#fbece4"/>
+      <g transform="translate(443.5, 439.5) scale(0.95)" fill="none" stroke="#b84a27" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3" y="4" width="18" height="16" rx="2.5"/>
         <polyline points="7.5 10 10.5 12.5 7.5 15"/>
         <line x1="13" y1="15" x2="16.5" y2="15"/>
       </g>
-      <text x="498" y="458" class="font tile-title" fill="#7d2c12">Supervisor Meta-Tools</text>
+      <text x="482" y="458" class="font tile-title" fill="#7d2c12">Supervisor Meta-Tools</text>
 
-      <rect x="454" y="478" width="204" height="32" rx="10" fill="#fdf8f5" stroke="#e8c7b8" stroke-width="1.4"/>
-      <text x="556" y="499" text-anchor="middle" class="mono meta-name">fiji_app_status</text>
+      <rect x="440" y="478" width="216" height="32" rx="10" fill="#fdf6f2" stroke="#e4b9a6" stroke-width="1.8"/>
+      <text x="548" y="499" text-anchor="middle" class="mono pill-mono" fill="#7d2c12">fiji_app_status</text>
 
-      <rect x="668" y="478" width="204" height="32" rx="10" fill="#fdf8f5" stroke="#e8c7b8" stroke-width="1.4"/>
-      <text x="770" y="499" text-anchor="middle" class="mono meta-name">fiji_app_restart</text>
+      <rect x="666" y="478" width="216" height="32" rx="10" fill="#fdf6f2" stroke="#e4b9a6" stroke-width="1.8"/>
+      <text x="774" y="499" text-anchor="middle" class="mono pill-mono" fill="#7d2c12">fiji_app_restart</text>
 
-      <rect x="454" y="518" width="204" height="32" rx="10" fill="#fdf8f5" stroke="#e8c7b8" stroke-width="1.4"/>
-      <text x="556" y="539" text-anchor="middle" class="mono meta-name">fiji_app_shutdown</text>
+      <rect x="440" y="518" width="216" height="32" rx="10" fill="#fdf6f2" stroke="#e4b9a6" stroke-width="1.8"/>
+      <text x="548" y="539" text-anchor="middle" class="mono pill-mono" fill="#7d2c12">fiji_app_shutdown</text>
 
-      <rect x="668" y="518" width="204" height="32" rx="10" fill="#fdf8f5" stroke="#e8c7b8" stroke-width="1.4"/>
-      <text x="770" y="539" text-anchor="middle" class="mono meta-name">fiji_headless_run</text>
+      <rect x="666" y="518" width="216" height="32" rx="10" fill="#fdf6f2" stroke="#e4b9a6" stroke-width="1.8"/>
+      <text x="774" y="539" text-anchor="middle" class="mono pill-mono" fill="#7d2c12">fiji_headless_run</text>
     </g>
   </g>
 
   <g id="fiji-mcp-server-card">
-    <rect x="1014" y="162" width="496" height="490" rx="20" fill="#f3f8fe"/>
-    <path d="M 1014 182 Q 1014 162 1034 162 L 1490 162 Q 1510 162 1510 182 L 1510 242 L 1014 242 Z" fill="#dcebfa"/>
-    <line x1="1014" y1="242" x2="1510" y2="242" stroke="#aecfef" stroke-width="1.5"/>
-    <rect x="1014" y="162" width="496" height="490" rx="20" fill="none" stroke="#1b6ec2" stroke-width="3.2"/>
+    <rect x="1008" y="162" width="502" height="490" rx="20" fill="#f3f8fe"/>
+    <path d="M 1008 182 Q 1008 162 1028 162 L 1490 162 Q 1510 162 1510 182 L 1510 242 L 1008 242 Z" fill="#dcebfa"/>
+    <line x1="1008" y1="242" x2="1510" y2="242" stroke="#b7d4f2" stroke-width="1.8"/>
+    <rect x="1008" y="162" width="502" height="490" rx="20" fill="none" stroke="#1b6ec2" stroke-width="3.5"/>
 
-    <g transform="translate(1030, 183.4) scale(0.72)">
+    <g transform="translate(1024, 183.4) scale(0.72)">
       <rect x="4" y="4" width="44" height="8" rx="1.4" fill="#1b6ec2"/>
       <rect x="4" y="4" width="8" height="44" rx="1.4" fill="#1b6ec2"/>
       <rect x="16" y="16" width="8" height="20" rx="1.4" fill="#1b6ec2"/>
@@ -174,126 +169,126 @@
       <rect x="16" y="40" width="20" height="8" rx="1.4" fill="#1b6ec2"/>
       <rect x="40" y="16" width="8" height="20" rx="1.4" fill="#1b6ec2"/>
     </g>
-    <text x="1078" y="200" class="font card-title" fill="#134173">Fiji MCP Server</text>
-    <text x="1078" y="225" class="font card-sub" fill="#1d528a">Runs inside Fiji</text>
+    <text x="1072" y="201" class="font card-title" fill="#134173">Fiji MCP Server</text>
+    <text x="1072" y="227" class="font card-sub" fill="#244261">Runs inside Fiji</text>
 
-    <rect x="1306" y="182" width="188" height="40" rx="20" fill="#ffffff" stroke="#6ea4db" stroke-width="1.8"/>
-    <text x="1400" y="208" text-anchor="middle" class="mono pill-mono" fill="#134173">DefaultMCPService</text>
+    <rect x="1302" y="181" width="194" height="42" rx="21" fill="#ffffff" stroke="#6ea4db" stroke-width="2.2"/>
+    <text x="1399" y="208" text-anchor="middle" class="mono pill-mono" fill="#134173">DefaultMCPService</text>
 
     <g id="fiji-control-endpoints">
-      <rect x="1032" y="258" width="460" height="84" rx="13" fill="#ffffff" stroke="#b7d4f2" stroke-width="1.6"/>
-      <rect x="1046" y="267" width="144" height="27" rx="7" fill="#eef4fb" stroke="#b9d4f0" stroke-width="1.2"/>
-      <text x="1118" y="285" text-anchor="middle" class="mono ep-pill" fill="#134173">GET /health</text>
-      <text x="1202" y="286" class="font ep-desc">Readiness, port, PID, tool count</text>
-      <line x1="1046" y1="300" x2="1478" y2="300" stroke="#e4effa" stroke-width="1.2"/>
-      <rect x="1046" y="306" width="144" height="27" rx="7" fill="#fbeee8" stroke="#e2b6a4" stroke-width="1.2"/>
-      <text x="1118" y="324" text-anchor="middle" class="mono ep-pill" fill="#7d2c12">POST /shutdown</text>
-      <text x="1202" y="325" class="font ep-desc">Bearer token runs File &gt; Quit</text>
+      <rect x="1024" y="258" width="470" height="84" rx="13" fill="#ffffff" stroke="#b7d4f2" stroke-width="2"/>
+      <rect x="1038" y="266" width="152" height="28" rx="7" fill="#f3f8fe" stroke="#b7d4f2" stroke-width="1.6"/>
+      <text x="1114" y="285" text-anchor="middle" class="mono pill-sm" fill="#134173">GET /health</text>
+      <text x="1202" y="286" class="font body-text" fill="#244261">Readiness, port, PID, tool count</text>
+      <line x1="1038" y1="300" x2="1480" y2="300" stroke="#e6f1fc" stroke-width="1.6"/>
+      <rect x="1038" y="306" width="152" height="28" rx="7" fill="#fbece4" stroke="#e4b9a6" stroke-width="1.6"/>
+      <text x="1114" y="325" text-anchor="middle" class="mono pill-sm" fill="#7d2c12">POST /shutdown</text>
+      <text x="1202" y="326" class="font body-text" fill="#244261">Bearer token runs File &gt; Quit</text>
     </g>
 
     <g id="fiji-mcp-endpoint">
-      <rect x="1032" y="356" width="460" height="80" rx="13" fill="#ffffff" stroke="#8fbce9" stroke-width="1.8"/>
-      <rect x="1040" y="368" width="5" height="56" rx="2.5" fill="#b84a27"/>
-      <rect x="1056" y="368" width="66" height="28" rx="7" fill="#b84a27"/>
-      <text x="1089" y="387" text-anchor="middle" class="mono ep-mcp-pill">/mcp</text>
-      <text x="1134" y="388" class="font ep-mcp-title">Streamable HTTP</text>
-      <text x="1056" y="421" class="font ep-mcp-body">Preserves text and PNG image results</text>
+      <rect x="1024" y="356" width="470" height="80" rx="13" fill="#ffffff" stroke="#6ea4db" stroke-width="2"/>
+      <rect x="1032" y="368" width="5" height="56" rx="2.5" fill="#b84a27"/>
+      <rect x="1048" y="368" width="68" height="28" rx="7" fill="#b84a27"/>
+      <text x="1082" y="388" text-anchor="middle" class="mono pill-mono" fill="#ffffff">/mcp</text>
+      <text x="1128" y="389" class="font tile-title" fill="#134173">Streamable HTTP</text>
+      <text x="1048" y="422" class="font body-text" fill="#244261">Preserves text and PNG image results</text>
     </g>
 
     <g id="fiji-shared-tool-core">
-      <rect x="1032" y="450" width="460" height="86" rx="14" fill="#f3faf8" stroke="#0f6e5e" stroke-width="2.2"/>
-      <rect x="1046" y="462" width="34" height="34" rx="9" fill="#d4ece3"/>
-      <g transform="translate(1051.6, 467.6) scale(0.95)" fill="none" stroke="#0f6e5e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="1024" y="450" width="470" height="86" rx="14" fill="#f3faf8" stroke="#0f6e5e" stroke-width="2.5"/>
+      <rect x="1038" y="462" width="34" height="34" rx="9" fill="#d4ece3"/>
+      <g transform="translate(1043.6, 467.6) scale(0.95)" fill="none" stroke="#0f6e5e" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="8 7 3 12 8 17"/>
         <polyline points="16 7 21 12 16 17"/>
         <line x1="14" y1="5" x2="10" y2="19"/>
       </g>
-      <text x="1090" y="486" class="font core-title">Shared Tools &amp; Guides</text>
-      <rect x="1332" y="464" width="146" height="30" rx="15" fill="#ffffff" stroke="#4b9688" stroke-width="1.5"/>
-      <text x="1405" y="484" text-anchor="middle" class="mono core-pill">AiToolService</text>
-      <text x="1046" y="521" class="font core-body">Single source for <tspan class="mono core-code">AiToolPlugin</tspan> and <tspan class="mono core-code">AgentGuide</tspan></text>
+      <text x="1082" y="486" class="font tile-title" fill="#094a3f">Shared Tools &amp; Guides</text>
+      <rect x="1330" y="463" width="152" height="32" rx="16" fill="#ffffff" stroke="#4b9688" stroke-width="1.8"/>
+      <text x="1406" y="484" text-anchor="middle" class="mono pill-sm" fill="#094a3f">AiToolService</text>
+      <text x="1038" y="522" class="font body-text" fill="#1f423d">Single source for <tspan class="mono inline-code" fill="#094a3f">AiToolPlugin</tspan> and <tspan class="mono inline-code" fill="#094a3f">AgentGuide</tspan></text>
     </g>
 
     <g id="fiji-manage-mcp">
-      <rect x="1032" y="550" width="460" height="86" rx="13" fill="#ffffff" stroke="#b7d4f2" stroke-width="1.6"/>
-      <rect x="1046" y="562" width="34" height="34" rx="9" fill="#e6f1fc"/>
-      <g transform="translate(1051.6, 567.6) scale(0.95)" fill="none" stroke="#1b6ec2" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="1024" y="550" width="470" height="86" rx="13" fill="#ffffff" stroke="#b7d4f2" stroke-width="2"/>
+      <rect x="1038" y="562" width="34" height="34" rx="9" fill="#e6f1fc"/>
+      <g transform="translate(1043.6, 567.6) scale(0.95)" fill="none" stroke="#1b6ec2" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
         <line x1="4" y1="8" x2="20" y2="8"/>
         <circle cx="9.5" cy="8" r="2.3" fill="#e6f1fc"/>
         <line x1="4" y1="16" x2="20" y2="16"/>
         <circle cx="15" cy="16" r="2.3" fill="#e6f1fc"/>
       </g>
-      <text x="1090" y="586" class="font manage-title">Manage Fiji MCP Server...</text>
-      <rect x="1364" y="564" width="114" height="30" rx="15" fill="#f2f7fe" stroke="#7aaae0" stroke-width="1.4"/>
-      <text x="1421" y="584" text-anchor="middle" class="mono manage-pill">Manage_MCP</text>
-      <text x="1046" y="621" class="font manage-body">Start server, pick port, view tools, copy setup</text>
+      <text x="1082" y="586" class="font tile-title" fill="#134173">Manage Fiji MCP Server...</text>
+      <rect x="1360" y="563" width="122" height="32" rx="16" fill="#f3f8fe" stroke="#6ea4db" stroke-width="1.8"/>
+      <text x="1421" y="584" text-anchor="middle" class="mono pill-sm" fill="#134173">Manage_MCP</text>
+      <text x="1038" y="622" class="font body-text" fill="#244261">Start server, pick port, view tools, copy setup</text>
     </g>
   </g>
 
   <g id="connectors">
     <!-- Primary recommended path: AI Clients <-> fiji-mcp over stdio -->
-    <text x="372" y="362" text-anchor="middle" class="mono conn-label" fill="#7d2c12">stdio</text>
-    <line x1="338" y1="378" x2="406" y2="378" stroke="#b84a27" stroke-width="4.8" marker-start="url(#arrowTerra)" marker-end="url(#arrowTerra)"/>
-    <text x="372" y="405" text-anchor="middle" class="mono conn-sub" fill="#7d2c12">.mcpb</text>
-    <text x="372" y="426" text-anchor="middle" class="font conn-sub" fill="#8a3b20">or npx</text>
+    <text x="368" y="362" text-anchor="middle" class="mono conn-label" fill="#7d2c12">stdio</text>
+    <line x1="338" y1="378" x2="398" y2="378" stroke="#b84a27" stroke-width="4.8" marker-start="url(#arrowTerra)" marker-end="url(#arrowTerra)"/>
+    <text x="368" y="405" text-anchor="middle" class="mono conn-sub" fill="#7d2c12">.mcpb</text>
+    <text x="368" y="427" text-anchor="middle" class="font conn-sub" fill="#472a20">or npx</text>
 
     <!-- Primary MCP HTTP path: fiji-mcp <-> /mcp -->
     <text x="959" y="362" text-anchor="middle" class="font conn-label" fill="#7d2c12">HTTP</text>
-    <line x1="918" y1="378" x2="1000" y2="378" stroke="#b84a27" stroke-width="4.8" marker-start="url(#arrowTerra)" marker-end="url(#arrowTerra)"/>
+    <line x1="924" y1="378" x2="994" y2="378" stroke="#b84a27" stroke-width="4.8" marker-start="url(#arrowTerra)" marker-end="url(#arrowTerra)"/>
 
     <!-- Manual direct HTTP bypass path: AI Clients <-> /mcp without fiji-mcp -->
-    <path d="M 207 594 L 207 614 Q 207 630 223 630 L 943 630 Q 959 630 959 614 L 959 432 Q 959 416 975 416 L 1000 416" fill="none" stroke="#b84a27" stroke-width="4" stroke-dasharray="9 6" marker-start="url(#arrowTerra)" marker-end="url(#arrowTerra)"/>
-    <text x="583" y="614" text-anchor="middle" class="font bypass-title">Manual direct HTTP, no Node.js required</text>
-    <text x="583" y="657" text-anchor="middle" class="font bypass-body"><tspan class="mono bypass-code">localhost:9090/mcp</tspan> to an already-open Fiji</text>
+    <path d="M 207 594 L 207 614 Q 207 630 223 630 L 943 630 Q 959 630 959 614 L 959 432 Q 959 416 975 416 L 994 416" fill="none" stroke="#b84a27" stroke-width="4.4" stroke-dasharray="9 6" marker-start="url(#arrowTerra)" marker-end="url(#arrowTerra)"/>
+    <text x="583" y="614" text-anchor="middle" class="font body-bold" fill="#7d2c12">Manual direct HTTP, no Node.js required</text>
+    <text x="583" y="657" text-anchor="middle" class="font body-text" fill="#472a20"><tspan class="mono inline-code" fill="#7d2c12">localhost:9090/mcp</tspan> to an already-open Fiji</text>
   </g>
 
   <g id="safeguards-bar">
     <rect x="90" y="680" width="1420" height="160" rx="18" fill="#ffffff"/>
     <path d="M 108 680 L 280 680 L 280 840 L 108 840 Q 90 840 90 822 L 90 698 Q 90 680 108 680 Z" fill="#e3efed"/>
-    <line x1="280" y1="680" x2="280" y2="840" stroke="#b9d0cd" stroke-width="1.5"/>
-    <rect x="90" y="680" width="1420" height="160" rx="18" fill="none" stroke="#3a5f5b" stroke-width="2.8"/>
+    <line x1="280" y1="680" x2="280" y2="840" stroke="#c4d3dc" stroke-width="2"/>
+    <rect x="90" y="680" width="1420" height="160" rx="18" fill="none" stroke="#3a5f5b" stroke-width="3.2"/>
 
-    <g transform="translate(159.2, 708) scale(2.15)" fill="none" stroke="#173a36" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(159.2, 708) scale(2.15)" fill="none" stroke="#173a36" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
       <path d="M 12 3 L 19 6 V 11.5 C 19 16.2 15.9 19.8 12 21 C 8.1 19.8 5 16.2 5 11.5 V 6 Z"/>
       <polyline points="9 12 11.2 14.2 15.2 9.8"/>
     </g>
-    <text x="185" y="802" text-anchor="middle" class="font guard-head">Safeguards</text>
+    <text x="185" y="803" text-anchor="middle" class="font guard-head">Safeguards</text>
 
     <g id="safeguard-ownership">
-      <rect x="306" y="704" width="42" height="42" rx="10" fill="#e8f4f1"/>
+      <rect x="306" y="704" width="42" height="42" rx="10" fill="#e3f3ed"/>
       <g transform="translate(313.2, 711.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
         <path d="M 12 3 V 11"/>
         <path d="M 7.5 6.2 A 7.5 7.5 0 1 0 16.5 6.2"/>
       </g>
       <text x="360" y="732" class="font guard-title">Safe Ownership &amp; Exit</text>
       <text x="306" y="778" class="font guard-body">Read-only attach leaves your Fiji open.</text>
-      <text x="306" y="805" class="font guard-body">Managed quit respects unsaved prompts.</text>
+      <text x="306" y="806" class="font guard-body">Managed quit respects unsaved prompts.</text>
     </g>
 
-    <line x1="690" y1="706" x2="690" y2="814" stroke="#d5e3e1" stroke-width="1.5"/>
+    <line x1="690" y1="706" x2="690" y2="814" stroke="#c4d3dc" stroke-width="2"/>
 
     <g id="safeguard-installs">
-      <rect x="716" y="704" width="42" height="42" rx="10" fill="#e8f4f1"/>
+      <rect x="716" y="704" width="42" height="42" rx="10" fill="#e3f3ed"/>
       <g transform="translate(723.2, 711.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
         <path d="M 4 7 A 2 2 0 0 1 6 5 H 10 L 12 7 H 18 A 2 2 0 0 1 20 9 V 17 A 2 2 0 0 1 18 19 H 6 A 2 2 0 0 1 4 17 Z"/>
         <polyline points="9.2 13 11.2 15 15 11.2"/>
       </g>
       <text x="770" y="732" class="font guard-title">Protected Fiji Installs</text>
       <text x="716" y="778" class="font guard-body">Checks Java 17+ and SHA-256 downloads.</text>
-      <text x="716" y="805" class="font guard-body">Never edits your Fiji without opt-in.</text>
+      <text x="716" y="806" class="font guard-body">Never edits your Fiji without opt-in.</text>
     </g>
 
-    <line x1="1100" y1="706" x2="1100" y2="814" stroke="#d5e3e1" stroke-width="1.5"/>
+    <line x1="1100" y1="706" x2="1100" y2="814" stroke="#c4d3dc" stroke-width="2"/>
 
     <g id="safeguard-local-access">
-      <rect x="1126" y="704" width="42" height="42" rx="10" fill="#e8f4f1"/>
+      <rect x="1126" y="704" width="42" height="42" rx="10" fill="#e3f3ed"/>
       <g transform="translate(1133.2, 711.2) scale(1.15)" fill="none" stroke="#0f6e5e" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
         <rect x="5" y="11" width="14" height="9.5" rx="2"/>
         <path d="M 8 11 V 8 A 4 4 0 0 1 16 8 V 11"/>
       </g>
       <text x="1180" y="732" class="font guard-title">Local-Only Access</text>
       <text x="1126" y="778" class="font guard-body">Reachable only on your computer.</text>
-      <text x="1126" y="805" class="font guard-body">Blocks requests from remote web pages.</text>
+      <text x="1126" y="806" class="font guard-body">Blocks requests from remote web pages.</text>
     </g>
   </g>
 </svg>

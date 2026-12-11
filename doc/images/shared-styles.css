@@ -1,0 +1,97 @@
+:root {
+  --neutral-white: #ffffff;
+  --neutral-frame-bg: #f5f3ea;
+  --neutral-frame-border: #d8d1be;
+  --neutral-ink: #1f242b;
+  --neutral-ink-sub: #3b4652;
+  --neutral-eyebrow: #5a5244;
+
+  --blue-bg: #f3f8fe;
+  --blue-tint: #e6f1fc;
+  --blue-header: #dcebfa;
+  --blue-border-soft: #b7d4f2;
+  --blue-border: #6ea4db;
+  --blue-accent: #1b6ec2;
+  --blue-ink: #134173;
+  --blue-ink-body: #244261;
+
+  --terracotta-bg: #fdf6f2;
+  --terracotta-tint: #fbece4;
+  --terracotta-header: #f9dfd3;
+  --terracotta-border-soft: #e4b9a6;
+  --terracotta-border: #cf7c5e;
+  --terracotta-accent: #b84a27;
+  --terracotta-ink: #7d2c12;
+  --terracotta-ink-body: #472a20;
+
+  --teal-bg: #f3faf8;
+  --teal-tint: #e3f3ed;
+  --teal-header: #d4ece3;
+  --teal-border-soft: #b6dcd2;
+  --teal-border: #4b9688;
+  --teal-accent: #0f6e5e;
+  --teal-ink: #094a3f;
+  --teal-ink-body: #1f423d;
+
+  --cyan-bg: #f3f8fa;
+  --cyan-tint: #e2f1f6;
+  --cyan-header: #d3e8f0;
+  --cyan-border-soft: #b5d4df;
+  --cyan-border: #4f8fa3;
+  --cyan-accent: #0e6478;
+  --cyan-ink: #0b4958;
+  --cyan-ink-body: #21424d;
+
+  --indigo-bg: #f7f8fc;
+  --indigo-header: #e6e8f6;
+  --indigo-border-soft: #c8cde8;
+  --indigo-border: #8a91c4;
+  --indigo-accent: #57609e;
+  --indigo-ink: #2f3670;
+  --indigo-ink-body: #3f4778;
+
+  --slate-safeguard-band: #e3efed;
+  --slate-header: #e7eef2;
+  --slate-border-soft: #c4d3dc;
+  --slate-border: #8fa6b5;
+  --slate-safeguard-accent: #3a5f5b;
+  --slate-accent: #4a6070;
+  --slate-ink: #173a36;
+  --slate-ink-body: #2b4542;
+
+  --plum-bg: #faf6fc;
+  --plum-header: #efe3f3;
+  --plum-border-soft: #d3b7dc;
+  --plum-accent: #733982;
+  --plum-ink: #4c1e59;
+  --plum-ink-body: #602b6e;
+}
+
+/* BEGIN SHARED STYLES */
+.font { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+.mono { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+.wordmark { font-size: 50px; font-weight: 700; fill: #134173; letter-spacing: 0.3px; }
+.product-title { font-size: 48px; font-weight: 700; fill: #1f242b; letter-spacing: -0.8px; }
+.hero-title { font-size: 32px; font-weight: 700; letter-spacing: -0.3px; }
+.card-title { font-size: 28px; font-weight: 700; letter-spacing: -0.3px; }
+.product-sub { font-size: 25px; font-weight: 600; fill: #3b4652; letter-spacing: -0.2px; }
+.section-title { font-size: 25px; font-weight: 700; letter-spacing: -0.2px; }
+.guard-head { font-size: 25px; font-weight: 700; fill: #173a36; letter-spacing: -0.2px; }
+.tile-title { font-size: 21px; font-weight: 700; letter-spacing: -0.2px; }
+.list-item { font-size: 21px; font-weight: 600; fill: #1f242b; }
+.guard-title { font-size: 21px; font-weight: 700; fill: #173a36; letter-spacing: -0.1px; }
+.card-sub { font-size: 18px; font-weight: 600; }
+.body-text { font-size: 18px; font-weight: 500; }
+.body-bold { font-size: 18px; font-weight: 700; }
+.conn-label { font-size: 18px; font-weight: 700; }
+.muted-label { font-size: 18px; font-weight: 600; fill: #4a6070; }
+.guard-body { font-size: 18px; font-weight: 500; fill: #2b4542; }
+.pill-mono { font-size: 16px; font-weight: 700; }
+.inline-code { font-size: 16px; font-weight: 700; }
+.code-line { font-size: 16px; font-weight: 600; fill: #244261; }
+.conn-sub { font-size: 16px; font-weight: 600; }
+.guard-code { font-size: 16px; font-weight: 700; fill: #094a3f; }
+.eyebrow { font-size: 15px; font-weight: 700; letter-spacing: 1.1px; }
+.pill-sm { font-size: 15px; font-weight: 700; }
+.caption { font-size: 15px; font-weight: 500; }
+/* END SHARED STYLES */
