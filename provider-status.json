@@ -328,7 +328,7 @@
     "api_key": {
       "url": "https://aistudio.google.com/api-keys",
       "status": 200,
-      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS-737589172:1796942991722298"
+      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS554967205:1797032075125424"
     },
     "models_documentation_last_modified": "2026-12-09",
     "health": "review_required"
@@ -340,7 +340,7 @@
       "final_url": "https://developers.openai.com/api/docs/models",
       "facts": {
         "models": {
-          "gpt-6.2-astra": {
+          "gpt-6.3-astra": {
             "input_price": "$8 / Input MTok",
             "output_price": "$40 / Output MTok",
             "lifecycle": "active"
@@ -385,7 +385,13 @@
             "lifecycle": "active"
           }
         }
-      }
+      },
+      "changes": [
+        "models.gpt-6.2-astra removed: {\"input_price\":\"$8 / Input MTok\",\"output_price\":\"$40 / Output MTok\",\"lifecycle\":\"active\"}",
+        "models.gpt-6.3-astra added: {\"input_price\":\"$8 / Input MTok\",\"output_price\":\"$40 / Output MTok\",\"lifecycle\":\"active\"}"
+      ],
+      "changed_since_previous": true,
+      "models_review_required": true
     },
     "api_key": {
       "url": "https://platform.openai.com/api-keys",
@@ -393,7 +399,7 @@
       "final_url": "https://platform.openai.com/api-keys"
     },
     "models_documentation_last_modified": "2026-11-18",
-    "health": "healthy"
+    "health": "review_required"
   },
   "Claude": {
     "models_documentation": {
@@ -453,9 +459,10 @@
     "models_documentation_last_modified": "2026-11-09",
     "health": "healthy"
   },
-  "checked_at": "2026-12-10T22:49:53.522482852Z",
+  "checked_at": "2026-12-11T23:34:36.836353021Z",
   "status": "review_required",
   "failures": [
-    "Gemini models documentation changed:\n- models.gemini-transcribe-1 added: {\"lifecycle\":\"unknown\"}\n- models.gemini-transcribe-live-1 added: {\"lifecycle\":\"unknown\"}\nReview the extracted facts and update getModelsDocumentationLastModified()"
+    "Gemini models documentation changed:\n- models.gemini-transcribe-1 added: {\"lifecycle\":\"unknown\"}\n- models.gemini-transcribe-live-1 added: {\"lifecycle\":\"unknown\"}\nReview the extracted facts and update getModelsDocumentationLastModified()",
+    "ChatGPT models documentation changed:\n- models.gpt-6.2-astra removed: {\"input_price\":\"$8 / Input MTok\",\"output_price\":\"$40 / Output MTok\",\"lifecycle\":\"active\"}\n- models.gpt-6.3-astra added: {\"input_price\":\"$8 / Input MTok\",\"output_price\":\"$40 / Output MTok\",\"lifecycle\":\"active\"}\nReview the extracted facts and update getModelsDocumentationLastModified()"
   ]
 }
