@@ -29,15 +29,24 @@
 package sc.fiji.llm.ui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
+import javax.swing.Icon;
 import javax.swing.JEditorPane;
+import javax.swing.SwingUtilities;
 import javax.swing.event.HyperlinkEvent;
 import javax.swing.event.HyperlinkListener;
 import javax.swing.text.AttributeSet;
@@ -130,6 +139,73 @@ public class ChatMessagePanelTest {
 			"Take a quick tour")));
 		assertTrue(selectedPrompts.stream().anyMatch(p -> p.contains(
 			"My script just failed")));
+	}
+
+	@Test
+	public void preparationStatusKeepsStableBubbleDimensionsAcrossFrames()
+		throws Exception
+	{
+		final List<Dimension> sizes = new ArrayList<>();
+		final String[] visibleText = { null };
+		final boolean[] runningBeforeStop = { false };
+		final boolean[] runningAfterStop = { true };
+		final boolean[] iconChanged = { false };
+		SwingUtilities.invokeAndWait(() -> {
+			final ChatMessagePanel panel = new ChatMessagePanel(
+				ChatMessagePanel.MessageType.SYSTEM, "", 14f);
+			panel.startWorking("Getting your assistant ready");
+			panel.setSize(600, 200);
+			panel.doLayout();
+			final ThinkingIndicator indicator = findThinkingIndicator(panel);
+			assertNotNull(indicator);
+			visibleText[0] = indicator.getText();
+			runningBeforeStop[0] = indicator.isRunning();
+			final int[] firstPixels = renderIconPixels(indicator);
+			sizes.add(new Dimension(panel.getPreferredSize()));
+			for (int i = 0; i < 10; i++) {
+				indicator.tick();
+				panel.doLayout();
+				sizes.add(new Dimension(panel.getPreferredSize()));
+				if (!Arrays.equals(firstPixels, renderIconPixels(indicator))) {
+					iconChanged[0] = true;
+				}
+			}
+			panel.finishWorking();
+			runningAfterStop[0] = indicator.isRunning();
+		});
+		final Set<Dimension> unique = new LinkedHashSet<>(sizes);
+		assertEquals("Getting your assistant ready...", visibleText[0]);
+		assertTrue(runningBeforeStop[0]);
+		assertFalse(runningAfterStop[0]);
+		assertTrue("Expected spinner icon to animate across frames", iconChanged[0]);
+		assertEquals("Bubble preferred size changed across animation frames: " +
+			sizes, 1, unique.size());
+	}
+
+	private static int[] renderIconPixels(final ThinkingIndicator indicator) {
+		final Icon icon = indicator.getIcon();
+		assertNotNull(icon);
+		final int w = Math.max(1, icon.getIconWidth());
+		final int h = Math.max(1, icon.getIconHeight());
+		final BufferedImage image = new BufferedImage(w, h,
+			BufferedImage.TYPE_INT_ARGB);
+		final Graphics2D g2d = image.createGraphics();
+		icon.paintIcon(indicator, g2d, 0, 0);
+		g2d.dispose();
+		return image.getRGB(0, 0, w, h, null, 0, w);
+	}
+
+	private static ThinkingIndicator findThinkingIndicator(
+		final Container parent)
+	{
+		if (parent instanceof ThinkingIndicator indicator) return indicator;
+		for (final Component component : parent.getComponents()) {
+			if (component instanceof Container container) {
+				final ThinkingIndicator indicator = findThinkingIndicator(container);
+				if (indicator != null) return indicator;
+			}
+		}
+		return null;
 	}
 
 	private static void collectLinks(final Element element,

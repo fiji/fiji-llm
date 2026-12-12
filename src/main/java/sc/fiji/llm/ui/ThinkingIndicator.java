@@ -189,6 +189,7 @@ public class ThinkingIndicator extends JLabel {
 	private long startMillis;
 	private long messageMillis;
 	private String activity;
+	private boolean fixedStatus;
 
 	public ThinkingIndicator(final float fontSize) {
 		setFont(getFont().deriveFont(Font.ITALIC, fontSize));
@@ -205,9 +206,10 @@ public class ThinkingIndicator extends JLabel {
 		setForeground(ChatMessagePanel.uiForeground());
 	}
 
-	/** Starts the animation, if not already running. */
+	/** Starts the animation with rotating status messages, if not already running. */
 	public void start() {
 		if (timer.isRunning()) return;
+		fixedStatus = false;
 		Collections.shuffle(messages);
 		messageIndex = 0;
 		startMillis = messageMillis = System.currentTimeMillis();
@@ -216,9 +218,33 @@ public class ThinkingIndicator extends JLabel {
 		timer.start();
 	}
 
+	/**
+	 * Starts the animation with a fixed status label and no elapsed timer so the
+	 * label dimensions remain constant while the icon cycles.
+	 *
+	 * @param status the fixed status label without trailing ellipsis; if null or
+	 *          blank, delegates to {@link #start()}
+	 */
+	public void start(final String status) {
+		if (status == null || status.isBlank()) {
+			start();
+			return;
+		}
+		if (timer.isRunning()) return;
+		fixedStatus = true;
+		activity = status;
+		frame = 0;
+		startMillis = messageMillis = System.currentTimeMillis();
+		setText(status + "...");
+		setVisible(true);
+		repaint();
+		timer.start();
+	}
+
 	/** Stops the animation and hides the indicator. */
 	public void stop() {
 		timer.stop();
+		fixedStatus = false;
 		setVisible(false);
 	}
 
@@ -242,19 +268,17 @@ public class ThinkingIndicator extends JLabel {
 		return (System.currentTimeMillis() - startMillis) / 1000;
 	}
 
-	/** @return a spinner frame suitable for the given font */
-	static String frame(final Font font, final int index) {
-		final String[] f = supportedFrames(font);
-		return f[Math.floorMod(index, f.length)];
-	}
-
-	private void tick() {
+	void tick() {
+		frame = (frame + 1) % frames.length;
+		if (fixedStatus) {
+			repaint();
+			return;
+		}
 		final long now = System.currentTimeMillis();
 		if (now - messageMillis >= MESSAGE_MS) {
 			messageMillis = now;
 			messageIndex = (messageIndex + 1) % messages.size();
 		}
-		frame = (frame + 1) % frames.length;
 		final String message = activity != null ? activity : messages.get(
 			messageIndex);
 		setText(message + "... (" + elapsedSeconds() + "s)");
