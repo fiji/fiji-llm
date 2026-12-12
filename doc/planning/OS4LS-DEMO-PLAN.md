@@ -140,8 +140,8 @@ Track every limitation identified in the audit by target phase so none get lost,
 
 | Item | Current limitation | Target phase |
 |---|---|---|
-| Inspect Mode clicks | `fiji_ui_control_interact` calls `AbstractButton.doClick()` and bypasses `InteractiveGuide.inspectGlassPane`. | Phase 2 (pre-Dec 16) |
-| ActivityLog toggle | `ActivityLog` uses a `JLabel` with a `MouseAdapter`, so agents and keyboard users cannot expand Gemma4 tool traces. | Phase 2 (pre-Dec 16) |
+| Inspect Mode clicks | `fiji_ui_control_interact` calls `AbstractButton.doClick()` and bypasses `InteractiveGuide.inspectGlassPane`. | Fixed on `main` (`9a1e649`) |
+| ActivityLog toggle | `ActivityLog` uses a `JLabel` with a `MouseAdapter`, so agents and keyboard users cannot expand Gemma4 tool traces. | Fixed on `main` (`9a1e649`) |
 | Conversation combo labels | `Conversation` lacks `toString()`, so `ConversationComboBox` lists object identities. | Fixed on `main` (`92440f0`) |
 | Welcome tour link formatting | `FijiAssistantChat.java:159-161` passes `TOUR_LINK` in the wrong `.formatted(...)` argument position. | Fixed on `main` (`92440f0`) |
 | Presenter scope and stage tools | No opt-in `ToolScope.PRESENTER`, screen geometry, animated window arrange, bounded wait, or chat reset tool; `DefaultAssistantService` does not filter scopes. | Phase 3 (stretch pre-Dec 16) |
@@ -257,10 +257,14 @@ Finishing Phase 1 first guarantees a complete, rehearsable demo (plus a zero-Wi-
 - **Single change delivered.** Fix four concrete Fiji Chat UI defects so both human keyboard users and MCP agents can expand Activity Logs, read conversation names, click the welcome tour link, and safely trigger Inspect Mode callouts.
 - **Observable outcome.** Clicking `ActivityLog` expands Gemma4's tool call trace in `Fiji Chat`. `ConversationComboBox` lists readable names. Clicking a control while Inspect Mode is active shows its orange inspect callout rather than executing the underlying action.
 - **Verification checklist.**
-  - [ ] Add focused unit tests (`*Test`) for `Conversation.toString()`, `ActivityLog` button accessibility, `FijiAssistantChat` welcome HTML formatting, and inspect-mode dispatch.
-  - [ ] Run `mvn test` and confirm all unit tests pass quickly and quietly.
-  - [ ] Run `mvn verify` (including `*IT` Swing and MCP tests) and confirm a green pass.
-  - [ ] Verify live in Fiji via MCP. Toggle Inspect Mode on, inspect a toolbar button to confirm the callout appears without firing the underlying action, and expand Gemma4's `ActivityLog` after a Blobs run.
+  - [x] Add focused unit tests (`*Test`) for `Conversation.toString()`, `ActivityLog` button accessibility, `FijiAssistantChat` welcome HTML formatting, and inspect-mode dispatch.
+  - [x] Run `mvn test` and confirm all unit tests pass quickly and quietly.
+  - [x] Run `mvn verify` (including `*IT` Swing and MCP tests) and confirm a green pass.
+  - [x] Verify live in Fiji via MCP. Toggle Inspect Mode on, inspect a toolbar button to confirm the callout appears without firing the underlying action, and expand Gemma4's `ActivityLog` after a Blobs run.
+- **Phase 2 verification results (December 12, 2026).**
+  - Landed `Conversation.toString()` and welcome `TOUR_LINK` fixes on `main` (`92440f0`), fixed `DefaultMCPServiceIT`'s macOS loopback bind address (`086094d`), and landed `ActivityLog` `JButton` accessibility plus Swing glass-pane click routing (`9a1e649`).
+  - `mvn clean verify` passed on `main` (`Tests run: 163` unit tests and `Tests run: 19` integration tests, 0 failures, 0 errors).
+  - Verified live on `/Applications/FijiLLM` strictly through `fiji-mcp`. Toggled **Inspect chat components** on, clicked **Explain chat components** and disabled **Local AI in use** to confirm the `"Guide Button"` and `"Image Privacy"` callouts appeared without executing underlying actions, clicked **Exit inspect mode** to exit cleanly, ran the Blobs prompt with `Gemma4 S (12B)` (45s, 8 tool uses, 64 rows in `Results`), expanded and collapsed `ActivityLog` (`▸ Thoughts and 8 tool uses (45s)`), and confirmed borderless transparent left-aligned styling via `fiji_ui_screenshot`.
 - **Review gate.** Code diff review and `/audit-comments` pass before deploying the JAR to the MacBook Pro or starting Phase 3.
 
 ### Phase 3 (Stretch). Opt-in presenter tool scope and stage control tools
@@ -330,7 +334,7 @@ All open questions from the initial planning pass are resolved. Confirm which ex
 - [x] OS4LS proposal, work plan, MacBook Pro hardware, solo staffing, audience flexibility, human fallback, and Phase 5 polish integrated into plan
 - [x] Phase 0. Empirical prototype and MacBook timing probe
 - [ ] Phase 1. MVP teacher skill, audience profiles, and human fallback
-- [ ] Phase 2. Pre-demo Fiji Chat UI fixes
+- [x] Phase 2. Pre-demo Fiji Chat UI fixes
 - [ ] Phase 3. Opt-in presenter tools (stretch)
 - [ ] Phase 4. Integration, macOS deployment, solo rehearsals, and pre-flight
 - [ ] Phase 5. Post-OS4LS polish for remaining addressable UI and MCP limitations

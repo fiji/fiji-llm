@@ -4,8 +4,6 @@ Walk visitors through Fiji Chat's built-in onboarding, run a local Blobs analysi
 
 ## Stop 4a. Chat UI tour and inspect mode (45 s)
 
-Do not click other buttons through `fiji_ui_control_interact` while inspect mode is active. Synthetic `doClick()` bypasses the inspect glass pane and triggers the underlying button action.
-
 1. Confirm `"Fiji Chat"` is open with `fiji_ui_controls_read(window_title: "Fiji Chat")`.
 2. Start the 13-step built-in tour by clicking **Explain chat components** with `fiji_ui_control_interact`.
 3. Step through 2 to 3 popups using blank-title window targeting, because `fiji_ui_dialog_respond` rejects blank titles.
@@ -14,7 +12,10 @@ Do not click other buttons through `fiji_ui_control_interact` while inspect mode
    - Click **Next** with `fiji_ui_control_interact` using `window_title: ""` and `window_class_name: "javax.swing.JDialog"`.
    - Pause on Step 2 (**Image Privacy (2 of 13)**) and explain that hosted models respect the image privacy toggle while local models keep pixels on the laptop.
    - Optionally click **Next** once more for Step 3, then click **Stop** on the blank-titled `JDialog`.
-4. Mention **Inspect chat components** verbally as the on-demand callout mode for new users.
+4. Demonstrate on-demand **Inspect chat components** mode.
+   - Click **Inspect chat components** with `fiji_ui_control_interact` to highlight chat controls and open the **Inspect Mode** callout.
+   - Click one highlighted control (such as **Explain chat components** or **Local AI in use**) to show its callout without triggering the underlying button action.
+   - Click **Exit inspect mode** to turn Inspect Mode off before starting Stop `4b`.
 
 ## Stop 4b. Count objects in Blobs with local Gemma4 S (12B) (45 to 60 s)
 
@@ -36,6 +37,7 @@ Use `Make Binary` in the demo prompt instead of `Auto Threshold`. `Auto Threshol
    - Streaming is complete when `inputArea.enabled` returns to `true`, `sendStopButton.text` returns to `"Send message"`, and `ThinkingIndicator` is absent. Do not check `sendStopButton.enabled`, because it stays `true` as `"Interrupt the assistant"` during streaming.
 5. Verify real Fiji outputs before reporting the result.
    - Read the assistant reply HTML from the newest `ChatMessagePanel$EdtTextPane`.
+   - Optionally click the collapsed `ActivityLog` toggle button (`▸ Thoughts and ...`) with `fiji_ui_control_interact` to show visitors Gemma4's recorded reasoning and tool calls, then click it again to collapse.
    - Call `fiji_image_list` (expect `blobs.gif`) and `fiji_results_read` (expect `row_count: 64`).
    - If a modal dialog blocks execution, inspect it with `fiji_ui_dialogs_read` before continuing.
    - Report the observed count (64 objects) and invite a quick question before Stop `4c`.
