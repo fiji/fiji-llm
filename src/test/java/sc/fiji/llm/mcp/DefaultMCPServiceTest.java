@@ -39,48 +39,32 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.After;
-import org.junit.AfterClass;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.Test;
-import org.scijava.Context;
 import org.scijava.log.AbstractLogService;
 import org.scijava.log.LogLevel;
 import org.scijava.log.LogMessage;
 import org.scijava.prefs.PrefService;
 
-import dev.langchain4j.agent.tool.ToolSpecification;
-import io.modelcontextprotocol.spec.McpSchema;
-import sc.fiji.llm.Setup;
+import sc.fiji.llm.InMemoryPrefService;
 import sc.fiji.llm.tools.AiToolService;
 
 /**
- * Unit tests for DefaultMCPService that never start the HTTP server. Tests
- * that start Jetty live in {@link DefaultMCPServiceIT}.
+ * Unit tests for {@link DefaultMCPService} that never start the HTTP server or
+ * build a full SciJava context. Tests that discover all tools or start Jetty
+ * live in {@link DefaultMCPServiceIT}.
  */
 public class DefaultMCPServiceTest {
 
-	private static Context context;
-	private MCPService mcpService;
-	private AiToolService aiToolService;
+	private DefaultMCPService mcpService;
 	private PrefService prefService;
 
-	@BeforeClass
-	public static void setUpContext() {
-		context = Setup.context();
-	}
-
-	@AfterClass
-	public static void disposeContext() {
-		Setup.dispose(context);
-	}
-
 	@Before
-	public void setUp() {
-		prefService = context.getService(PrefService.class);
-		aiToolService = context.getService(AiToolService.class);
+	public void setUp() throws Exception {
+		prefService = new InMemoryPrefService();
 		mcpService = new DefaultMCPService();
-		context.inject(mcpService);
+		setField(mcpService, "prefService", prefService);
+		setField(mcpService, "logService", new SilentLogService());
 	}
 
 	@After
@@ -95,27 +79,7 @@ public class DefaultMCPServiceTest {
 	}
 
 	@Test
-	public void testInputSchemasUseToolParameterNames() {
-		for (final ToolSpecification spec : aiToolService.getToolsWithExecutors()
-			.keySet())
-		{
-			if (spec.parameters() == null) continue;
-			final McpSchema.JsonSchema schema = ((DefaultMCPService) mcpService)
-				.toInputSchema(spec);
-			assertEquals(spec.name(), spec.parameters().properties().keySet(), schema
-				.properties().keySet());
-			assertEquals(spec.name(), spec.parameters().required(), schema
-				.required());
-		}
-	}
-
-	@Test
 	public void testToolDiscoveryFailureCanBeRetried() throws Exception {
-		final Field logServiceField = DefaultMCPService.class
-			.getDeclaredField("logService");
-		logServiceField.setAccessible(true);
-		logServiceField.set(mcpService, new SilentLogService());
-
 		final AtomicInteger discoveryAttempts = new AtomicInteger();
 		final AiToolService failingToolService = (AiToolService) Proxy
 			.newProxyInstance(AiToolService.class.getClassLoader(),
@@ -126,10 +90,7 @@ public class DefaultMCPServiceTest {
 					}
 					throw new UnsupportedOperationException(method.getName());
 				});
-		final Field toolServiceField = DefaultMCPService.class
-			.getDeclaredField("aiToolService");
-		toolServiceField.setAccessible(true);
-		toolServiceField.set(mcpService, failingToolService);
+		setField(mcpService, "aiToolService", failingToolService);
 
 		assertStartupFailure();
 		assertStartupFailure();
@@ -139,30 +100,32 @@ public class DefaultMCPServiceTest {
 
 	@Test
 	public void testSystemPropertyOverridesEnvAndRejectsInvalidValues() {
-		final DefaultMCPService service = (DefaultMCPService) mcpService;
-		service.setEnvReader(Map.of(MCPService.PORT_ENV, "12345")::get);
+		mcpService.setEnvReader(Map.of(MCPService.PORT_ENV, "12345")::get);
 		final String previousPortProp = System.getProperty(MCPService.PORT_KEY);
 		final String previousLaunchProp = System.getProperty(
 			MCPService.LAUNCH_ON_START_KEY);
 		try {
-			final MCPService.ConfigValue<Integer> envConfig = service.getPortConfig();
+			final MCPService.ConfigValue<Integer> envConfig = mcpService
+				.getPortConfig();
 			assertEquals(Integer.valueOf(12345), envConfig.value());
 			assertEquals(MCPService.ConfigSource.ENVIRONMENT, envConfig.source());
 			assertEquals(MCPService.PORT_ENV, envConfig.sourceKey());
 			assertTrue(envConfig.isLaunchOverride());
 
 			System.setProperty(MCPService.PORT_KEY, "auto");
-			final MCPService.ConfigValue<Integer> propConfig = service.getPortConfig();
+			final MCPService.ConfigValue<Integer> propConfig = mcpService
+				.getPortConfig();
 			assertEquals(Integer.valueOf(0), propConfig.value());
-			assertEquals(MCPService.ConfigSource.SYSTEM_PROPERTY, propConfig.source());
+			assertEquals(MCPService.ConfigSource.SYSTEM_PROPERTY, propConfig
+				.source());
 			assertEquals(MCPService.PORT_KEY, propConfig.sourceKey());
 			assertTrue(propConfig.isLaunchOverride());
-			assertEquals(0, service.getServerPort());
+			assertEquals(0, mcpService.getServerPort());
 
 			System.setProperty(MCPService.PORT_KEY, "99999");
 			boolean portFailed = false;
 			try {
-				service.getServerPort();
+				mcpService.getServerPort();
 			}
 			catch (final IllegalArgumentException expected) {
 				portFailed = true;
@@ -173,7 +136,7 @@ public class DefaultMCPServiceTest {
 			System.setProperty(MCPService.LAUNCH_ON_START_KEY, "maybe");
 			boolean launchFailed = false;
 			try {
-				service.initialize();
+				mcpService.initialize();
 			}
 			catch (final IllegalArgumentException expected) {
 				launchFailed = true;
@@ -188,42 +151,40 @@ public class DefaultMCPServiceTest {
 
 	@Test
 	public void testConfigReportsPreferenceAndDefaultSources() {
-		final DefaultMCPService service = (DefaultMCPService) mcpService;
-		service.setEnvReader(key -> null);
+		mcpService.setEnvReader(key -> null);
 		final String previousPortProp = System.getProperty(MCPService.PORT_KEY);
 		final String previousLaunchProp = System.getProperty(
-			MCPService.LAUNCH_ON_START_KEY);
-		final String originalPortPref = prefService.get(MCPService.class,
-			MCPService.PORT_KEY);
-		final String originalLaunchPref = prefService.get(MCPService.class,
 			MCPService.LAUNCH_ON_START_KEY);
 		try {
 			System.clearProperty(MCPService.PORT_KEY);
 			System.clearProperty(MCPService.LAUNCH_ON_START_KEY);
 
 			prefService.put(MCPService.class, MCPService.PORT_KEY, 9123);
-			final MCPService.ConfigValue<Integer> prefPort = service.getPortConfig();
+			final MCPService.ConfigValue<Integer> prefPort = mcpService
+				.getPortConfig();
 			assertEquals(Integer.valueOf(9123), prefPort.value());
 			assertEquals(MCPService.ConfigSource.PREFERENCE, prefPort.source());
 			assertFalse(prefPort.isLaunchOverride());
 
 			prefService.remove(MCPService.class, MCPService.PORT_KEY);
-			final MCPService.ConfigValue<Integer> defaultPort = service.getPortConfig();
+			final MCPService.ConfigValue<Integer> defaultPort = mcpService
+				.getPortConfig();
 			assertEquals(Integer.valueOf(MCPService.DEFAULT_PORT),
 				defaultPort.value());
 			assertEquals(MCPService.ConfigSource.DEFAULT, defaultPort.source());
 			assertFalse(defaultPort.isLaunchOverride());
 
 			prefService.remove(MCPService.class, MCPService.LAUNCH_ON_START_KEY);
-			final MCPService.ConfigValue<Boolean> defaultLaunch = service
+			final MCPService.ConfigValue<Boolean> defaultLaunch = mcpService
 				.getLaunchOnStartupConfig();
 			assertEquals(Boolean.valueOf(MCPService.DEFAULT_LAUNCH_ON_START),
 				defaultLaunch.value());
 			assertEquals(MCPService.ConfigSource.DEFAULT, defaultLaunch.source());
 			assertFalse(defaultLaunch.isLaunchOverride());
 
-			service.setEnvReader(Map.of(MCPService.LAUNCH_ON_START_ENV, "true")::get);
-			final MCPService.ConfigValue<Boolean> envLaunch = service
+			mcpService.setEnvReader(Map.of(MCPService.LAUNCH_ON_START_ENV,
+				"true")::get);
+			final MCPService.ConfigValue<Boolean> envLaunch = mcpService
 				.getLaunchOnStartupConfig();
 			assertEquals(Boolean.TRUE, envLaunch.value());
 			assertEquals(MCPService.ConfigSource.ENVIRONMENT, envLaunch.source());
@@ -233,8 +194,6 @@ public class DefaultMCPServiceTest {
 		finally {
 			restoreProperty(MCPService.PORT_KEY, previousPortProp);
 			restoreProperty(MCPService.LAUNCH_ON_START_KEY, previousLaunchProp);
-			restorePreference(MCPService.PORT_KEY, originalPortPref);
-			restorePreference(MCPService.LAUNCH_ON_START_KEY, originalLaunchPref);
 		}
 	}
 
@@ -245,20 +204,21 @@ public class DefaultMCPServiceTest {
 		}
 		catch (final RuntimeException e) {
 			Throwable cause = e;
-			while (cause != null && !"tool discovery failed".equals(cause.getMessage())) {
+			while (cause != null && !"tool discovery failed".equals(cause
+				.getMessage()))
+			{
 				cause = cause.getCause();
 			}
 			assertNotNull(cause);
 		}
 	}
 
-	private void restorePreference(final String key, final String previous) {
-		if (previous == null) {
-			prefService.remove(MCPService.class, key);
-		}
-		else {
-			prefService.put(MCPService.class, key, previous);
-		}
+	private static void setField(final Object target, final String name,
+		final Object value) throws Exception
+	{
+		final Field field = DefaultMCPService.class.getDeclaredField(name);
+		field.setAccessible(true);
+		field.set(target, value);
 	}
 
 	private static void restoreProperty(final String key, final String previous) {

@@ -569,6 +569,15 @@
 	<build>
 		<plugins>
 			<plugin>
+				<!-- Unit tests (*Test) must run headless; visible-window GUI tests
+				     live in *IT and run during mvn verify. -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>@{argLine} -Xms512m -Xmx512m -Djava.awt.headless=true -Dapple.awt.UIElement=true ${scijava.jvm.args} ${scijava.surefire.args}</argLine>
+				</configuration>
+			</plugin>
+			<plugin>
 				<!-- Run *IT tests with the JVM arguments pom-scijava-base gives surefire;
 				     ImageJ legacy patching needs the add-opens in scijava.jvm.args. -->
 				<groupId>org.apache.maven.plugins</groupId>

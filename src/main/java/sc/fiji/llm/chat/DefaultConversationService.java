@@ -42,6 +42,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.scijava.app.AppService;
+import org.scijava.log.LogService;
 import org.scijava.plugin.Parameter;
 import org.scijava.plugin.Plugin;
 import org.scijava.service.AbstractService;
@@ -61,12 +62,25 @@ public class DefaultConversationService extends AbstractService implements
 	@Parameter
 	private AppService appService;
 
+	@Parameter(required = false)
+	private LogService logService;
+
 	private final Map<String, Integer> conversationLengths = new HashMap<>();
 	private final Map<String, Conversation> conversationsById = new HashMap<>();
 	private final List<Conversation> conversations = new ArrayList<>();
 
 	private File conversationDir;
+	private boolean allowHomeFallback = true;
 	private Gson gson;
+
+	public DefaultConversationService() {}
+
+	DefaultConversationService(final File conversationDir) {
+		this.gson = new GsonBuilder().setPrettyPrinting().create();
+		this.conversationDir = conversationDir;
+		this.allowHomeFallback = false;
+		loadConversations();
+	}
 
 	@Override
 	public List<Conversation> getConversations() {
@@ -149,18 +163,15 @@ public class DefaultConversationService extends AbstractService implements
 	public void initialize() {
 		gson = new GsonBuilder().setPrettyPrinting().create();
 
-		// Try to set up conversation directory in app config dir
-		File baseDir = appService.getApp().getBaseDirectory();
+		// Defer creating the directory until a conversation is actually saved so
+		// launching SciJava contexts does not leave empty directories behind.
+		final File baseDir = appService.getApp().getBaseDirectory();
 		conversationDir = new File(baseDir, ".fiji-chat-history");
-
 		if (!conversationDir.exists()) {
-			if (!conversationDir.mkdirs()) {
-				// Fall back to user home directory
-				conversationDir = new File(System.getProperty("user.home"),
-					".fiji-chat-history");
-				if (!conversationDir.exists()) {
-					conversationDir.mkdirs();
-				}
+			final File homeFallback = new File(System.getProperty("user.home"),
+				".fiji-chat-history");
+			if (homeFallback.exists() && homeFallback.isDirectory()) {
+				conversationDir = homeFallback;
 			}
 		}
 
@@ -181,6 +192,7 @@ public class DefaultConversationService extends AbstractService implements
 	void setConversationDirectory(File dir) {
 		saveConversations();
 		conversationDir = dir;
+		allowHomeFallback = false;
 		conversations.clear();
 		conversationsById.clear();
 		conversationLengths.clear();
@@ -231,8 +243,7 @@ public class DefaultConversationService extends AbstractService implements
 					}
 				}
 				catch (IOException e) {
-					getContext().getService(org.scijava.log.LogService.class).warn(
-						"Failed to load conversation from " + file.getName(), e);
+					logWarn("Failed to load conversation from " + file.getName(), e);
 				}
 			}
 		}
@@ -260,6 +271,7 @@ public class DefaultConversationService extends AbstractService implements
 	 */
 	private void saveConversation(Conversation conversation) {
 		try {
+			ensureConversationDir();
 			File file = conversationFile(conversation.id());
 
 			SerializedConversation serialized = new SerializedConversation();
@@ -285,8 +297,31 @@ public class DefaultConversationService extends AbstractService implements
 			}
 		}
 		catch (IOException e) {
-			getContext().getService(org.scijava.log.LogService.class).error(
-				"Failed to save conversation: " + conversation.displayName(), e);
+			logError("Failed to save conversation: " + conversation.displayName(), e);
+		}
+	}
+
+	private void ensureConversationDir() {
+		if (conversationDir.exists()) return;
+		if (conversationDir.mkdirs()) return;
+		if (allowHomeFallback) {
+			conversationDir = new File(System.getProperty("user.home"),
+				".fiji-chat-history");
+			if (!conversationDir.exists()) {
+				conversationDir.mkdirs();
+			}
+		}
+	}
+
+	private void logWarn(final String message, final Throwable error) {
+		if (logService != null) {
+			logService.warn(message, error);
+		}
+	}
+
+	private void logError(final String message, final Throwable error) {
+		if (logService != null) {
+			logService.error(message, error);
 		}
 	}
 

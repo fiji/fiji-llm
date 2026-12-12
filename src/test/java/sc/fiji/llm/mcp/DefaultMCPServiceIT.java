@@ -72,6 +72,9 @@ import org.scijava.prefs.PrefService;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import dev.langchain4j.agent.tool.ToolSpecification;
+import io.modelcontextprotocol.spec.McpSchema;
+import sc.fiji.llm.InMemoryPrefService;
 import sc.fiji.llm.Setup;
 import sc.fiji.llm.tools.AiToolService;
 
@@ -85,7 +88,6 @@ public class DefaultMCPServiceIT {
 	private MCPService mcpService;
 	private AiToolService aiToolService;
 	private PrefService prefService;
-	private int originalPort;
 	private int testPort;
 
 	@BeforeClass
@@ -100,13 +102,12 @@ public class DefaultMCPServiceIT {
 
 	@Before
 	public void setUp() throws Exception {
-		prefService = context.getService(PrefService.class);
-		originalPort = prefService.getInt(MCPService.class, MCPService.PORT_KEY,
-			MCPService.DEFAULT_PORT);
+		prefService = new InMemoryPrefService();
 		prefService.put(MCPService.class, MCPService.PORT_KEY, 0);
 		aiToolService = context.getService(AiToolService.class);
 		mcpService = new DefaultMCPService();
 		context.inject(mcpService);
+		installPrefService((DefaultMCPService) mcpService, prefService);
 	}
 
 	@After
@@ -114,8 +115,20 @@ public class DefaultMCPServiceIT {
 		if (mcpService != null) {
 			mcpService.dispose();
 		}
-		if (prefService != null) {
-			prefService.put(MCPService.class, MCPService.PORT_KEY, originalPort);
+	}
+
+	@Test
+	public void testInputSchemasUseToolParameterNames() {
+		for (final ToolSpecification spec : aiToolService.getToolsWithExecutors()
+			.keySet())
+		{
+			if (spec.parameters() == null) continue;
+			final McpSchema.JsonSchema schema = ((DefaultMCPService) mcpService)
+				.toInputSchema(spec);
+			assertEquals(spec.name(), spec.parameters().properties().keySet(), schema
+				.properties().keySet());
+			assertEquals(spec.name(), spec.parameters().required(), schema
+				.required());
 		}
 	}
 
@@ -300,6 +313,7 @@ public class DefaultMCPServiceIT {
 			}
 		};
 		context.inject(service);
+		installPrefService(service, prefService);
 		mcpService = service;
 
 		final CapturingLogService logCapture = installCapturingLogService(service);
@@ -434,6 +448,15 @@ public class DefaultMCPServiceIT {
 			}
 			assertTrue(failedWithPort);
 		}
+	}
+
+	private static void installPrefService(final DefaultMCPService service,
+		final PrefService prefService) throws Exception
+	{
+		final Field prefServiceField = DefaultMCPService.class.getDeclaredField(
+			"prefService");
+		prefServiceField.setAccessible(true);
+		prefServiceField.set(service, prefService);
 	}
 
 	private static CapturingLogService installCapturingLogService(

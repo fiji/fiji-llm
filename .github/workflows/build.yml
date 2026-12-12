@@ -26,7 +26,12 @@ jobs:
         run: .github/setup.sh
         shell: bash
       - name: Execute the build
-        run: .github/build.sh
+        run: |
+          if command -v xvfb-run >/dev/null 2>&1; then
+            xvfb-run -a .github/build.sh
+          else
+            .github/build.sh
+          fi
         shell: bash
         env:
           GPG_KEY_NAME: ${{ secrets.GPG_KEY_NAME }}

@@ -47,14 +47,13 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 
 import org.junit.After;
-import org.junit.AfterClass;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.ClassRule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
-import org.scijava.Context;
 import org.scijava.prefs.PrefService;
+
+import sc.fiji.llm.InMemoryPrefService;
 
 /**
  * Integration tests for {@link DefaultAPIKeyService} that read and write real
@@ -70,25 +69,13 @@ public class DefaultAPIKeyServiceIT {
 	private static final String LEGACY_ENCRYPTION_KEY =
 		"fiji.llm.encryption.key";
 
-	private static Context context;
 	private PrefService prefService;
 	private DefaultAPIKeyService service;
 	private File vaultFile;
 
-	@BeforeClass
-	public static void setUpContext() {
-		context = new Context(PrefService.class);
-	}
-
-	@AfterClass
-	public static void tearDownContext() {
-		context.dispose();
-	}
-
 	@Before
 	public void setUp() throws Exception {
-		prefService = context.getService(PrefService.class);
-		prefService.clear(LegacyPreferenceScope.class);
+		prefService = new InMemoryPrefService();
 		vaultFile = new File(FOLDER.newFolder(), "api-keys.kdbx");
 		service = new DefaultAPIKeyService(prefService, vaultFile,
 			LegacyPreferenceScope.class);

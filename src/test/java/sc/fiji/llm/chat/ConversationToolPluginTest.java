@@ -34,19 +34,15 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 
-import org.junit.AfterClass;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.ClassRule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
-import org.scijava.Context;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import dev.langchain4j.data.message.SystemMessage;
-import sc.fiji.llm.Setup;
 import sc.fiji.llm.tools.ToolScope;
 
 public class ConversationToolPluginTest {
@@ -54,27 +50,13 @@ public class ConversationToolPluginTest {
 	@ClassRule
 	public static TemporaryFolder folder = new TemporaryFolder();
 
-	private static Context context;
 	private DefaultConversationService service;
 	private ConversationToolPlugin tool;
 
-	@BeforeClass
-	public static void setUpContext() {
-		context = Setup.context();
-	}
-
-	@AfterClass
-	public static void tearDownContext() {
-		Setup.dispose(context);
-	}
-
 	@Before
 	public void setUp() throws IOException {
-		service = (DefaultConversationService) context.getService(
-			ConversationService.class);
-		service.setConversationDirectory(folder.newFolder());
-		tool = context.getService(sc.fiji.llm.tools.AiToolService.class).getInstance(
-			ConversationToolPlugin.class);
+		service = new DefaultConversationService(folder.newFolder());
+		tool = new ConversationToolPlugin(service);
 	}
 
 	@Test

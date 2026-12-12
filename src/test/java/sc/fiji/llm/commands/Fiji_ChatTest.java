@@ -51,6 +51,7 @@ import org.scijava.prefs.PrefService;
 import dev.langchain4j.memory.chat.TokenWindowChatMemory;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
+import sc.fiji.llm.InMemoryPrefService;
 import sc.fiji.llm.provider.AnthropicProvider;
 import sc.fiji.llm.provider.Gemma4Provider;
 import sc.fiji.llm.provider.LLMProvider;
@@ -62,7 +63,7 @@ public class Fiji_ChatTest {
 
 	@BeforeClass
 	public static void setUpContext() {
-		context = new Context(CommandService.class, PrefService.class);
+		context = new Context(CommandService.class);
 	}
 
 	@AfterClass
@@ -140,49 +141,33 @@ public class Fiji_ChatTest {
 	public void testProviderSelectionInitializesOnlySelectedProviderBeforeListingModels()
 		throws Exception
 	{
-		final PrefService prefService = context.getService(PrefService.class);
-		final String originalProvider = prefService.get(Fiji_Chat.class,
-			Fiji_Chat.LAST_CHAT_PROVIDER);
-		final String originalModel = prefService.get(Fiji_Chat.class,
-			Fiji_Chat.LAST_CHAT_MODEL);
-		final String originalAutoRun = prefService.get(Fiji_Chat.class,
-			Fiji_Chat.AUTO_RUN);
-		try {
-			prefService.remove(Fiji_Chat.class, Fiji_Chat.LAST_CHAT_PROVIDER);
-			prefService.remove(Fiji_Chat.class, Fiji_Chat.LAST_CHAT_MODEL);
-			prefService.remove(Fiji_Chat.class, Fiji_Chat.AUTO_RUN);
+		final PrefService prefService = new InMemoryPrefService();
 
-			final RecordingProvider cloud = new RecordingProvider("CloudStub", true);
-			final RecordingProvider local = new RecordingProvider("LocalStub", false);
-			final StubProviderService stubProviders = new StubProviderService(List.of(
-				cloud, local));
+		final RecordingProvider cloud = new RecordingProvider("CloudStub", true);
+		final RecordingProvider local = new RecordingProvider("LocalStub", false);
+		final StubProviderService stubProviders = new StubProviderService(List.of(
+			cloud, local));
 
-			final CommandInfo info = context.getService(CommandService.class)
-				.getCommand(Fiji_Chat.class);
-			final Fiji_Chat command = (Fiji_Chat) info.createModule();
-			setField(command.getClass().getSuperclass(), command, "commandService",
-				context.getService(CommandService.class));
-			setField(Fiji_Chat.class, command, "providerService", stubProviders);
-			setField(Fiji_Chat.class, command, "prefService", prefService);
+		final CommandInfo info = context.getService(CommandService.class)
+			.getCommand(Fiji_Chat.class);
+		final Fiji_Chat command = (Fiji_Chat) info.createModule();
+		setField(command.getClass().getSuperclass(), command, "commandService",
+			context.getService(CommandService.class));
+		setField(Fiji_Chat.class, command, "providerService", stubProviders);
+		setField(Fiji_Chat.class, command, "prefService", prefService);
 
-			command.initialize();
+		command.initialize();
 
-			assertEquals(List.of("initialize", "getAvailableModels"), cloud.events);
-			assertTrue("Unselected local provider should not be initialized",
-				local.events.isEmpty());
+		assertEquals(List.of("initialize", "getAvailableModels"), cloud.events);
+		assertTrue("Unselected local provider should not be initialized",
+			local.events.isEmpty());
 
-			command.setInput("provider", "LocalStub");
-			command.providerChanged();
+		command.setInput("provider", "LocalStub");
+		command.providerChanged();
 
-			assertEquals(List.of("initialize", "getAvailableModels"), local.events);
-			assertEquals(List.of("local-model"), command.getInfo().getMutableInput(
-				"model", String.class).getChoices());
-		}
-		finally {
-			restorePref(prefService, Fiji_Chat.LAST_CHAT_PROVIDER, originalProvider);
-			restorePref(prefService, Fiji_Chat.LAST_CHAT_MODEL, originalModel);
-			restorePref(prefService, Fiji_Chat.AUTO_RUN, originalAutoRun);
-		}
+		assertEquals(List.of("initialize", "getAvailableModels"), local.events);
+		assertEquals(List.of("local-model"), command.getInfo().getMutableInput(
+			"model", String.class).getChoices());
 	}
 
 	private static void setField(final Class<?> owner, final Object target,
@@ -191,17 +176,6 @@ public class Fiji_ChatTest {
 		final Field field = owner.getDeclaredField(name);
 		field.setAccessible(true);
 		field.set(target, value);
-	}
-
-	private static void restorePref(final PrefService prefService,
-		final String key, final String original)
-	{
-		if (original == null) {
-			prefService.remove(Fiji_Chat.class, key);
-		}
-		else {
-			prefService.put(Fiji_Chat.class, key, original);
-		}
 	}
 
 	private static final class StubProviderService extends

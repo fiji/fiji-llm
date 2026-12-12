@@ -87,8 +87,65 @@ public class OllamaProcessManager {
 
 	record PullProgress(String status, long total, long completed, String error) {}
 
+	record StringResponse(int statusCode, String body) {}
+
+	record StreamResponse(int statusCode, InputStream body) {}
+
+	interface HttpTransport {
+
+		StringResponse sendString(HttpRequest request) throws IOException,
+			InterruptedException;
+
+		StreamResponse sendStream(HttpRequest request) throws IOException,
+			InterruptedException;
+	}
+
+	@FunctionalInterface
+	interface ProcessLauncher {
+
+		Process start(List<String> command, boolean discardOutput)
+			throws IOException;
+	}
+
+	private static final HttpTransport DEFAULT_HTTP_TRANSPORT =
+		new HttpTransport()
+		{
+
+			@Override
+			public StringResponse sendString(final HttpRequest request)
+				throws IOException, InterruptedException
+			{
+				final HttpResponse<String> response = HTTP_CLIENT.send(request,
+					HttpResponse.BodyHandlers.ofString());
+				return new StringResponse(response.statusCode(), response.body());
+			}
+
+			@Override
+			public StreamResponse sendStream(final HttpRequest request)
+				throws IOException, InterruptedException
+			{
+				final HttpResponse<InputStream> response = HTTP_CLIENT.send(request,
+					HttpResponse.BodyHandlers.ofInputStream());
+				return new StreamResponse(response.statusCode(), response.body());
+			}
+		};
+
+	private final HttpTransport httpTransport;
+	private final ProcessLauncher processLauncher;
 	private Process ollamaProcess;
 	private List<String> cachedInstalledModels;
+
+	public OllamaProcessManager() {
+		this(DEFAULT_HTTP_TRANSPORT, null);
+	}
+
+	OllamaProcessManager(final HttpTransport httpTransport,
+		final ProcessLauncher processLauncher)
+	{
+		this.httpTransport = httpTransport == null ? DEFAULT_HTTP_TRANSPORT
+			: httpTransport;
+		this.processLauncher = processLauncher;
+	}
 
 	/**
 	 * Checks if the Ollama server is running by querying its local HTTP endpoint.
@@ -100,8 +157,7 @@ public class OllamaProcessManager {
 		try {
 			HttpRequest request = HttpRequest.newBuilder(OLLAMA_SERVER_URI)
 				.timeout(SERVER_TIMEOUT).GET().build();
-			HttpResponse<Void> response = HTTP_CLIENT.send(request,
-				HttpResponse.BodyHandlers.discarding());
+			StringResponse response = httpTransport.sendString(request);
 			return response.statusCode() == 200;
 		}
 		catch (IOException e) {
@@ -146,10 +202,9 @@ public class OllamaProcessManager {
 		try {
 			final HttpRequest request = HttpRequest.newBuilder(
 				OLLAMA_RUNNING_MODELS_URI).timeout(SERVER_TIMEOUT).GET().build();
-			final HttpResponse<String> response = HTTP_CLIENT.send(request,
-				HttpResponse.BodyHandlers.ofString());
+			final StringResponse response = httpTransport.sendString(request);
 			if (response.statusCode() != 200) return Optional.empty();
-			return Optional.of(response.body());
+			return Optional.ofNullable(response.body());
 		}
 		catch (IOException e) {
 			return Optional.empty();
@@ -224,8 +279,7 @@ public class OllamaProcessManager {
 			final HttpRequest request = HttpRequest.newBuilder(OLLAMA_SHOW_URI)
 				.timeout(SERVER_TIMEOUT).header("Content-Type", "application/json")
 				.POST(HttpRequest.BodyPublishers.ofString(requestBody.toString())).build();
-			final HttpResponse<String> response = HTTP_CLIENT.send(request,
-				HttpResponse.BodyHandlers.ofString());
+			final StringResponse response = httpTransport.sendString(request);
 			if (response.statusCode() != 200) return Optional.empty();
 			return parseModelCapabilities(response.body());
 		}
@@ -283,11 +337,10 @@ public class OllamaProcessManager {
 			.header("Content-Type", "application/json")
 			.POST(HttpRequest.BodyPublishers.ofString(requestBody.toString()))
 			.build();
-		final HttpResponse<String> response = HTTP_CLIENT.send(request,
-			HttpResponse.BodyHandlers.ofString());
+		final StringResponse response = httpTransport.sendString(request);
 
 		if (response.statusCode() < 200 || response.statusCode() >= 300) {
-			String responseBody = response.body();
+			String responseBody = response.body() == null ? "" : response.body();
 			if (responseBody.length() > 500) {
 				responseBody = responseBody.substring(0, 500) + "...";
 			}
@@ -316,27 +369,7 @@ public class OllamaProcessManager {
 	 */
 	public boolean startServer() {
 		try {
-			ProcessBuilder pb = createOllamaProcessBuilder("serve");
-
-			// Ensure environment is correct
-			Map<String, String> env = pb.environment();
-			env.putIfAbsent("HOME", System.getProperty("user.home"));
-
-			File devNull;
-			String os = System.getProperty("os.name").toLowerCase();
-			if (os.contains("win")) {
-				devNull = new File("NUL");
-			}
-			else {
-				devNull = new File("/dev/null");
-			}
-			// Ignore output from the server
-			pb.redirectOutput(devNull);
-
-			// Redirect output so we can see startup logs
-			pb.redirectErrorStream(true);
-
-			ollamaProcess = pb.start();
+			ollamaProcess = startOllamaProcess(true, "serve");
 			return waitForServerReady(ollamaProcess, this::isServerRunning, 10, 1000);
 		}
 		catch (Exception e) {
@@ -379,8 +412,7 @@ public class OllamaProcessManager {
 		}
 
 		try {
-			ProcessBuilder pb = createOllamaProcessBuilder("list");
-			Process process = pb.start();
+			Process process = startOllamaProcess(false, "list");
 
 			// Parse output: skip header, read model names from first column
 			List<String> models = new ArrayList<>();
@@ -445,8 +477,7 @@ public class OllamaProcessManager {
 			final HttpRequest request = HttpRequest.newBuilder(OLLAMA_PULL_URI)
 				.header("Content-Type", "application/json").POST(HttpRequest
 					.BodyPublishers.ofString(requestBody.toString())).build();
-			final HttpResponse<InputStream> response = HTTP_CLIENT.send(request,
-				HttpResponse.BodyHandlers.ofInputStream());
+			final StreamResponse response = httpTransport.sendStream(request);
 
 			if (response.statusCode() < 200 || response.statusCode() >= 300) {
 				try (InputStream body = response.body()) {
@@ -542,11 +573,25 @@ public class OllamaProcessManager {
 		return body.isEmpty() ? "no response body" : body;
 	}
 
-	private ProcessBuilder createOllamaProcessBuilder(String... arguments) {
-		List<String> command = new ArrayList<>();
-		command.add(resolveOllamaExecutable());
+	private Process startOllamaProcess(final boolean discardOutput,
+		final String... arguments) throws IOException
+	{
+		final List<String> command = new ArrayList<>();
+		command.add(processLauncher == null ? resolveOllamaExecutable()
+			: OLLAMA_COMMAND);
 		Collections.addAll(command, arguments);
-		return new ProcessBuilder(command);
+		if (processLauncher != null) {
+			return processLauncher.start(command, discardOutput);
+		}
+		final ProcessBuilder pb = new ProcessBuilder(command);
+		if (discardOutput) {
+			final Map<String, String> env = pb.environment();
+			env.putIfAbsent("HOME", System.getProperty("user.home"));
+			final File devNull = isWindows() ? new File("NUL") : new File("/dev/null");
+			pb.redirectOutput(devNull);
+			pb.redirectErrorStream(true);
+		}
+		return pb.start();
 	}
 
 	private String resolveOllamaExecutable() {

@@ -28,28 +28,18 @@
  */
 package sc.fiji.llm;
 
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.Set;
-import java.util.prefs.Preferences;
-
 import org.scijava.Context;
 import org.scijava.launcher.ReflectionUnlocker;
 
 import sc.fiji.llm.mcp.MCPService;
 
 /**
- * Helper class for setting up SciJava {@link Context}s with
- * ImageJ Legacy support in Java 17+.
+ * Helper class for setting up full SciJava {@link Context}s with ImageJ Legacy
+ * support in Java 17+. Intended for Maven integration tests ({@code *IT});
+ * unit tests ({@code *Test}) should create narrow contexts with only the
+ * services they need.
  */
 public final class Setup {
-
-	private static final Preferences MCP_PREFERENCES = Preferences
-		.userNodeForPackage(MCPService.class).node(MCPService.class.getSimpleName());
-	private static final Set<Context> CONTEXTS = Collections.newSetFromMap(
-		new IdentityHashMap<>());
-	private static String originalLaunchOnStartup;
-	private static boolean launchPreferenceCaptured;
 
 	static {
 		// NB: Necessary for ImageJ Legacy support in Java 17+.
@@ -57,55 +47,35 @@ public final class Setup {
 	}
 
 	/**
-	 * Creates a test context without launching the MCP server.
+	 * Creates a full test context without launching the MCP server or mutating
+	 * host user preferences.
 	 *
 	 * @return a new SciJava context
 	 */
 	public static synchronized Context context() {
-		if (CONTEXTS.isEmpty()) {
-			originalLaunchOnStartup = MCP_PREFERENCES.get(
-				MCPService.LAUNCH_ON_START_KEY, null);
-			MCP_PREFERENCES.putBoolean(MCPService.LAUNCH_ON_START_KEY, false);
-			launchPreferenceCaptured = true;
-		}
-
+		final String previous = System.getProperty(MCPService.LAUNCH_ON_START_KEY);
+		System.setProperty(MCPService.LAUNCH_ON_START_KEY, "false");
 		try {
-			final Context context = new Context();
-			CONTEXTS.add(context);
-			return context;
+			return new Context();
 		}
-		catch (final RuntimeException e) {
-			if (CONTEXTS.isEmpty()) restoreLaunchOnStartup();
-			throw e;
+		finally {
+			if (previous == null) {
+				System.clearProperty(MCPService.LAUNCH_ON_START_KEY);
+			}
+			else {
+				System.setProperty(MCPService.LAUNCH_ON_START_KEY, previous);
+			}
 		}
 	}
 
 	/**
-	 * Disposes a test context and restores MCP startup preferences when no
-	 * managed test contexts remain.
+	 * Disposes a test context created by {@link #context()}.
 	 *
 	 * @param context the test context to dispose
 	 */
-	public static synchronized void dispose(final Context context) {
-		try {
+	public static void dispose(final Context context) {
+		if (context != null) {
 			context.dispose();
 		}
-		finally {
-			CONTEXTS.remove(context);
-			if (CONTEXTS.isEmpty()) restoreLaunchOnStartup();
-		}
-	}
-
-	private static void restoreLaunchOnStartup() {
-		if (!launchPreferenceCaptured) return;
-		if (originalLaunchOnStartup == null) {
-			MCP_PREFERENCES.remove(MCPService.LAUNCH_ON_START_KEY);
-		}
-		else {
-			MCP_PREFERENCES.put(MCPService.LAUNCH_ON_START_KEY,
-				originalLaunchOnStartup);
-		}
-		originalLaunchOnStartup = null;
-		launchPreferenceCaptured = false;
 	}
 }
