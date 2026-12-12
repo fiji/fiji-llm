@@ -50,6 +50,9 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      - name: Run integration tests
+        run: npm run test:integration
+
       - name: Build and validate MCPB bundle
         run: npm run mcpb:pack
 
