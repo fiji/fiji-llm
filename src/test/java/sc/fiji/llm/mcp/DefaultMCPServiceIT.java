@@ -39,6 +39,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.lang.reflect.Field;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
@@ -410,7 +411,9 @@ public class DefaultMCPServiceIT {
 		logServiceField.setAccessible(true);
 		logServiceField.set(service, logCapture);
 
-		try (ServerSocket occupied = new ServerSocket(0)) {
+		try (ServerSocket occupied = new ServerSocket(0, 50, InetAddress
+			.getByName("127.0.0.1")))
+		{
 			final int occupiedPort = occupied.getLocalPort();
 			service.setEnvReader(Map.of(
 				MCPService.PORT_ENV, String.valueOf(occupiedPort),
