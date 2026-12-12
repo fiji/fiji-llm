@@ -24,7 +24,7 @@ architecture.
 - Do not preserve backward compatibility unless the task explicitly requests it.
 
 ## Documentation and Diagrams
-- Keep `README.md`, `doc/TECHNICAL_SUMMARY.md`, `doc/GUIDANCE_ARCHITECTURE.md`, `doc/INTEGRATION_TESTS.md`, Javadoc, `AgentGuide` plugins, `.github/` skills, and `doc/images/*.svg` in sync in the same change when modifying:
+- Keep `README.md`, `doc/TECHNICAL_SUMMARY.md`, `doc/GUIDANCE_ARCHITECTURE.md`, `doc/TESTING.md`, Javadoc, `AgentGuide` plugins, `.github/` skills (including `.github/skills/verify-fiji-app/` and `.github/skills/verify-fiji-mcp/`), and `doc/images/*.svg` in sync in the same change when modifying:
   - public APIs, agent-facing tool contracts, or `ToolScope` rules
   - core internal wiring, credential storage, or transport endpoints (such as `DefaultAssistantService`, `APIKeyService`, `DefaultMCPService`, or `fiji-mcp`)
   - added or removed dependencies in `pom.xml`
@@ -35,12 +35,15 @@ architecture.
 - Automated enforcement: `DocumentationSyncTest` (`mvn test`) verifies SVG XML validity, GitHub CSP safety, and conformance with `doc/images/shared-styles.css` (embedded shared `<style>` block, closed font-size scale and color palette, canonical marker sizes, and `#safeguards-bar` geometry) and `doc/images/shared-icons.svg` (canonical `<symbol>` definitions, no unused symbols, no duplicate icon reuse within a diagram, and no raw transformed icon `<g>` groups) under `doc/images/`, local Markdown image targets in `README.md` and `doc/`, and `doc/TECHNICAL_SUMMARY.md` provider, tool, extension-point, UI command, and `pom.xml` dependency references. After editing an SVG, also render it to PNG (for example with headless Chrome or Edge) and visually inspect the image for clipping, overlaps, and contrast.
 
 ## Validation
-- This code is meant to run in a live Fiji app and interact with arbitrary LLMs.
-- Keep unit tests (`*Test`) fast, deterministic, and quiet. `mvn test` runs them on every build.
-- Put heavy automated tests in Maven integration tests (`*IT`), which failsafe runs during `mvn verify`. Heavy tests start servers (such as the MCP Jetty server), open sockets, show Swing or other GUI components, drive a live Fiji, or run slow cryptography or file-format round trips (such as KeePass vault reads and writes). These are separate from the live agent-run checklist in `doc/INTEGRATION_TESTS.md`.
-- Create a SciJava `Context` at most once per test class (`@BeforeClass`), never per test. Request only the services a test needs, for example `new Context(PrefService.class)`; use the full `Setup.context()` only when a test needs ImageJ legacy or the complete plugin set.
+- This code is meant to run in a live Fiji app and interact with arbitrary LLMs. See `doc/TESTING.md` for the four-tier testing layout.
+- Keep unit tests (`*Test` in Java and `fiji-mcp/test/*.test.ts` in Node) fast, deterministic, offline, headless, and quiet. `mvn test` runs Surefire with `-Djava.awt.headless=true`, and `npm --prefix fiji-mcp test` runs offline zero-socket tests. Use `InMemoryPrefService` instead of mutating host `java.util.prefs.Preferences`.
+- Put heavy automated tests in integration tests (`*IT` run by Failsafe during `mvn verify`, and `fiji-mcp/test/*.it.ts` run by `npm --prefix fiji-mcp run test:integration`). Heavy tests start servers (such as the MCP Jetty server), open loopback sockets, spawn fake-Fiji subprocesses, show visible Swing or AWT top-level windows, need full `Setup.context()` ImageJ Legacy or plugin discovery, or run slow cryptography or file-format round trips (such as KeePass vault reads and writes).
+- Create a SciJava `Context` at most once per test class (`@BeforeClass`), never per test. Request only the services a test needs, for example `new Context(CommandService.class)`; reserve `Setup.context()` for `*IT` classes that genuinely need ImageJ Legacy or the complete plugin set.
 - Tests must not flood build output. Test logging prints WARN and above (`src/test/resources/logback-test.xml`). To assert on log output, capture it in memory, for example with a private logback `LoggerContext` or a capturing `LogService`, instead of printing to the console.
-- Add or update a case in `doc/INTEGRATION_TESTS.md` when a change affects behavior that only a live Fiji session driven by an agent can verify, such as a new or changed agent-facing tool, Script Editor or macro execution, dialogs, or results an agent must interpret. If an automated `*Test` or `*IT` can check the behavior, write that test instead.
+- For live end-to-end verification, use the project verification skills generated with `/create-verification-skill` from [`uw-loci/agent-skills`](https://github.com/uw-loci/agent-skills):
+  - `.github/skills/verify-fiji-app/` when modifying Fiji AI Connect tools, services, Fiji Chat UI, local Ollama integration, or guides.
+  - `.github/skills/verify-fiji-mcp/` when modifying `fiji-mcp/` provisioning, bridge lifecycle, supervisor meta-tools, `.mcpb` packaging, or `DefaultMCPService` `/health` and `/shutdown` endpoints.
+  `/develop` prefers these `verify-*` skills for end-to-end verification, and `/maintain-verification-skill` audits and updates their feature maps as the repository changes. Add or update a feature file under those skills when a change affects behavior only a live Fiji session can verify; if an automated `*Test` or `*IT` can check it, write that automated test instead.
 
 ## Writing agent tools
 - See tool guidance in `README.md`
