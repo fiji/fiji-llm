@@ -50,6 +50,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 import org.scijava.task.TaskService;
 
@@ -335,19 +337,25 @@ public class OllamaProcessManager {
 			pb.redirectErrorStream(true);
 
 			ollamaProcess = pb.start();
-
-			// Poll for readiness
-			int maxAttempts = 10;
-			int pollIntervalMs = 1000;
-			for (int i = 0; i < maxAttempts; i++) {
-				if (isServerRunning()) {
-					return true;
-				}
-				Thread.sleep(pollIntervalMs);
-			}
+			return waitForServerReady(ollamaProcess, this::isServerRunning, 10, 1000);
 		}
 		catch (Exception e) {
 			// Ollama may not be installed and that's OK
+		}
+		return false;
+	}
+
+	static boolean waitForServerReady(final Process process,
+		final BooleanSupplier serverRunning, final int maxAttempts,
+		final long pollIntervalMs) throws InterruptedException
+	{
+		for (int i = 0; i < maxAttempts; i++) {
+			if (serverRunning.getAsBoolean()) {
+				return true;
+			}
+			if (process.waitFor(pollIntervalMs, TimeUnit.MILLISECONDS)) {
+				return serverRunning.getAsBoolean();
+			}
 		}
 		return false;
 	}

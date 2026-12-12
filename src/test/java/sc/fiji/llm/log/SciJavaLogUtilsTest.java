@@ -39,9 +39,10 @@ import org.scijava.Context;
 import org.scijava.console.ConsoleService;
 import org.scijava.console.OutputEvent;
 import org.scijava.console.OutputEvent.Source;
+import org.scijava.log.AbstractLogService;
+import org.scijava.log.LogMessage;
 import org.scijava.log.LogService;
 
-import sc.fiji.llm.Setup;
 import sc.fiji.llm.log.SciJavaLogUtils.LogCapture;
 import sc.fiji.llm.log.SciJavaLogUtils.LogMessages;
 
@@ -51,17 +52,21 @@ public class SciJavaLogUtilsTest {
 
 	@BeforeClass
 	public static void setUp() {
-		context = Setup.context();
+		context = new Context(ConsoleService.class);
 	}
 
 	@AfterClass
 	public static void disposeContext() {
-		Setup.dispose(context);
+		if (context != null) context.dispose();
 	}
 
 	@Test
 	public void testCaptureDeltaAndClose() {
-		final LogService logService = context.getService(LogService.class);
+		final LogService logService = new AbstractLogService() {
+
+			@Override
+			protected void messageLogged(final LogMessage message) {}
+		};
 		final ConsoleService consoleService = context.getService(ConsoleService.class);
 		final LogCapture capture = SciJavaLogUtils.capture(logService, consoleService);
 		try {

@@ -32,22 +32,26 @@ package sc.fiji.llm.assistant;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.Test;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.sun.net.httpserver.HttpServer;
 
 import dev.langchain4j.data.message.Content;
 import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.TextContent;
+import dev.langchain4j.http.client.HttpClient;
+import dev.langchain4j.http.client.HttpClientBuilder;
+import dev.langchain4j.http.client.HttpRequest;
+import dev.langchain4j.http.client.SuccessfulHttpResponse;
+import dev.langchain4j.http.client.sse.ServerSentEventListener;
+import dev.langchain4j.http.client.sse.ServerSentEventParser;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.ollama.OllamaChatModel;
 import dev.langchain4j.service.AiServices;
@@ -55,44 +59,81 @@ import dev.langchain4j.service.AiServices;
 public class FijiAssistantMultimodalTest {
 
 	@Test
-	public void testStructuredContentsBecomeOllamaImages() throws Exception {
+	public void testStructuredContentsBecomeOllamaImages() {
 		final AtomicReference<String> requestBody = new AtomicReference<>();
-		final HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
-		server.createContext("/api/chat", exchange -> {
-			requestBody.set(new String(exchange.getRequestBody().readAllBytes(),
-				StandardCharsets.UTF_8));
-			final byte[] response = "{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"done\":true}"
-				.getBytes(StandardCharsets.UTF_8);
-			exchange.getResponseHeaders().set("Content-Type", "application/json");
-			exchange.sendResponseHeaders(200, response.length);
-			try (OutputStream output = exchange.getResponseBody()) {
-				output.write(response);
+		final HttpClient stubClient = new HttpClient() {
+
+			@Override
+			public SuccessfulHttpResponse execute(final HttpRequest request) {
+				requestBody.set(request.body());
+				return SuccessfulHttpResponse.builder()
+					.statusCode(200)
+					.headers(Map.of("Content-Type", List.of("application/json")))
+					.body("{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"done\":true}")
+					.build();
 			}
-		});
-		server.start();
 
-		try {
-			final OllamaChatModel model = OllamaChatModel.builder().baseUrl(
-				"http://localhost:" + server.getAddress().getPort()).modelName("test")
-				.maxRetries(0).build();
-			final FijiAssistant assistant = AiServices.builder(FijiAssistant.class)
-				.chatModel(model).streamingChatModel(new StreamingChatModel() {}).build();
-			final String base64 = Base64.getEncoder().encodeToString(new byte[] { 1, 2,
-				3 });
-			final List<Content> contents = List.of(TextContent.from(
-				"describe this image"), ImageContent.from(base64, "image/png"));
+			@Override
+			public void execute(final HttpRequest request,
+				final ServerSentEventParser parser,
+				final ServerSentEventListener listener)
+			{
+				throw new UnsupportedOperationException("Streaming not used");
+			}
+		};
+		final HttpClientBuilder stubBuilder = new HttpClientBuilder() {
 
-			assistant.chat(contents);
+			private Duration connectTimeout;
+			private Duration readTimeout;
 
-			final JsonObject message = JsonParser.parseString(requestBody.get()).getAsJsonObject()
-				.getAsJsonArray("messages").get(0).getAsJsonObject();
-			assertEquals("describe this image", message.get("content").getAsString());
-			assertEquals(base64, message.getAsJsonArray("images").get(0).getAsString());
-			assertFalse(message.get("content").getAsString().startsWith("ChatRequest {"));
-			assertFalse(message.get("content").getAsString().startsWith("UserMessage {"));
-		}
-		finally {
-			server.stop(0);
-		}
+			@Override
+			public Duration connectTimeout() {
+				return connectTimeout;
+			}
+
+			@Override
+			public HttpClientBuilder connectTimeout(final Duration timeout) {
+				this.connectTimeout = timeout;
+				return this;
+			}
+
+			@Override
+			public Duration readTimeout() {
+				return readTimeout;
+			}
+
+			@Override
+			public HttpClientBuilder readTimeout(final Duration timeout) {
+				this.readTimeout = timeout;
+				return this;
+			}
+
+			@Override
+			public HttpClient build() {
+				return stubClient;
+			}
+		};
+
+		final OllamaChatModel model = OllamaChatModel.builder()
+			.baseUrl("http://localhost:11434")
+			.httpClientBuilder(stubBuilder)
+			.modelName("test")
+			.maxRetries(0)
+			.build();
+		final FijiAssistant assistant = AiServices.builder(FijiAssistant.class)
+			.chatModel(model).streamingChatModel(new StreamingChatModel() {}).build();
+		final String base64 = Base64.getEncoder().encodeToString(new byte[] { 1, 2,
+			3 });
+		final List<Content> contents = List.of(TextContent.from(
+			"describe this image"), ImageContent.from(base64, "image/png"));
+
+		assistant.chat(contents);
+
+		final JsonObject message = JsonParser.parseString(requestBody.get()).getAsJsonObject()
+			.getAsJsonArray("messages").get(0).getAsJsonObject();
+		assertEquals("describe this image", message.get("content").getAsString());
+		assertEquals(base64, message.getAsJsonArray("images").get(0).getAsString());
+		assertFalse(message.get("content").getAsString().startsWith("ChatRequest {"));
+		assertFalse(message.get("content").getAsString().startsWith("UserMessage {"));
 	}
 }

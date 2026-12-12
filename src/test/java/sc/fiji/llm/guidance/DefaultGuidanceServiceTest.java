@@ -41,8 +41,6 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.scijava.Context;
 
-import sc.fiji.llm.Setup;
-
 public class DefaultGuidanceServiceTest {
 
 	private static final Pattern FORMAT_PLACEHOLDER = Pattern.compile(
@@ -52,12 +50,12 @@ public class DefaultGuidanceServiceTest {
 
 	@BeforeClass
 	public static void setUp() {
-		context = Setup.context();
+		context = new Context(AgentGuidanceService.class);
 	}
 
 	@AfterClass
 	public static void disposeContext() {
-		Setup.dispose(context);
+		if (context != null) context.dispose();
 	}
 
 	@Test

@@ -81,6 +81,15 @@ public abstract class AbstractOllamaProvider extends AbstractContextual implemen
 	LLMProvider
 {
 
+	/**
+	 * System property controlling whether Ollama providers attempt to contact or
+	 * launch the local {@code ollama serve} process during {@link #initialize()}.
+	 * Defaults to {@code true}; tests set it to {@code false} to avoid spawning
+	 * background daemons.
+	 */
+	public static final String AUTO_START_PROPERTY =
+		"sc.fiji.llm.ollama.autoStart";
+
 	private static final Double DEFAULT_TEMPERATURE = 0.1;
 	private static final int MEMORY_CONTEXT_PERCENTAGE = 75;
 	private static final Duration DEFAULT_TIMEOUT = Duration.ofMinutes(5);
@@ -266,6 +275,11 @@ public abstract class AbstractOllamaProvider extends AbstractContextual implemen
 
 	@Override
 	public void initialize() {
+		if (!Boolean.parseBoolean(System.getProperty(AUTO_START_PROPERTY,
+			"true")))
+		{
+			return;
+		}
 		if (processManager.isServerRunning()) {
 			return;
 		}
