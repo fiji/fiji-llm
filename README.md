@@ -159,7 +159,7 @@ When using a manual HTTP connection, start Fiji before connecting your client. A
 
 ### Interactive live tour
 
-This repository includes an interactive tour that drives a live Fiji instance over `fiji-mcp` for lab demos, workshops, and onboarding. The 3 to 4 minute express loop covers the model selector, in-app chat tour, local `Gemma4 (Ollama)` Blobs analysis, and `.ijm` macro export with `general` or `developers` commentary.
+This repository includes an interactive tour that drives a live Fiji instance over `fiji-mcp` for lab demos, workshops, and onboarding. The 3 to 4 minute express loop covers the model selector, in-app chat tour, local `Gemma4 (Ollama)` Blobs analysis, and `.ijm` macro export.
 
 - **Skill-aware MCP clients (VS Code, Antigravity, Claude Code).** Invoke the [Fiji AI Connect demo skill](.github/skills/fiji-ai-connect-demo/SKILL.md).
 - **Other MCP clients (such as Claude Desktop with `.mcpb`).** Paste the [standalone demo kickoff prompt](.github/skills/fiji-ai-connect-demo/PROMPT.md).
