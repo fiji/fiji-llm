@@ -130,7 +130,7 @@ Use `npx` if your client configures stdio MCP servers instead of `.mcpb` bundles
    ```
 2. Register `npx -y @fiji/fiji-mcp` as a stdio MCP server in your client's MCP configuration.
 
-See [`fiji-mcp/README.md`](fiji-mcp/README.md) for CLI flags, environment variables, and client configuration snippets. See [`doc/MCPB_TESTING.md`](doc/MCPB_TESTING.md) for the end-to-end validation checklist.
+See [`fiji-mcp/README.md`](fiji-mcp/README.md) for CLI flags, environment variables, and client configuration snippets. See [`.github/skills/verify-fiji-mcp/SKILL.md`](.github/skills/verify-fiji-mcp/SKILL.md) and [`doc/TESTING.md`](doc/TESTING.md) for end-to-end verification.
 
 ### Manual connection to a running Fiji
 
@@ -167,14 +167,22 @@ This repository includes an interactive tour that drives a live Fiji instance ov
 
 ### Bundled agent and workflow skills
 
-This repository also includes an MCP agent definition and workflow skills in `.github/` for clients that discover project-scoped customizations, such as VS Code:
+This repository includes an MCP agent definition and skills in `.github/` for clients that discover project-scoped customizations, such as VS Code.
+
+User-facing agent and workflow skills:
 
 - [`.github/agents/fiji-mcp.agent.md`](.github/agents/fiji-mcp.agent.md)
 - [`.github/skills/fiji-script-workflow/`](.github/skills/fiji-script-workflow/)
 - [`.github/skills/fiji-macro-workflow/`](.github/skills/fiji-macro-workflow/)
+- [`.github/skills/fiji-ai-connect-demo/`](.github/skills/fiji-ai-connect-demo/)
+
+Maintainer verification and review skills (not needed for general Fiji users):
+
+- [`.github/skills/verify-fiji-app/`](.github/skills/verify-fiji-app/)
+- [`.github/skills/verify-fiji-mcp/`](.github/skills/verify-fiji-mcp/)
 - [`.github/skills/provider-health-review/`](.github/skills/provider-health-review/)
 
-To use these customizations outside this repository in VS Code, symlink them to your user-level discovery paths, or copy them when symlinks are unavailable:
+To use the user-facing customizations outside this repository in VS Code, symlink them to your user-level discovery paths, or copy them when symlinks are unavailable:
 
 - `.github/agents/fiji-mcp.agent.md` to `<VS Code user profile>/prompts/fiji-mcp.agent.md`
 - `.github/skills/<skill-name>/` to `~/.copilot/skills/<skill-name>/`
@@ -345,30 +353,23 @@ When adding an `AiToolPlugin`:
 
 * **Return structured results.** Text tools should return valid JSON strings for every success and error result, using the shared helpers in [`AbstractAiToolPlugin`](src/main/java/sc/fiji/llm/tools/AbstractAiToolPlugin.java). A multimodal tool may instead return LangChain4j `Content`, such as `ImageContent`; the MCP bridge preserves supported text and image content blocks for external clients.
 
-### Integration Testing
+### Testing and Verification
 
-`mvn test` runs the fast unit tests (`*Test`). `mvn verify` also runs the automated Maven integration tests (`*IT`), which start the MCP server or other heavy resources.
+See [`doc/TESTING.md`](doc/TESTING.md) for the complete four-tier testing model:
 
-Live script and macro integration tests should be run by the developer as-needed, e.g. after major tool changes.
+- **Unit tests:** `mvn test` runs headless, offline Java unit tests (`*Test`). `npm --prefix fiji-mcp test` runs offline, zero-socket `fiji-mcp` unit tests.
+- **Automated integration tests:** `mvn verify` also runs Maven Failsafe integration tests (`*IT`) covering Jetty MCP endpoints, KeePass vault crypto, full-context tool discovery, and visible Swing windows. `npm --prefix fiji-mcp run test:integration` runs fake-Fiji loopback bridge and lifecycle tests.
+- **Live agentic verification:** Run the modular verification skills against a live Fiji instance over `fiji-mcp`:
+  - [Verify Fiji application](.github/skills/verify-fiji-app/SKILL.md) for live MCP tools, Fiji Chat UI, and local Ollama checks.
+  - [Verify Fiji MCP launcher and MCPB bundle](.github/skills/verify-fiji-mcp/SKILL.md) for standalone `fiji-mcp` provisioning, lifecycle, and `.mcpb` packaging checks.
 
-For a live run, create a task-specific agent, i.e. via the [VS Code MCP agent
-definition](.github/agents/fiji-mcp.agent.md), then give it the checklist in
-[doc/INTEGRATION_TESTS.md](doc/INTEGRATION_TESTS.md). The agent should execute
-the workflow against a running Fiji instance through the Fiji MCP tools and
-report the observed results, failures, and any cases that require manual
-interaction.
+Related human-facing blind evaluation material (kept out of auto-discovered skills):
 
-Keep this dedicated live-test session separate from the general
-coding agent so integration tests are run deliberately.
-
-Related human-facing evaluation material:
-
-- [MCPB and Launcher Testing Guide](doc/MCPB_TESTING.md) for standalone `fiji-mcp` provisioning, lifecycle, and `.mcpb` verification.
 - [Prompt Suite](doc/PROMPT_SUITE.md) for exploratory Fiji-aware prompts.
 - [Guidance Evaluation](doc/GUIDANCE_EVALUATION.md) for structured guidance
   retrieval and workflow evaluation.
 
-Keep the integration test document, technical summary, README, diagrams in
+Keep the verification skills, technical summary, README, diagrams in
 `doc/images/*.svg`, and relevant client agent files in sync when public tools,
 APIs, core dependencies, or architecture change.
 

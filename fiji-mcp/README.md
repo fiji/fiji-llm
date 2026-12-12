@@ -131,15 +131,17 @@ Run all commands inside `fiji-mcp/`:
 ```bash
 npm install
 npm test
+npm run test:integration
 npm run build
 npm run mcpb:pack
 ```
 
-- `npm test` compiles and runs the unit test suite with Node's built-in test runner.
+- `npm test` compiles and runs the offline, zero-socket unit test suite (`test/*.test.ts`) with Node's built-in test runner.
+- `npm run test:integration` runs the loopback HTTP and fake-Fiji process lifecycle tests (`test/*.it.ts`). Use `npm run test:all` to run both suites together.
 - `npm run build` typechecks and produces the single-file ESM bundle `dist/fiji-mcp.mjs`.
 - `npm run mcpb:pack` stages `manifest.json`, `server/fiji-mcp.mjs`, `icon.png`, and `LICENSE`, validates the manifest against MCPB schema v0.4, and creates `fiji-mcp.mcpb`.
 
-See [../doc/MCPB_TESTING.md](../doc/MCPB_TESTING.md) for the full manual and end-to-end validation checklist.
+See [../.github/skills/verify-fiji-mcp/SKILL.md](../.github/skills/verify-fiji-mcp/SKILL.md) for the live end-to-end verification skill and [../doc/TESTING.md](../doc/TESTING.md) for the repository testing tiers.
 
 ## Splitting into a separate repository
 

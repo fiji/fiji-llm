@@ -354,9 +354,12 @@ and live-state separation. Tests should not require exact model wording.
 ## Related Documentation
 
 - [Technical Summary](TECHNICAL_SUMMARY.md)
+- [Testing Architecture](TESTING.md)
 - [README](../README.md)
 - [Fiji MCP agent](../.github/agents/fiji-mcp.agent.md)
 - [Fiji AI Connect interactive demo](../.github/skills/fiji-ai-connect-demo/SKILL.md)
 - [Fiji script workflow](../.github/skills/fiji-script-workflow/SKILL.md)
 - [Fiji macro workflow](../.github/skills/fiji-macro-workflow/SKILL.md)
 - [Provider health review](../.github/skills/provider-health-review/SKILL.md)
+- [Verify Fiji application](../.github/skills/verify-fiji-app/SKILL.md)
+- [Verify Fiji MCP launcher](../.github/skills/verify-fiji-mcp/SKILL.md)
