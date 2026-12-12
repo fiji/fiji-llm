@@ -192,6 +192,10 @@ public class InteractiveGuide {
 		inspectMode = enabled;
 		if (enabled) {
 			inspectGlassPane.setVisible(true);
+			if (inspectGlassPane.getWidth() <= 0 || inspectGlassPane.getHeight() <= 0)
+			{
+				parentFrame.getRootPane().validate();
+			}
 			for (final GuideElement element : elements) {
 				if (element.getComponent() == inspectModeComponent) continue;
 				installInspectBorder(element.getComponent());

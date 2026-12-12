@@ -52,6 +52,8 @@ import java.awt.TextComponent;
 import java.awt.TextField;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -73,6 +75,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JCheckBox;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JMenu;
@@ -871,6 +874,11 @@ public final class AWTDialogUtils {
 					componentPath);
 			if (!component.isShowing()) throw new IllegalStateException(
 				"Target component is not showing: " + componentPath);
+			if ("click".equals(normalizedAction) && clickThroughGlassPane(window,
+				component, componentPath))
+			{
+				return describeControl(component, normalize(componentPath));
+			}
 			if (!component.isEnabled()) throw new IllegalStateException(
 				"Target component is disabled: " + componentPath);
 
@@ -894,6 +902,73 @@ public final class AWTDialogUtils {
 			}
 			return describeControl(component, normalize(componentPath));
 		});
+	}
+
+	/**
+	 * Routes a click through the window's active visible mouse-listening glass
+	 * pane when one covers the target component, matching real pointer dispatch
+	 * instead of bypassing overlays with {@link AbstractButton#doClick()}.
+	 */
+	private static boolean clickThroughGlassPane(final Window window,
+		final Component target, final String componentPath)
+	{
+		final Component glassPane = activeGlassPane(window, target);
+		if (glassPane == null) return false;
+
+		final Point localPoint = visibleClickPoint(target);
+		if (localPoint == null) throw new IllegalStateException(
+			"Target component has no visible area under the glass pane: " +
+				componentPath);
+
+		final Point glassPoint = SwingUtilities.convertPoint(target, localPoint,
+			glassPane);
+		if (!glassPane.contains(glassPoint)) return false;
+
+		dispatchGlassPaneClick(glassPane, glassPoint);
+		return true;
+	}
+
+	private static Component activeGlassPane(final Window window,
+		final Component target)
+	{
+		if (!(window instanceof RootPaneContainer rootPaneContainer)) return null;
+		final Component glassPane = rootPaneContainer.getRootPane().getGlassPane();
+		if (glassPane == null || !glassPane.isVisible() || !glassPane.isShowing() ||
+			!glassPane.isEnabled()) return null;
+		if (glassPane.getMouseListeners().length == 0) return null;
+		if (SwingUtilities.isDescendingFrom(target, glassPane)) return null;
+		if (SwingUtilities.getWindowAncestor(target) != window) return null;
+		return glassPane;
+	}
+
+	private static Point visibleClickPoint(final Component component) {
+		if (component instanceof JComponent jComponent) {
+			final Rectangle visibleRect = jComponent.getVisibleRect();
+			if (visibleRect.isEmpty()) return null;
+			return new Point(visibleRect.x + visibleRect.width / 2, visibleRect.y +
+				visibleRect.height / 2);
+		}
+		if (component.getWidth() <= 0 || component.getHeight() <= 0) return null;
+		return new Point(component.getWidth() / 2, component.getHeight() / 2);
+	}
+
+	private static void dispatchGlassPaneClick(final Component glassPane,
+		final Point glassPoint)
+	{
+		final long when = System.currentTimeMillis();
+		glassPane.dispatchEvent(new MouseEvent(glassPane, MouseEvent.MOUSE_PRESSED,
+			when, InputEvent.BUTTON1_DOWN_MASK, glassPoint.x, glassPoint.y, 1, false,
+			MouseEvent.BUTTON1));
+		if (glassPane.isVisible()) {
+			glassPane.dispatchEvent(new MouseEvent(glassPane,
+				MouseEvent.MOUSE_RELEASED, when, 0, glassPoint.x, glassPoint.y, 1,
+				false, MouseEvent.BUTTON1));
+		}
+		if (glassPane.isVisible()) {
+			glassPane.dispatchEvent(new MouseEvent(glassPane,
+				MouseEvent.MOUSE_CLICKED, when, 0, glassPoint.x, glassPoint.y, 1,
+				false, MouseEvent.BUTTON1));
+		}
 	}
 
 	private static void setControlText(final Component component, final String text) {

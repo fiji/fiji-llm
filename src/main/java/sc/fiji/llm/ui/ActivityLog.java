@@ -33,16 +33,16 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.Insets;
 import java.util.List;
 
 import javax.swing.BorderFactory;
-import javax.swing.JLabel;
+import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.text.DefaultCaret;
@@ -69,11 +69,12 @@ public class ActivityLog extends JPanel {
 	private static final String COLLAPSED = "▸";
 
 	private ActivityRecord record = new ActivityRecord();
-	private final JLabel toggle;
+	private final JButton toggle;
 	private final JTextPane details;
 	private final JScrollPane detailsScroll;
 	private final Timer renderTimer;
 	private final boolean arrowsSupported;
+	private final float toggleFontSize;
 	private final float detailsFontSize;
 	private boolean expanded = true;
 	private boolean finished;
@@ -82,21 +83,14 @@ public class ActivityLog extends JPanel {
 		super(new MigLayout("insets 0, wrap 1, hidemode 3, fillx", "[grow, fill]",
 			""));
 		setOpaque(false);
+		toggleFontSize = fontSize - 1;
 		detailsFontSize = fontSize - 2;
 
-		toggle = new JLabel();
-		toggle.setFont(toggle.getFont().deriveFont(Font.PLAIN, fontSize - 1));
-		toggle.setForeground(ChatMessagePanel.readableTextColor(ChatMessagePanel
-			.uiBackground()));
+		toggle = new JButton();
+		styleToggle(ChatMessagePanel.uiBackground());
 		toggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		toggle.setToolTipText("Show or hide what the assistant did");
-		toggle.addMouseListener(new MouseAdapter() {
-
-			@Override
-			public void mouseClicked(final MouseEvent e) {
-				setExpanded(!expanded);
-			}
-		});
+		toggle.addActionListener(e -> setExpanded(!expanded));
 		arrowsSupported = toggle.getFont().canDisplayUpTo(EXPANDED +
 			COLLAPSED) == -1;
 
@@ -113,7 +107,7 @@ public class ActivityLog extends JPanel {
 				if (width > 0) {
 					// Measure the wrapped height at the actual width.
 					details.setSize(width, Short.MAX_VALUE);
-					final java.awt.Insets insets = getInsets();
+					final Insets insets = getInsets();
 					size.height = details.getPreferredSize().height + insets.top +
 						insets.bottom;
 				}
@@ -151,7 +145,7 @@ public class ActivityLog extends JPanel {
 	private void refreshLookAndFeel() {
 		if (toggle == null || details == null || detailsScroll == null) return;
 		final Color background = ChatMessagePanel.uiBackground();
-		toggle.setForeground(ChatMessagePanel.readableTextColor(background));
+		styleToggle(background);
 		detailsScroll.setBorder(BorderFactory.createMatteBorder(0, 2, 0, 0,
 			ChatMessagePanel.blend(background, ChatMessagePanel.accentColor(
 				ChatMessagePanel.MessageType.ASSISTANT), 0.70f)));
@@ -160,6 +154,17 @@ public class ActivityLog extends JPanel {
 			details.setText(details.getText());
 		}
 		repaint();
+	}
+
+	private void styleToggle(final Color background) {
+		toggle.setFont(toggle.getFont().deriveFont(Font.PLAIN, toggleFontSize));
+		toggle.setForeground(ChatMessagePanel.readableTextColor(background));
+		toggle.setHorizontalAlignment(SwingConstants.LEFT);
+		toggle.setBorderPainted(false);
+		toggle.setContentAreaFilled(false);
+		toggle.setOpaque(false);
+		toggle.setBorder(BorderFactory.createEmptyBorder());
+		toggle.setMargin(new Insets(0, 0, 0, 0));
 	}
 
 	/** @see ActivityRecord#appendThinking(String) */

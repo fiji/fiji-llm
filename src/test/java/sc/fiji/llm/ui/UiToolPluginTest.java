@@ -36,8 +36,11 @@ import static org.junit.Assume.assumeFalse;
 import java.awt.Canvas;
 import java.awt.Color;
 import java.awt.Dialog;
+import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.GraphicsEnvironment;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
@@ -46,6 +49,7 @@ import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import javax.swing.JButton;
@@ -53,6 +57,7 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
@@ -64,6 +69,7 @@ import com.google.gson.JsonParser;
 
 import dev.langchain4j.data.message.Content;
 import dev.langchain4j.data.message.TextContent;
+import sc.fiji.llm.chat.ActivityRecord;
 import sc.fiji.llm.image.ImageRenderingService;
 
 public class UiToolPluginTest {
@@ -379,6 +385,311 @@ public class UiToolPluginTest {
 		finally {
 			SwingUtilities.invokeAndWait(() -> holder[0].dispose());
 		}
+	}
+
+	@Test(timeout = 10000)
+	public void interactClickRoutesThroughInteractiveGuideGlassPane()
+		throws Exception
+	{
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		final JFrame[] frameHolder = new JFrame[1];
+		final InteractiveGuide[] guideHolder = new InteractiveGuide[1];
+		final JToggleButton[] inspectHolder = new JToggleButton[1];
+		final AtomicInteger actionCount = new AtomicInteger();
+		SwingUtilities.invokeAndWait(() -> {
+			final JFrame frame = new JFrame("Inspect Glass Pane Test");
+			final JPanel panel = new JPanel(new FlowLayout());
+			final JToggleButton inspectButton = new JToggleButton("Inspect");
+			final JButton actionButton = new JButton("Run Action");
+			actionButton.addActionListener(e -> actionCount.incrementAndGet());
+			final JButton disabledButton = new JButton("Disabled Action");
+			disabledButton.setEnabled(false);
+			disabledButton.addActionListener(e -> actionCount.incrementAndGet());
+			final JTextField inputField = new JTextField("sample", 10);
+			panel.add(inspectButton);
+			panel.add(actionButton);
+			panel.add(disabledButton);
+			panel.add(inputField);
+			frame.add(panel);
+
+			final InteractiveGuide guide = new InteractiveGuide(frame);
+			guide.setInspectModeComponent(inspectButton);
+			guide.setInspectModeChangeListener(inspectButton::setSelected);
+			inspectButton.addActionListener(e -> guide.toggleInspectMode());
+			guide.addElement(inspectButton, "Inspect Toggle", "Toggle inspect mode.");
+			guide.addElement(actionButton, "Run Action Guide",
+				"Explains the action button.");
+			guide.addElement(disabledButton, "Disabled Action Guide",
+				"Explains the disabled button.");
+			guide.addElement(inputField, "Input Field Guide",
+				"Explains the input field.");
+
+			frame.pack();
+			frame.setVisible(true);
+			frameHolder[0] = frame;
+			guideHolder[0] = guide;
+			inspectHolder[0] = inspectButton;
+		});
+		try {
+			final UiToolPlugin plugin = new UiToolPlugin();
+			final String title = "Inspect Glass Pane Test";
+			final String className = JFrame.class.getName();
+			final JsonObject controls = JsonParser.parseString(plugin.readControls(
+				title, className)).getAsJsonObject();
+			final String inspectPath = controlPath(controls, "Inspect");
+			final String actionPath = controlPath(controls, "Run Action");
+			final String disabledPath = controlPath(controls, "Disabled Action");
+			final String inputPath = controlPathByRole(controls, "text_field");
+
+			final JsonObject enabledResult = JsonParser.parseString(plugin
+				.interactWithControl(title, className, inspectPath, "click", null, null,
+					null)).getAsJsonObject();
+			assertEquals("completed", enabledResult.get("status").getAsString());
+			assertTrue(guideHolder[0].isInspectMode());
+			assertTrue(inspectHolder[0].isSelected());
+
+			final JsonObject inspectActionResult = JsonParser.parseString(plugin
+				.interactWithControl(title, className, actionPath, "click", null, null,
+					null)).getAsJsonObject();
+			assertEquals("completed", inspectActionResult.get("status")
+				.getAsString());
+			assertEquals(0, actionCount.get());
+			assertTrue(guideHolder[0].isInspectMode());
+			assertVisibleBlankDialogContains("Run Action Guide");
+
+			final JsonObject inspectDisabledResult = JsonParser.parseString(plugin
+				.interactWithControl(title, className, disabledPath, "click", null,
+					null, null)).getAsJsonObject();
+			assertEquals("completed", inspectDisabledResult.get("status")
+				.getAsString());
+			assertEquals(0, actionCount.get());
+			assertVisibleBlankDialogContains("Disabled Action Guide");
+
+			final JsonObject inspectInputResult = JsonParser.parseString(plugin
+				.interactWithControl(title, className, inputPath, "click", null, null,
+					null)).getAsJsonObject();
+			assertEquals("completed", inspectInputResult.get("status").getAsString());
+			assertVisibleBlankDialogContains("Input Field Guide");
+
+			final JsonObject exitResult = JsonParser.parseString(plugin
+				.interactWithControl(title, className, inspectPath, "click", null, null,
+					null)).getAsJsonObject();
+			assertEquals("completed", exitResult.get("status").getAsString());
+			assertFalse(guideHolder[0].isInspectMode());
+			assertFalse(inspectHolder[0].isSelected());
+			assertNoVisibleBlankDialogContains("Input Field Guide");
+
+			final JsonObject normalClickResult = JsonParser.parseString(plugin
+				.interactWithControl(title, className, actionPath, "click", null, null,
+					null)).getAsJsonObject();
+			assertEquals("completed", normalClickResult.get("status").getAsString());
+			assertEquals(1, actionCount.get());
+		}
+		finally {
+			SwingUtilities.invokeAndWait(() -> {
+				guideHolder[0].setInspectMode(false);
+				frameHolder[0].dispose();
+			});
+		}
+	}
+
+	@Test(timeout = 10000)
+	public void interactClickIgnoresVisibleGlassPaneWithoutMouseListeners()
+		throws Exception
+	{
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		final JFrame[] frameHolder = new JFrame[1];
+		final AtomicInteger clicks = new AtomicInteger();
+		SwingUtilities.invokeAndWait(() -> {
+			final JFrame frame = new JFrame("Passive Glass Pane Test");
+			final JButton button = new JButton("Proceed");
+			button.addActionListener(e -> clicks.incrementAndGet());
+			frame.add(button);
+			final JPanel passiveGlass = new JPanel();
+			passiveGlass.setOpaque(false);
+			frame.setGlassPane(passiveGlass);
+			frame.pack();
+			frame.setVisible(true);
+			passiveGlass.setVisible(true);
+			frameHolder[0] = frame;
+		});
+		try {
+			final UiToolPlugin plugin = new UiToolPlugin();
+			final String title = "Passive Glass Pane Test";
+			final String className = JFrame.class.getName();
+			final JsonObject controls = JsonParser.parseString(plugin.readControls(
+				title, className)).getAsJsonObject();
+			final String buttonPath = controlPath(controls, "Proceed");
+
+			final JsonObject result = JsonParser.parseString(plugin
+				.interactWithControl(title, className, buttonPath, "click", null, null,
+					null)).getAsJsonObject();
+			assertEquals("completed", result.get("status").getAsString());
+			assertEquals(1, clicks.get());
+		}
+		finally {
+			SwingUtilities.invokeAndWait(() -> frameHolder[0].dispose());
+		}
+	}
+
+	@Test(timeout = 10000)
+	public void interactClickAllowsButtonInsideActiveGlassPane()
+		throws Exception
+	{
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		final JFrame[] frameHolder = new JFrame[1];
+		final AtomicInteger overlayClicks = new AtomicInteger();
+		final AtomicInteger glassClicks = new AtomicInteger();
+		SwingUtilities.invokeAndWait(() -> {
+			final JFrame frame = new JFrame("Overlay Glass Pane Button Test");
+			frame.add(new JButton("Background"));
+			final JPanel glass = new JPanel(new FlowLayout());
+			glass.setOpaque(false);
+			glass.addMouseListener(new MouseAdapter() {
+
+				@Override
+				public void mousePressed(final MouseEvent event) {
+					glassClicks.incrementAndGet();
+				}
+			});
+			final JButton overlayButton = new JButton("Overlay Close");
+			overlayButton.addActionListener(e -> overlayClicks.incrementAndGet());
+			glass.add(overlayButton);
+			frame.setGlassPane(glass);
+			frame.pack();
+			frame.setVisible(true);
+			glass.setVisible(true);
+			frameHolder[0] = frame;
+		});
+		try {
+			final UiToolPlugin plugin = new UiToolPlugin();
+			final String title = "Overlay Glass Pane Button Test";
+			final String className = JFrame.class.getName();
+			final JsonObject controls = JsonParser.parseString(plugin.readControls(
+				title, className)).getAsJsonObject();
+			final String overlayPath = controlPath(controls, "Overlay Close");
+
+			final JsonObject result = JsonParser.parseString(plugin
+				.interactWithControl(title, className, overlayPath, "click", null, null,
+					null)).getAsJsonObject();
+			assertEquals("completed", result.get("status").getAsString());
+			assertEquals(1, overlayClicks.get());
+			assertEquals(0, glassClicks.get());
+		}
+		finally {
+			SwingUtilities.invokeAndWait(() -> frameHolder[0].dispose());
+		}
+	}
+
+	@Test(timeout = 10000)
+	public void interactClickTogglesActivityLogExpansion() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		final JFrame[] frameHolder = new JFrame[1];
+		SwingUtilities.invokeAndWait(() -> {
+			final JFrame frame = new JFrame("Activity Log Interaction Test");
+			final ActivityLog log = new ActivityLog(13f);
+			final ActivityRecord record = new ActivityRecord();
+			record.toolStarted("fiji_image_list", "{}");
+			record.toolFinished("fiji_image_list", false, 12, "{\"count\":1}");
+			record.setElapsedSeconds(1);
+			log.showRecord(record);
+			frame.add(log);
+			frame.setSize(320, 240);
+			frame.setVisible(true);
+			frameHolder[0] = frame;
+		});
+		try {
+			final UiToolPlugin plugin = new UiToolPlugin();
+			final String title = "Activity Log Interaction Test";
+			final String className = JFrame.class.getName();
+			final JsonObject before = JsonParser.parseString(plugin.readControls(
+				title, className)).getAsJsonObject();
+			final String togglePath = controlPathContaining(before, "button",
+				"1 tool use (1s)");
+			assertFalse(hasControlWithRole(before, "text_field"));
+
+			final JsonObject expandResult = JsonParser.parseString(plugin
+				.interactWithControl(title, className, togglePath, "click", null, null,
+					null)).getAsJsonObject();
+			assertEquals("completed", expandResult.get("status").getAsString());
+
+			final JsonObject expanded = JsonParser.parseString(plugin.readControls(
+				title, className)).getAsJsonObject();
+			assertTrue(hasTextFieldContaining(expanded, "fiji_image_list"));
+
+			final JsonObject collapseResult = JsonParser.parseString(plugin
+				.interactWithControl(title, className, togglePath, "click", null, null,
+					null)).getAsJsonObject();
+			assertEquals("completed", collapseResult.get("status").getAsString());
+
+			final JsonObject collapsed = JsonParser.parseString(plugin.readControls(
+				title, className)).getAsJsonObject();
+			assertFalse(hasControlWithRole(collapsed, "text_field"));
+		}
+		finally {
+			SwingUtilities.invokeAndWait(() -> frameHolder[0].dispose());
+		}
+	}
+
+	private static void assertVisibleBlankDialogContains(
+		final String expectedText)
+	{
+		final boolean found = AWTDialogUtils.getVisibleDialogs().stream().filter(
+			d -> d.getTitle().isEmpty()).anyMatch(d -> d.getMessages().stream()
+				.anyMatch(m -> m.contains(expectedText)));
+		assertTrue("Expected visible blank-titled dialog containing: " +
+			expectedText, found);
+	}
+
+	private static void assertNoVisibleBlankDialogContains(
+		final String unexpectedText)
+	{
+		final boolean found = AWTDialogUtils.getVisibleDialogs().stream().filter(
+			d -> d.getTitle().isEmpty()).anyMatch(d -> d.getMessages().stream()
+				.anyMatch(m -> m.contains(unexpectedText)));
+		assertFalse("Expected blank-titled dialog to close: " + unexpectedText,
+			found);
+	}
+
+	private static String controlPathContaining(final JsonObject controls,
+		final String role, final String textFragment)
+	{
+		for (final JsonElement element : controls.getAsJsonArray("controls")) {
+			final JsonObject control = element.getAsJsonObject();
+			if (role.equals(control.get("role").getAsString()) && control.has(
+				"text") && control.get("text").getAsString().contains(textFragment))
+			{
+				return control.get("component_path").getAsString();
+			}
+		}
+		throw new AssertionError("No " + role + " control found containing: " +
+			textFragment);
+	}
+
+	private static boolean hasControlWithRole(final JsonObject controls,
+		final String role)
+	{
+		for (final JsonElement element : controls.getAsJsonArray("controls")) {
+			if (role.equals(element.getAsJsonObject().get("role").getAsString())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean hasTextFieldContaining(final JsonObject controls,
+		final String valueFragment)
+	{
+		for (final JsonElement element : controls.getAsJsonArray("controls")) {
+			final JsonObject control = element.getAsJsonObject();
+			if ("text_field".equals(control.get("role").getAsString()) && control
+				.has("value") && control.get("value").getAsString().contains(
+					valueFragment))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static void assertPrivacyDisabled(final List<Content> result) {

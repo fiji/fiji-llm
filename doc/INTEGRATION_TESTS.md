@@ -310,6 +310,20 @@ With Fiji showing at least one ordinary AWT or Swing window:
       `data.columns`, and `data.rows` with `index`, `values`, and `selected`.
       Check counts remain accurate and `data.truncated` is true when a widget
       exceeds the reporting limit.
+12. Open `"Fiji Chat"` to verify glass-pane click routing and `ActivityLog`
+      accessibility via `fiji_ui_controls_read` and `fiji_ui_control_interact`.
+      - Click the Inspect Mode toggle (`"Inspect chat components"`) and confirm
+        Inspect Mode activates with its blank-titled callout dialog.
+      - Click a highlighted toolbar control (for example `"Explain chat components"`
+        or `"Get help on the Image.sc forum"`) while Inspect Mode is active.
+        Confirm the callout updates to explain that control without triggering
+        its underlying action.
+      - Click the Inspect Mode toggle (`"Exit inspect mode"`) again and confirm
+        Inspect Mode turns off and the callout closes.
+      - After an assistant reply that executes at least one tool, verify the
+        collapsed `ActivityLog` header is reported with role `"button"`. Click it
+        with `fiji_ui_control_interact` to confirm the tool trace expands, then
+        click it again to collapse it.
 
 ## Scripts
 

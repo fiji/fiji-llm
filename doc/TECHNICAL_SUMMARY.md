@@ -170,7 +170,10 @@ returns the top-level Swing menus or the immediate entries of one currently open
 submenu; use `fiji_ui_control_interact` to open each submenu before reading it.
 `fiji_ui_control_interact` supports `click`, `set_text`, `set_checked`, and
 zero-based `select` actions on compatible enabled, showing controls at an exact
-path in a uniquely matched visible window, including frames. It waits up to 5
+path in a uniquely matched visible window, including frames. When a Swing window
+has an active visible glass pane with mouse listeners covering the target,
+`click` dispatches pointer events through that glass pane instead of invoking
+`AbstractButton.doClick()` directly. It waits up to 5
 seconds for completion, failure, or a new modal dialog, returning `completed`,
 `failed`, `blocked_by_dialog`, or `running` (with `wait_expired: true`) plus a
 `run_id`. Poll `fiji_ui_control_interact_status` until terminal when the
