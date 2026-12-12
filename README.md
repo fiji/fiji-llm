@@ -42,6 +42,7 @@ Fiji AI Connect lets you use Fiji through natural language with the AI model tha
   - [Recommended setup with MCPB and `fiji-mcp`](#recommended-setup-with-mcpb-and-fiji-mcp)
   - [Manual connection to a running Fiji](#manual-connection-to-a-running-fiji)
   - [Choosing between MCPB and manual connection](#choosing-between-mcpb-and-manual-connection)
+  - [Interactive live tour](#interactive-live-tour)
   - [Bundled agent and workflow skills](#bundled-agent-and-workflow-skills)
 - [User Guide](#user-guide)
   - [Basic Concepts](#basic-concepts)
@@ -156,9 +157,17 @@ When using a manual HTTP connection, start Fiji before connecting your client. A
 | Extra components | Requires the `.mcpb` bundle, or Node.js 20 or newer for `npx`, and downloads 540 to 675 MB on first managed setup. | No wrapper package or Node.js required. Connects straight to `http://localhost:9090/mcp`. |
 | Existing custom Fiji installations | Supported through the optional `Fiji` path setting or **Prefer Existing Local Fiji Installation** auto-discovery. Checks for Java 17+ compatibility and never modifies your installation without opt-in. | Uses your active Fiji window and installed update sites directly. |
 
+### Interactive live tour
+
+This repository includes an interactive tour that drives a live Fiji instance over `fiji-mcp` for lab demos, workshops, and onboarding. The 3 to 4 minute express loop covers the model selector, in-app chat tour, local `Gemma4 (Ollama)` Blobs analysis, and `.ijm` macro export with `general` or `developers` commentary.
+
+- **Skill-aware MCP clients (VS Code, Antigravity, Claude Code).** Invoke the [Fiji AI Connect demo skill](.github/skills/fiji-ai-connect-demo/SKILL.md).
+- **Other MCP clients (such as Claude Desktop with `.mcpb`).** Paste the [standalone demo kickoff prompt](.github/skills/fiji-ai-connect-demo/PROMPT.md).
+- **Offline presenter fallback (no Wi-Fi).** Follow the [offline manual demo script](.github/skills/fiji-ai-connect-demo/references/human-fallback.md).
+
 ### Bundled agent and workflow skills
 
-This repository includes an MCP agent definition and workflow skills in `.github/` for clients that discover project-scoped customizations, such as VS Code:
+This repository also includes an MCP agent definition and workflow skills in `.github/` for clients that discover project-scoped customizations, such as VS Code:
 
 - [`.github/agents/fiji-mcp.agent.md`](.github/agents/fiji-mcp.agent.md)
 - [`.github/skills/fiji-script-workflow/`](.github/skills/fiji-script-workflow/)

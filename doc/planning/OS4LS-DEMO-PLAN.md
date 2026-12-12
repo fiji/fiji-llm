@@ -73,16 +73,15 @@ Store the teacher workflow as an Agent Skill at `.github/skills/fiji-ai-connect-
 | `.github/skills/fiji-ai-connect-demo/references/tour-menus.md` | API key vault and MCP server management mini-tours. |
 | `.github/skills/fiji-ai-connect-demo/references/tour-chat-setup.md` | Fresh model and provider selector mini-tour. |
 | `.github/skills/fiji-ai-connect-demo/references/tour-gemma-workflow.md` | Chat UI tour, inspect mode, Gemma4 Blobs analysis, and script conversion. |
-| `.github/skills/fiji-ai-connect-demo/references/audiences/general.md` | Default framing for biology labs and bench scientists (onboarding, privacy, reproducible scripts). |
-| `.github/skills/fiji-ai-connect-demo/references/audiences/os4ls.md` | Framing for OS4LS peer grantees and funder staff (Goals 1 to 5 roadmap, Fiji-AEH, standardization vs. siloed tools, COBA/BINA leverage). |
-| `.github/skills/fiji-ai-connect-demo/references/audiences/developers.md` | Framing for Fiji/ImageJ plugin developers (`AiToolPlugin`, `LLMProvider`, `AgentGuide`, `ToolScope`, CopilotJ and TrackMate integration paths). |
+| `.github/skills/fiji-ai-connect-demo/references/audiences/general.md` | Framing for biology labs and bench scientists (onboarding, privacy, reproducible scripts), and the default demo profile for OS4LS table visitors. |
+| `.github/skills/fiji-ai-connect-demo/references/audiences/developers.md` | Framing for Fiji/ImageJ plugin developers (`AiToolPlugin`, `LLMProvider`, `AgentGuide`, `ToolScope`, MCP transport). |
 | `.github/skills/fiji-ai-connect-demo/references/human-fallback.md` | Printable, zero-Wi-Fi human-teacher script with exact clicks, copy-paste Gemma4 prompts, talking points, and manual reset steps if the remote cloud controller drops offline. |
 | `.github/skills/fiji-ai-connect-demo/PROMPT.md` | Compact copy-paste kickoff prompt for MCP clients that do not auto-discover `.github/skills/` (such as Claude Desktop with `.mcpb`). |
 
 Rationale:
 
 - `doc/GUIDANCE_ARCHITECTURE.md` keeps shared scientific Fiji knowledge in `AgentGuide` plugins and keeps external-client workflows in `.github/skills/`. Keeping demo instructions out of `AgentGuide` avoids polluting local Gemma4's guidance catalog.
-- Audience profiles in `references/audiences/` let the teacher ask once at startup (or accept a flag like `audience: os4ls` or `audience: general`) and adapt commentary without duplicating tour steps.
+- Audience profiles in `references/audiences/` let the teacher ask once at startup (or accept `general` or `developers`) and adapt commentary without duplicating tour steps. Keeping grant-specific details out of the bundled skill avoids over-fitting; use `general` for standard demos (including OS4LS) and answer grant questions directly in conversation.
 - `references/human-fallback.md` turns a conference Wi-Fi outage into a live proof of Goal 2 (completely offline local LLM assistance on a MacBook Pro).
 
 ### 2. Tour menu, pacing, and solo-staffing workflow
@@ -95,7 +94,7 @@ Default express loop (target 3 to 4 minutes):
 2. Enter Gemma4 chat, walk through 2 to 3 key steps of the interactive tour and inspect mode, and close the tour.
 3. Ask Gemma4 to open Blobs and count the objects, narrate the tool execution, and inspect the image and Results Table.
 4. Ask Gemma4 to turn the workflow into a reusable Fiji script and display the generated script in the Script Editor.
-5. Share a 20 second audience-tailored wrap-up (for `os4ls`, highlight Goals 1 to 5 next steps) and invite questions.
+5. Share a 20 second audience-tailored wrap-up and invite questions.
 
 Menu choices presented after each stage keep solo table interactions brisk through single-token replies.
 
@@ -108,7 +107,7 @@ Menu choices presented after each stage keep solo table interactions brisk throu
 | `4b` | Count objects in Blobs with local Gemma4 | 60 to 90 s |
 | `4c` | Convert the Blobs analysis into a reproducible script | 45 to 60 s |
 | `express` | Run the default 3 to 4 minute loop (stops 3, 4a, 4b, and 4c) | 3 to 4 min |
-| `audience <name>` | Switch commentary lens (`general`, `os4ls`, or `developers`) | Instant |
+| `audience <name>` | Switch commentary lens (`general` or `developers`) | Instant |
 | `next` or `back` | Step forward or repeat the previous stop | Varies |
 | `reset` | Close sample windows, clear results, and reset Fiji Chat to the selector | 10 s |
 
@@ -143,8 +142,8 @@ Track every limitation identified in the audit by target phase so none get lost,
 |---|---|---|
 | Inspect Mode clicks | `fiji_ui_control_interact` calls `AbstractButton.doClick()` and bypasses `InteractiveGuide.inspectGlassPane`. | Phase 2 (pre-Dec 16) |
 | ActivityLog toggle | `ActivityLog` uses a `JLabel` with a `MouseAdapter`, so agents and keyboard users cannot expand Gemma4 tool traces. | Phase 2 (pre-Dec 16) |
-| Conversation combo labels | `Conversation` lacks `toString()`, so `ConversationComboBox` lists object identities. | Phase 2 (pre-Dec 16) |
-| Welcome tour link formatting | `FijiAssistantChat.java:159-161` passes `TOUR_LINK` in the wrong `.formatted(...)` argument position. | Phase 2 (pre-Dec 16) |
+| Conversation combo labels | `Conversation` lacks `toString()`, so `ConversationComboBox` lists object identities. | Fixed on `main` (`92440f0`) |
+| Welcome tour link formatting | `FijiAssistantChat.java:159-161` passes `TOUR_LINK` in the wrong `.formatted(...)` argument position. | Fixed on `main` (`92440f0`) |
 | Presenter scope and stage tools | No opt-in `ToolScope.PRESENTER`, screen geometry, animated window arrange, bounded wait, or chat reset tool; `DefaultAssistantService` does not filter scopes. | Phase 3 (stretch pre-Dec 16) |
 | Blank-title dialog tools | `fiji_ui_dialog_respond` and `fiji_ui_dialog_close` reject blank `dialog_title`, forcing a workaround on `InteractiveGuide` popups. Allow `dialog_title: ""` plus `dialog_class_name` to match `fiji_ui_controls_read`. | Phase 5 (polish) |
 | Nested modal dialog clicks in `fiji_ui_dialog_respond` | Clicking a button that opens another modal dialog (such as `"View tools..."` inside `"Manage Fiji MCP Server..."`) blocks synchronously on the EDT until the nested dialog closes. Use async `fiji_ui_control_interact` in Phase 1; make `fiji_ui_dialog_respond` async or non-blocking in Phase 5. | Phase 5 (polish) |
@@ -211,6 +210,7 @@ Finishing Phase 1 first guarantees a complete, rehearsable demo (plus a zero-Wi-
     - Use first-party tools exclusively: route all Fiji interaction and updates through `fiji-mcp` without bypassing the MCP bridge, and let Fiji Chat marshal local model selection and automatic Ollama model downloads when a model is absent.
     - The fresh selector dialog title is `"Fiji Chat..."` (with ellipsis), not `"Fiji Chat"`, and `inputArea` stays briefly disabled right after clicking `OK` while the assistant initializes.
     - `Make Binary` is the clean zero-dialog thresholding step for the Blobs demo (avoid `Auto Threshold`, which defaults to `Try all` and produces a `Montage` window).
+    - Prompt tuning note: using `Make Binary` in the demo prompt works reliably now, yet ideally Fiji Chat should complete the Blobs count from a natural goal prompt without being told to run `Make Binary` over `Auto Threshold`. Tune Fiji guidance or model instructions later if time allows so a less prescriptive prompt succeeds reliably.
     - Use async `fiji_ui_control_interact` (not `fiji_ui_dialog_respond`) to click `"View tools..."` inside `"Manage Fiji MCP Server..."`, because `"Fiji MCP Tools"` is a nested modal dialog.
     - Handle modal `"Warning"` (`"There are locally modified files!"`) after `Help > Update...` when running a local JAR build. On `/Applications/FijiLLM`, the official site appears as `"Fiji AI Connect (Preview)"` (unchecked) while the legacy `"Fiji-chat"` site (`webdav:Hinerm`) is active for `https://sites.imagej.net/Fiji-chat/`; clean up that site entry during pre-flight so visitors see a checked `"Fiji AI Connect (Preview)"` row.
     - Reset cleanly via `File > Close All` (no image save prompts), closing `"Results"` (`"(Fiji Is Just) ImageJ"` -> `"Don't Save"`), closing unsaved Script Editor tabs (`"Save Changes?"` -> `"No"`), and clicking the top-right model gear button to reopen `"Fiji Chat..."`.
@@ -227,17 +227,21 @@ Finishing Phase 1 first guarantees a complete, rehearsable demo (plus a zero-Wi-
   - `.github/skills/fiji-ai-connect-demo/references/tour-chat-setup.md`
   - `.github/skills/fiji-ai-connect-demo/references/tour-gemma-workflow.md`
   - `.github/skills/fiji-ai-connect-demo/references/audiences/general.md`
-  - `.github/skills/fiji-ai-connect-demo/references/audiences/os4ls.md`
   - `.github/skills/fiji-ai-connect-demo/references/audiences/developers.md`
   - `.github/skills/fiji-ai-connect-demo/references/human-fallback.md`
   - `README.md` (link bundled skill in `Bundled agent and workflow skills`)
-- **Single change delivered.** Ship a complete, MCP-client-agnostic teacher skill with selectable audience lenses (`general`, `os4ls`, `developers`) and a zero-Wi-Fi human-teacher fallback cheat sheet, using today's existing MCP tools.
+- **Single change delivered.** Ship a complete, MCP-client-agnostic teacher skill with selectable audience lenses (`general`, `developers`) and a zero-Wi-Fi human-teacher fallback cheat sheet, using today's existing MCP tools.
 - **Observable outcome.** Antigravity (or any other MCP client via the skill or `PROMPT.md`) loads the chosen audience lens, presents the menu, runs the express 3 to 4 minute loop or individual mini-tours against live Fiji, and resets cleanly back to the fresh selector screen; a human presenter can run the exact same loop offline from `human-fallback.md`.
 - **Verification checklist.**
-  - [ ] Run `mvn -Dtest=DocumentationSyncTest test` to confirm all Markdown links remain valid.
-  - [ ] Run one full live express loop (`audience: os4ls`, stops 3, 4a, 4b, 4c, then reset) from Antigravity against live Fiji without manual intervention.
-  - [ ] Run one live spot check with `audience: general` to verify lab-demo framing stays free of OS4LS-only jargon.
+  - [x] Run `mvn -Dtest=DocumentationSyncTest test` to confirm all Markdown links remain valid.
+  - [x] Run one full live express loop (stops 3, 4a, 4b, 4c, then reset) from Antigravity against live Fiji without manual intervention.
+  - [x] Verify `audience: general` and the skill files stay free of OS4LS-only jargon.
   - [ ] Dry-run `references/human-fallback.md` with Wi-Fi turned off to confirm a solo presenter can complete the offline Gemma4 demo in under 4 minutes.
+- **Phase 1 verification results (December 11, 2026).**
+  - `mvn -Dtest=DocumentationSyncTest test` passed (`Tests run: 12, Failures: 0, Errors: 0, Skipped: 0`).
+  - Live express loop (`audience: os4ls`) ran end to end through `fiji-mcp` on `/Applications/FijiLLM` with zero manual intervention: Stop `3` (`"Fiji Chat..."` selector -> `Gemma4 (Ollama)` / `S (12B)` -> `"Fiji Chat"` ready, also verified live `ConversationComboBox` display names and fixed `TOUR_LINK`), Stop `4a` (`Explain chat components` -> `Next` to `Image Privacy (2 of 13)` -> `Stop`), Stop `4b` (55s cold load on battery, 8 tool uses, `blobs.gif` binarized and 64 rows in `Results`), Stop `4c` (23s warm, 3 tool uses, `BlobsAnalysis.ijm` opened in Script Editor), and `reset` (`File > Close All`, `"Results"` -> `"Don't Save"`, `"ROI Manager"`, `"*BlobsAnalysis.ijm"` -> `"No"`, model gear button -> `"Fiji Chat..."` open cleanly).
+  - Live cloud-vs-local contrast spot check on `"Fiji Chat..."` confirmed switching to `Gemini` displays the cloud privacy notice and `Relative API Cost` meter, and switching back to `Gemma4 (Ollama)` resets `Chat Model` to `XS (4B)`, which is now explicitly called out in `references/tour-chat-setup.md`. Audited `references/audiences/general.md` to confirm zero OS4LS-only jargon.
+  - Remaining human verification: offline Wi-Fi-off dry run of `.github/skills/fiji-ai-connect-demo/references/human-fallback.md`.
 - **Review gate.** Human review of tone, commentary brevity, audience framing accuracy against the OS4LS proposal, and human-fallback usability before touching Java code.
 
 ### Phase 2. Pre-demo Fiji Chat UI accessibility and inspect-mode fixes
