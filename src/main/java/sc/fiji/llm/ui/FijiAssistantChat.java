@@ -44,6 +44,8 @@ import java.awt.RenderingHints;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.net.URI;
 import java.net.URL;
 import java.util.ArrayList;
@@ -276,7 +278,6 @@ Be concise, patient, humble, and collaborative.
 	private InteractiveGuide guide;
 	private ChatMessagePanel welcomePanel;
 	private ChatMessagePanel preparationPanel;
-	private javax.swing.Timer preparationTimer;
 	private LLMProvider llmProvider;
 	private final String modelName;
 	private Conversation currentConversation;
@@ -300,6 +301,15 @@ Be concise, patient, humble, and collaborative.
 		frame = new JFrame("Fiji Chat");
 		frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		frame.setLayout(new BorderLayout());
+		frame.addWindowListener(new WindowAdapter() {
+
+			@Override
+			public void windowClosed(final WindowEvent e) {
+				if (preparationPanel != null) {
+					preparationPanel.finishWorking();
+				}
+			}
+		});
 
 		// Top navigation bar with model selection
 		final JPanel topNavBar = new JPanel(new BorderLayout());
@@ -1430,26 +1440,15 @@ Be concise, patient, humble, and collaborative.
 
 		setPreparationControlsEnabled(false);
 		preparationPanel = new ChatMessagePanel(ChatMessagePanel.MessageType.SYSTEM,
-			"*Getting your assistant ready...*", CHAT_FONT_SIZE);
+			"", CHAT_FONT_SIZE);
+		preparationPanel.startWorking("Getting your assistant ready");
 		addMessagePanelToChat(preparationPanel);
-
-		preparationTimer = new javax.swing.Timer(200, e -> {
-			if (preparationPanel != null) {
-				preparationPanel.updateThinking("Getting your assistant ready");
-			}
-		});
-		preparationTimer.start();
 
 		llmProvider.prepare(modelName).whenComplete((message, error) ->
 			SwingUtilities.invokeLater(() -> finishModelPreparation(message, error)));
 	}
 
 	private void finishModelPreparation(final String message, final Throwable error) {
-		if (preparationTimer != null) {
-			preparationTimer.stop();
-			preparationTimer = null;
-		}
-
 		final ChatMessagePanel completedPreparationPanel = preparationPanel;
 		preparationPanel = null;
 		if (completedPreparationPanel != null) {

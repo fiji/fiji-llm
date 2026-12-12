@@ -117,7 +117,6 @@ public class ChatMessagePanel extends JPanel {
 	private String renderedHtml;
 	private final Consumer<String> promptLinkHandler;
 	private final Runnable tourLinkHandler;
-	private int thinkingStage = -1;
 	private final StringBuilder rawMarkdown;
 	private ActivityLog activityLog;
 	private ThinkingIndicator indicator;
@@ -258,7 +257,11 @@ public class ChatMessagePanel extends JPanel {
 		if (iconLabel != null && iconLabel.isOpaque()) {
 			iconLabel.setBackground(getIconBackground());
 		}
-		textPane.setForeground(getTextColor(getBackgroundColor(messageType)));
+		final Color textColor = getTextColor(getBackgroundColor(messageType));
+		textPane.setForeground(textColor);
+		if (indicator != null) {
+			indicator.setForeground(textColor);
+		}
 		if (textPane.getEditorKit() instanceof HTMLEditorKit kit) {
 			applyTextPaneStyles(kit.getStyleSheet(), messageType);
 			if (renderedHtml != null) textPane.setText(renderedHtml);
@@ -398,6 +401,7 @@ public class ChatMessagePanel extends JPanel {
 			private int findLargestChildWidth() {
 				int largestChildWidth = 0;
 				for (final Component child : getComponents()) {
+					if (!child.isVisible()) continue;
 					final Dimension childPref = child.getPreferredSize();
 					if (childPref.width > largestChildWidth) {
 						largestChildWidth = childPref.width;
@@ -414,14 +418,14 @@ public class ChatMessagePanel extends JPanel {
 
 		if (type == MessageType.ASSISTANT) {
 			activityLog = new ActivityLog(textFontSize);
-			indicator = new ThinkingIndicator(textFontSize);
-			indicator.setVisible(false);
 			bubble.add(activityLog, "growx");
-			bubble.add(textPane);
-			bubble.add(indicator);
 		}
-		else {
-			bubble.add(textPane);
+		bubble.add(textPane);
+		if (type == MessageType.ASSISTANT || type == MessageType.SYSTEM) {
+			indicator = new ThinkingIndicator(textFontSize);
+			indicator.setForeground(getTextColor(getBackgroundColor(type)));
+			indicator.setVisible(false);
+			bubble.add(indicator);
 		}
 
 		return bubble;
@@ -662,29 +666,28 @@ public class ChatMessagePanel extends JPanel {
 		textPane.setComponentPopupMenu(contextMenu);
 	}
 
-	public void updateThinking() {
-		updateThinking("Thinking");
-	}
-
-	public void updateThinking(final String status) {
-		thinkingStage++;
-		StringBuilder sb = new StringBuilder(ThinkingIndicator.frame(textPane
-			.getFont(), thinkingStage)).append(" *").append(status);
-		sb.append("...*");
-		renderedHtml = renderMarkdownToSafeHtml(sb.toString());
-		textPane.setText(renderedHtml);
+	/**
+	 * Shows the animated working indicator until {@link #finishWorking()}.
+	 * Supported for assistant and system messages; for other types this does
+	 * nothing. Like the other activity methods, this is safe to call from any
+	 * thread.
+	 */
+	public void startWorking() {
+		startWorking(null);
 	}
 
 	/**
-	 * Shows the animated working indicator until {@link #finishWorking()}. Only
-	 * assistant messages show activity; for other types this does nothing. Like
-	 * the other activity methods, this is safe to call from any thread.
+	 * Shows the animated working indicator with a fixed status message until
+	 * {@link #finishWorking()}. Supported for assistant and system messages; for
+	 * other types this does nothing. Safe to call from any thread.
+	 *
+	 * @param status the status label shown beside the animated spinner
 	 */
-	public void startWorking() {
+	public void startWorking(final String status) {
 		onEdt(() -> {
 			if (indicator == null) return;
 			if (rawMarkdown.length() == 0) textPane.setVisible(false);
-			indicator.start();
+			indicator.start(status);
 			revalidate();
 		});
 	}
@@ -723,7 +726,8 @@ public class ChatMessagePanel extends JPanel {
 			final long seconds = indicator.elapsedSeconds();
 			indicator.stop();
 			textPane.setVisible(true);
-			if (!activityLog.isEmpty()) activityLog.finish(seconds);
+			if (activityLog != null && !activityLog.isEmpty()) activityLog.finish(
+				seconds);
 			revalidate();
 		});
 	}
@@ -766,10 +770,6 @@ public class ChatMessagePanel extends JPanel {
 		}
 
 		if (textPane != null) {
-			// If we were showing a transient "thinking" indicator, stop it.
-			if (thinkingStage >= 0) {
-				thinkingStage = -1;
-			}
 			textPane.setVisible(true);
 
 			// Append incoming streaming tokens to the tracked raw markdown,
