@@ -41,43 +41,26 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 
-import org.junit.AfterClass;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.ClassRule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
-import org.scijava.Context;
 
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
-import sc.fiji.llm.Setup;
 
 public class DefaultConversationServiceTest {
 
 	@ClassRule
 	public static TemporaryFolder folder = new TemporaryFolder();
 
-	private static Context context;
 	private DefaultConversationService service;
 	private File dir;
 
-	@BeforeClass
-	public static void setUpContext() {
-		context = Setup.context();
-	}
-
-	@AfterClass
-	public static void tearDownContext() {
-		Setup.dispose(context);
-	}
-
 	@Before
 	public void setUp() throws IOException {
-		service = (DefaultConversationService) context.getService(
-			ConversationService.class);
 		dir = folder.newFolder();
-		service.setConversationDirectory(dir);
+		service = new DefaultConversationService(dir);
 	}
 
 	@Test

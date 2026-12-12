@@ -30,54 +30,24 @@ package sc.fiji.llm.script;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeFalse;
 
-import java.awt.GraphicsEnvironment;
-import java.lang.reflect.Field;
 import java.util.Map;
 
-import javax.swing.SwingUtilities;
-
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
 import org.junit.Test;
-import org.scijava.Context;
-import org.scijava.ui.swing.script.EditorPane;
-import org.scijava.ui.swing.script.TextEditor;
-import org.scijava.ui.swing.script.TextEditorTab;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-
-import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
 import dev.langchain4j.service.tool.ToolExecutor;
-import sc.fiji.llm.Setup;
-import sc.fiji.llm.ui.TextEditorUtils;
 
+/**
+ * Unit tests for {@link ScriptEditorToolPlugin} schemas and parameter helpers.
+ * Tests that open a visible {@code TextEditor} live in
+ * {@link ScriptEditorToolPluginIT}.
+ */
 public class ScriptEditorToolPluginTest {
-
-	private static Context context;
-
-	@BeforeClass
-	public static void setUpContext() {
-		if (!GraphicsEnvironment.isHeadless()) {
-			context = Setup.context();
-		}
-	}
-
-	@AfterClass
-	public static void tearDownContext() {
-		if (context != null) {
-			Setup.dispose(context);
-			context = null;
-		}
-	}
 
 	@Test
 	public void testCreateScriptToolSchemaHasOptionalParameters() {
@@ -108,104 +78,11 @@ public class ScriptEditorToolPluginTest {
 		assertEquals(3, ScriptEditorToolPlugin.countLines("a\r\nb\r\n"));
 	}
 
-	@Test(timeout = 10000)
-	public void testCreateScriptWithOptionalNameAndContent() throws Exception {
-		assumeFalse(GraphicsEnvironment.isHeadless());
-		final TextEditor[] holder = new TextEditor[1];
-		try {
-			final ScriptEditorToolPlugin plugin = new ScriptEditorToolPlugin();
-			context.inject(plugin);
-			final ToolExecutor executor = findTool(plugin, "fiji_script_create")
-				.getValue();
-
-			SwingUtilities.invokeAndWait(() -> {
-				final TextEditor editor = new TextEditor(context);
-				editor.setVisible(true);
-				TextEditorUtils.recordLastFocusedEditor(editor);
-				holder[0] = editor;
-			});
-
-			final JsonObject blank = execute(executor, "{}");
-			assertTrue(blank.get("is_active").getAsBoolean());
-			assertFalse(blank.has("total_lines"));
-			final String firstId = blank.get("script_id").getAsString();
-
-			final JsonObject namedAndPopulated = execute(executor,
-				"{\"script_name\":\"  demo.ijm  \",\"content\":\"print(\\\"a\\\");\\nprint(\\\"b\\\");\"}");
-			assertEquals(firstId, namedAndPopulated.get("script_id").getAsString());
-			assertEquals("demo.ijm", namedAndPopulated.get("script_name")
-				.getAsString());
-			assertTrue(namedAndPopulated.get("is_active").getAsBoolean());
-			assertEquals(2, namedAndPopulated.get("total_lines").getAsInt());
-			assertEquals("print(\"a\");\nprint(\"b\");", readContent(plugin));
-
-			final JsonObject secondTab = execute(executor,
-				"{\"script_name\":\"notes.txt\",\"content\":\"line 1\\nline 2\"}");
-			final String secondId = secondTab.get("script_id").getAsString();
-			assertNotEquals(firstId, secondId);
-			assertEquals("notes.txt", secondTab.get("script_name").getAsString());
-			assertEquals(2, secondTab.get("total_lines").getAsInt());
-			assertEquals("line 1\nline 2", readContent(plugin));
-
-			final JsonObject blankFromEmptyArgs = execute(executor,
-				"{\"script_name\":\"   \",\"content\":\"\"}");
-			final String thirdId = blankFromEmptyArgs.get("script_id").getAsString();
-			assertNotEquals(secondId, thirdId);
-			assertFalse(blankFromEmptyArgs.has("total_lines"));
-			assertEquals("", readContent(plugin));
-		}
-		finally {
-			if (holder[0] != null) {
-				SwingUtilities.invokeAndWait(() -> {
-					clearUnsavedState(holder[0]);
-					holder[0].setVisible(false);
-					holder[0].dispose();
-					TextEditor.instances.remove(holder[0]);
-				});
-			}
-		}
-	}
-
-	private static void clearUnsavedState(final TextEditor editor) {
-		try {
-			final Field modifyCount = EditorPane.class.getDeclaredField(
-				"modifyCount");
-			modifyCount.setAccessible(true);
-			for (int i = 0;; i++) {
-				final TextEditorTab tab = editor.getTab(i);
-				if (tab == null) break;
-				modifyCount.setInt(tab.getEditorPane(), 0);
-			}
-		}
-		catch (final IndexOutOfBoundsException e) {
-			// All tabs cleared.
-		}
-		catch (final ReflectiveOperationException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
 	private static Map.Entry<ToolSpecification, ToolExecutor> findTool(
 		final ScriptEditorToolPlugin plugin, final String name)
 	{
 		return plugin.getTools().entrySet().stream()
 			.filter(entry -> name.equals(entry.getKey().name()))
 			.findFirst().orElseThrow();
-	}
-
-	private static JsonObject execute(final ToolExecutor executor,
-		final String arguments)
-	{
-		final ToolExecutionRequest request = ToolExecutionRequest.builder()
-			.name("fiji_script_create")
-			.arguments(arguments)
-			.build();
-		return JsonParser.parseString(executor.execute(request, null))
-			.getAsJsonObject();
-	}
-
-	private static String readContent(final ScriptEditorToolPlugin plugin) {
-		return JsonParser.parseString(plugin.readScript()).getAsJsonObject()
-			.getAsJsonObject("read_content").get("content").getAsString();
 	}
 }

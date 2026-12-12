@@ -40,7 +40,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -53,7 +52,7 @@ import org.scijava.prefs.PrefService;
 import org.scijava.service.AbstractService;
 import org.scijava.ui.UIService;
 
-import sc.fiji.llm.Setup;
+import sc.fiji.llm.InMemoryPrefService;
 import sc.fiji.llm.mcp.MCPService;
 import sc.fiji.llm.mcp.MCPService.ConfigSource;
 import sc.fiji.llm.mcp.MCPService.ConfigValue;
@@ -63,35 +62,24 @@ public class ManageMCPTest {
 	private static Context context;
 	private PrefService prefService;
 	private CommandInfo commandInfo;
-	private String originalPortPref;
-	private String originalLaunchPref;
 
 	@BeforeClass
 	public static void setUpContext() {
-		context = Setup.context();
+		context = new Context(CommandService.class);
 	}
 
 	@AfterClass
 	public static void disposeContext() {
-		Setup.dispose(context);
+		if (context != null) context.dispose();
 	}
 
 	@Before
 	public void setUp() {
-		prefService = context.getService(PrefService.class);
+		prefService = new InMemoryPrefService();
 		commandInfo = context.getService(CommandService.class)
 			.getCommand(Manage_MCP.class);
-		originalPortPref = prefService.get(MCPService.class, MCPService.PORT_KEY);
-		originalLaunchPref = prefService.get(MCPService.class,
-			MCPService.LAUNCH_ON_START_KEY);
 		prefService.put(MCPService.class, MCPService.PORT_KEY, 9090);
 		prefService.put(MCPService.class, MCPService.LAUNCH_ON_START_KEY, false);
-	}
-
-	@After
-	public void tearDown() {
-		restorePref(MCPService.PORT_KEY, originalPortPref);
-		restorePref(MCPService.LAUNCH_ON_START_KEY, originalLaunchPref);
 	}
 
 	@Test
@@ -241,10 +229,12 @@ public class ManageMCPTest {
 		final List<String> dialogs) throws Exception
 	{
 		final Manage_MCP command = (Manage_MCP) commandInfo.createModule();
-		context.inject(command);
-		setField(command, "mcpService", mcpService);
-		setField(command, "prefService", prefService);
-		setField(command, "uiService", recordingUiService(dialogs));
+		setField(command.getClass().getSuperclass(), command, "commandService",
+			context.getService(CommandService.class));
+		setField(Manage_MCP.class, command, "mcpService", mcpService);
+		setField(Manage_MCP.class, command, "prefService", prefService);
+		setField(Manage_MCP.class, command, "uiService", recordingUiService(
+			dialogs));
 		return command;
 	}
 
@@ -256,10 +246,10 @@ public class ManageMCPTest {
 		startServer.invoke(command);
 	}
 
-	private static void setField(final Object target, final String name,
-		final Object value) throws Exception
+	private static void setField(final Class<?> owner, final Object target,
+		final String name, final Object value) throws Exception
 	{
-		final Field field = target.getClass().getDeclaredField(name);
+		final Field field = owner.getDeclaredField(name);
 		field.setAccessible(true);
 		field.set(target, value);
 	}
@@ -285,15 +275,6 @@ public class ManageMCPTest {
 			double.class, 0.0
 		);
 		return defaults.get(type);
-	}
-
-	private void restorePref(final String key, final String original) {
-		if (original == null) {
-			prefService.remove(MCPService.class, key);
-		}
-		else {
-			prefService.put(MCPService.class, key, original);
-		}
 	}
 
 	private static final class StubMCPService extends AbstractService implements

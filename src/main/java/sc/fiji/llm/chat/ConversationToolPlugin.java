@@ -56,6 +56,11 @@ public class ConversationToolPlugin extends AbstractAiToolPlugin {
 		super(ConversationToolPlugin.class);
 	}
 
+	ConversationToolPlugin(final ConversationService conversationService) {
+		super(ConversationToolPlugin.class);
+		this.conversationService = conversationService;
+	}
+
 	@Override
 	public String getName() {
 		return "Conversation Tools";

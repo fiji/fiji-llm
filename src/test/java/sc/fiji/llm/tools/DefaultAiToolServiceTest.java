@@ -34,13 +34,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
 import org.junit.Test;
-import org.scijava.Context;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -49,47 +43,14 @@ import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.agent.tool.ToolSpecifications;
-import sc.fiji.llm.Setup;
 import sc.fiji.llm.tools.AbstractAiToolPlugin.ErrorOptions;
 
+/**
+ * Unit tests for {@link DefaultAiToolService} error formatting and tool
+ * recommendation helpers. Full-classpath plugin discovery checks live in
+ * {@link DefaultAiToolServiceIT}.
+ */
 public class DefaultAiToolServiceTest {
-
-	private static Context context;
-
-	@BeforeClass
-	public static void setUp() {
-		context = Setup.context();
-	}
-
-	@AfterClass
-	public static void disposeContext() {
-		Setup.dispose(context);
-	}
-
-	/**
-	 * Without {@code @P(name = ...)}, LangChain4j names parameters after the
-	 * Java parameters, which are {@code arg0}, {@code arg1}, etc. unless
-	 * compiled with {@code -parameters}.
-	 */
-	@Test
-	public void testToolParametersHaveSnakeCaseNames() {
-		final AiToolService service = context.getService(AiToolService.class);
-		final List<String> badNames = new ArrayList<>();
-		for (final ToolSpecification spec : service.getToolsWithExecutors()
-			.keySet())
-		{
-			if (spec.parameters() == null) continue;
-			for (final String param : spec.parameters().properties().keySet()) {
-				if (!param.matches("[a-z][a-z0-9]*(_[a-z0-9]+)*") || param.matches(
-					"arg[0-9]+"))
-				{
-					badNames.add(spec.name() + "." + param);
-				}
-			}
-		}
-		assertTrue("Tool parameters need @P(name = ...): " + badNames, badNames
-			.isEmpty());
-	}
 
 	@Test
 	public void testErrorMessageReportsMissingParameters() {
