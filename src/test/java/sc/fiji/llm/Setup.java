@@ -37,7 +37,6 @@ import org.scijava.Context;
 import org.scijava.launcher.ReflectionUnlocker;
 
 import sc.fiji.llm.mcp.MCPService;
-import sc.fiji.llm.provider.AbstractOllamaProvider;
 
 /**
  * Helper class for setting up SciJava {@link Context}s with
@@ -51,8 +50,6 @@ public final class Setup {
 		new IdentityHashMap<>());
 	private static String originalLaunchOnStartup;
 	private static boolean launchPreferenceCaptured;
-	private static String originalOllamaAutoStart;
-	private static boolean ollamaAutoStartCaptured;
 
 	static {
 		// NB: Necessary for ImageJ Legacy support in Java 17+.
@@ -60,7 +57,7 @@ public final class Setup {
 	}
 
 	/**
-	 * Creates a test context without launching background MCP or Ollama servers.
+	 * Creates a test context without launching the MCP server.
 	 *
 	 * @return a new SciJava context
 	 */
@@ -70,10 +67,6 @@ public final class Setup {
 				MCPService.LAUNCH_ON_START_KEY, null);
 			MCP_PREFERENCES.putBoolean(MCPService.LAUNCH_ON_START_KEY, false);
 			launchPreferenceCaptured = true;
-			originalOllamaAutoStart = System.getProperty(
-				AbstractOllamaProvider.AUTO_START_PROPERTY);
-			System.setProperty(AbstractOllamaProvider.AUTO_START_PROPERTY, "false");
-			ollamaAutoStartCaptured = true;
 		}
 
 		try {
@@ -82,14 +75,14 @@ public final class Setup {
 			return context;
 		}
 		catch (final RuntimeException e) {
-			if (CONTEXTS.isEmpty()) restoreStartupSettings();
+			if (CONTEXTS.isEmpty()) restoreLaunchOnStartup();
 			throw e;
 		}
 	}
 
 	/**
-	 * Disposes a test context and restores MCP and Ollama startup settings when
-	 * no managed test contexts remain.
+	 * Disposes a test context and restores MCP startup preferences when no
+	 * managed test contexts remain.
 	 *
 	 * @param context the test context to dispose
 	 */
@@ -99,32 +92,20 @@ public final class Setup {
 		}
 		finally {
 			CONTEXTS.remove(context);
-			if (CONTEXTS.isEmpty()) restoreStartupSettings();
+			if (CONTEXTS.isEmpty()) restoreLaunchOnStartup();
 		}
 	}
 
-	private static void restoreStartupSettings() {
-		if (launchPreferenceCaptured) {
-			if (originalLaunchOnStartup == null) {
-				MCP_PREFERENCES.remove(MCPService.LAUNCH_ON_START_KEY);
-			}
-			else {
-				MCP_PREFERENCES.put(MCPService.LAUNCH_ON_START_KEY,
-					originalLaunchOnStartup);
-			}
-			originalLaunchOnStartup = null;
-			launchPreferenceCaptured = false;
+	private static void restoreLaunchOnStartup() {
+		if (!launchPreferenceCaptured) return;
+		if (originalLaunchOnStartup == null) {
+			MCP_PREFERENCES.remove(MCPService.LAUNCH_ON_START_KEY);
 		}
-		if (ollamaAutoStartCaptured) {
-			if (originalOllamaAutoStart == null) {
-				System.clearProperty(AbstractOllamaProvider.AUTO_START_PROPERTY);
-			}
-			else {
-				System.setProperty(AbstractOllamaProvider.AUTO_START_PROPERTY,
-					originalOllamaAutoStart);
-			}
-			originalOllamaAutoStart = null;
-			ollamaAutoStartCaptured = false;
+		else {
+			MCP_PREFERENCES.put(MCPService.LAUNCH_ON_START_KEY,
+				originalLaunchOnStartup);
 		}
+		originalLaunchOnStartup = null;
+		launchPreferenceCaptured = false;
 	}
 }

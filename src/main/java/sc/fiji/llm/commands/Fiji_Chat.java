@@ -183,6 +183,7 @@ public class Fiji_Chat extends DynamicCommand {
 			serviceInfoMessage = "";
 			return;
 		}
+		selectedProvider.initialize();
 		serviceInfoMessage = formatServiceInfo(selectedProvider);
 
 		// Update model documentation link
