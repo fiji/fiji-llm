@@ -29,9 +29,15 @@
 package sc.fiji.llm.provider;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.Test;
 
@@ -152,6 +158,62 @@ public class AbstractOllamaProviderTest {
 		assertEquals("test-model", requestBody.get("model").getAsString());
 		assertEquals(32 * 1024, requestBody.getAsJsonObject("options")
 			.get("num_ctx").getAsInt());
+	}
+
+	@Test
+	public void testWaitForServerReadyExitsImmediatelyWhenProcessTerminates()
+		throws Exception
+	{
+		final AtomicInteger probes = new AtomicInteger();
+		final long startNanos = System.nanoTime();
+		final boolean ready = OllamaProcessManager.waitForServerReady(
+			new ExitedProcess(), () -> {
+				probes.incrementAndGet();
+				return false;
+			}, 10, 1000);
+		final long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() -
+			startNanos);
+
+		assertFalse(ready);
+		assertEquals(2, probes.get());
+		assertTrue("Expected immediate return when process exits, took " +
+			elapsedMs + " ms", elapsedMs < 500);
+	}
+
+	private static final class ExitedProcess extends Process {
+
+		@Override
+		public OutputStream getOutputStream() {
+			return OutputStream.nullOutputStream();
+		}
+
+		@Override
+		public InputStream getInputStream() {
+			return InputStream.nullInputStream();
+		}
+
+		@Override
+		public InputStream getErrorStream() {
+			return InputStream.nullInputStream();
+		}
+
+		@Override
+		public int waitFor() {
+			return 1;
+		}
+
+		@Override
+		public boolean waitFor(final long timeout, final TimeUnit unit) {
+			return true;
+		}
+
+		@Override
+		public int exitValue() {
+			return 1;
+		}
+
+		@Override
+		public void destroy() {}
 	}
 
 	private static final class TestOllamaProvider extends AbstractOllamaProvider {

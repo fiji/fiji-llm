@@ -42,20 +42,18 @@ import org.scijava.Context;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import sc.fiji.llm.Setup;
-
 public class GuidanceToolPluginTest {
 
 	private static Context context;
 
 	@BeforeClass
 	public static void setUp() {
-		context = Setup.context();
+		context = new Context(AgentGuidanceService.class);
 	}
 
 	@AfterClass
 	public static void disposeContext() {
-		Setup.dispose(context);
+		if (context != null) context.dispose();
 	}
 
 	@Test

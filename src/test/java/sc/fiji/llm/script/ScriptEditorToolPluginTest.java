@@ -42,6 +42,8 @@ import java.util.Map;
 
 import javax.swing.SwingUtilities;
 
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.scijava.Context;
 import org.scijava.ui.swing.script.EditorPane;
@@ -59,6 +61,23 @@ import sc.fiji.llm.Setup;
 import sc.fiji.llm.ui.TextEditorUtils;
 
 public class ScriptEditorToolPluginTest {
+
+	private static Context context;
+
+	@BeforeClass
+	public static void setUpContext() {
+		if (!GraphicsEnvironment.isHeadless()) {
+			context = Setup.context();
+		}
+	}
+
+	@AfterClass
+	public static void tearDownContext() {
+		if (context != null) {
+			Setup.dispose(context);
+			context = null;
+		}
+	}
 
 	@Test
 	public void testCreateScriptToolSchemaHasOptionalParameters() {
@@ -92,7 +111,6 @@ public class ScriptEditorToolPluginTest {
 	@Test(timeout = 10000)
 	public void testCreateScriptWithOptionalNameAndContent() throws Exception {
 		assumeFalse(GraphicsEnvironment.isHeadless());
-		final Context context = Setup.context();
 		final TextEditor[] holder = new TextEditor[1];
 		try {
 			final ScriptEditorToolPlugin plugin = new ScriptEditorToolPlugin();
@@ -145,7 +163,6 @@ public class ScriptEditorToolPluginTest {
 					TextEditor.instances.remove(holder[0]);
 				});
 			}
-			Setup.dispose(context);
 		}
 	}
 
