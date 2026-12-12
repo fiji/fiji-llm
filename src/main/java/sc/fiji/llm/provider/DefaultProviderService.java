@@ -61,11 +61,6 @@ public class DefaultProviderService extends
 	}
 
 	@Override
-	public void initialize() {
-		getInstances().stream().forEach(LLMProvider::initialize);
-	}
-
-	@Override
 	public void dispose() {
 		getInstances().stream().forEach(LLMProvider::dispose);
 	}
