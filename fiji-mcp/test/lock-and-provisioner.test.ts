@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -306,30 +305,28 @@ test("ensureFijiProvisioned downloads, verifies SHA-256, syncs update site, and 
 
   let downloadRequests = 0;
   let serveCorruptHash = false;
+  const baseUrl = "https://fiji-test.invalid";
 
-  const server = http.createServer((req, res) => {
-    if (req.url === "/fiji-test.zip") {
+  const mockFetch: typeof fetch = async (input) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    if (url === `${baseUrl}/fiji-test.zip`) {
       downloadRequests++;
-      res.writeHead(200, {
-        "Content-Type": "application/zip",
-        "Content-Length": String(zipBuffer.length),
+      return new Response(new Uint8Array(zipBuffer), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Length": String(zipBuffer.length),
+        },
       });
-      res.end(zipBuffer);
-      return;
     }
-    if (req.url === "/fiji-test.zip.sha256") {
-      res.writeHead(200, { "Content-Type": "text/plain" });
-      res.end(`${serveCorruptHash ? "0".repeat(64) : zipSha256}  fiji-test.zip\n`);
-      return;
+    if (url === `${baseUrl}/fiji-test.zip.sha256`) {
+      return new Response(`${serveCorruptHash ? "0".repeat(64) : zipSha256}  fiji-test.zip\n`, {
+        status: 200,
+        headers: { "Content-Type": "text/plain" },
+      });
     }
-    res.writeHead(404);
-    res.end();
-  });
-
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
-  const baseUrl = `http://127.0.0.1:${address.port}`;
+    return new Response("not found", { status: 404 });
+  };
 
   const spec: FijiPlatformSpec = {
     shortName: "test",
@@ -347,7 +344,12 @@ test("ensureFijiProvisioned downloads, verifies SHA-256, syncs update site, and 
       baseUrl,
     ]);
     await assert.rejects(
-      () => ensureFijiProvisioned(corruptCfg, { platformSpec: spec, logger: silentLogger }),
+      () =>
+        ensureFijiProvisioned(corruptCfg, {
+          platformSpec: spec,
+          fetchFn: mockFetch,
+          logger: silentLogger,
+        }),
       /SHA-256 verification failed/,
     );
 
@@ -358,6 +360,7 @@ test("ensureFijiProvisioned downloads, verifies SHA-256, syncs update site, and 
 
     const first = await ensureFijiProvisioned(cfg, {
       platformSpec: spec,
+      fetchFn: mockFetch,
       logger: silentLogger,
     });
     assert.equal(first.kind, "managed_provisioned");
@@ -372,13 +375,13 @@ test("ensureFijiProvisioned downloads, verifies SHA-256, syncs update site, and 
 
     const second = await ensureFijiProvisioned(cfg, {
       platformSpec: spec,
+      fetchFn: mockFetch,
       logger: silentLogger,
     });
     assert.equal(second.kind, "managed_reused");
     assert.equal(second.fijiDir, first.fijiDir);
     assert.equal(downloadRequests, 1);
   } finally {
-    server.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

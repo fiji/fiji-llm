@@ -32,6 +32,8 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && node scripts/build.mjs",
     "test": "tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js",
+    "test:integration": "tsc -p tsconfig.test.json && node --test .test-dist/test/*.it.js",
+    "test:all": "tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js .test-dist/test/*.it.js",
     "mcpb:stage": "npm run build && node scripts/stage-mcpb.mjs",
     "mcpb:validate": "npm run mcpb:stage && mcpb validate .mcpb-stage/manifest.json",
     "mcpb:pack": "npm run mcpb:stage && mcpb validate .mcpb-stage/manifest.json && mcpb pack .mcpb-stage fiji-mcp.mcpb",
