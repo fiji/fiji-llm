@@ -123,6 +123,16 @@ public class Conversation {
 	}
 
 	/**
+	 * @return The display name for this conversation, or its {@link #id()} when
+	 *         the display name is unset or blank
+	 */
+	@Override
+	public String toString() {
+		if (displayName != null && !displayName.isBlank()) return displayName;
+		return id != null ? id : "";
+	}
+
+	/**
 	 * Helper class represents one message in a conversation
 	 */
 	public static class Message {

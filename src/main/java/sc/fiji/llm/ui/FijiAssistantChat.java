@@ -139,7 +139,7 @@ public class FijiAssistantChat {
 	private static final Color CONTEXT_BORDER_COLOR = new Color(200, 220, 240);
 	private static final int CONTEXT_BORDER_WIDTH = 2;
 	private static final String PLACEHOLDER_TEXT = "Type your message here...";
-	private static final String WELCOME_MESSAGE =
+	static final String WELCOME_MESSAGE =
 		"""
 ## Welcome to Fiji Chat!
 
@@ -156,9 +156,9 @@ You can ask anything, or start with one of these:
 [My script just failed. Can you explain what went wrong and fix it?](%s)
 
 *Note: AI responses may be inaccurate. Always verify important results.*
-		""".formatted(ChatMessagePanel.PROMPT_LINK, ChatMessagePanel.PROMPT_LINK,
+		""".formatted(ChatMessagePanel.TOUR_LINK, ChatMessagePanel.PROMPT_LINK,
 			ChatMessagePanel.PROMPT_LINK, ChatMessagePanel.PROMPT_LINK,
-			ChatMessagePanel.TOUR_LINK);
+			ChatMessagePanel.PROMPT_LINK);
 
 	private static enum Sender {
 			USER, ASSISTANT, SYSTEM, ERROR
@@ -330,8 +330,7 @@ Be concise, patient, humble, and collaborative.
 				final boolean isSelected, final boolean cellHasFocus)
 			{
 				final Object displayValue = value instanceof Conversation conversation
-					? conversation.displayName() == null ? conversation.id() : conversation
-						.displayName() : "<no conversation>";
+					? conversation.toString() : "<no conversation>";
 				return super.getListCellRendererComponent(list, displayValue, index,
 					isSelected, cellHasFocus);
 			}
@@ -1968,8 +1967,7 @@ Be concise, patient, humble, and collaborative.
 		}
 
 		final Conversation conversation = currentConversation;
-		final String conversationName = conversation.displayName() == null ? conversation
-			.id() : conversation.displayName();
+		final String conversationName = conversation.toString();
 
 		// Confirm deletion with user
 		final int response = javax.swing.JOptionPane.showConfirmDialog(frame,

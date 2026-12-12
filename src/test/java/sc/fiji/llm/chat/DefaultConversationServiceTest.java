@@ -147,6 +147,21 @@ public class DefaultConversationServiceTest {
 			conversation.id()).displayName());
 	}
 
+	@Test
+	public void testConversationToStringUsesDisplayNameOrId() {
+		final Conversation unnamed = new Conversation("conv-1", null,
+			SystemMessage.from("sys"));
+		assertEquals("conv-1", unnamed.toString());
+
+		final Conversation blankNamed = new Conversation("conv-2", "   ",
+			SystemMessage.from("sys"));
+		assertEquals("conv-2", blankNamed.toString());
+
+		final Conversation named = new Conversation("conv-3",
+			"Blob Counting [2026-12-11 16:15]", SystemMessage.from("sys"));
+		assertEquals("Blob Counting [2026-12-11 16:15]", named.toString());
+	}
+
 	private Conversation createWithMessage(final String name,
 		final String text)
 	{

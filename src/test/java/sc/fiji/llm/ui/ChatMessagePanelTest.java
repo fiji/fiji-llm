@@ -34,6 +34,8 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.JEditorPane;
 import javax.swing.event.HyperlinkEvent;
@@ -99,6 +101,60 @@ public class ChatMessagePanelTest {
 		}
 
 		assertTrue(tourStarted[0]);
+	}
+
+	@Test
+	public void welcomeMessageRoutesTourAndStarterPromptLinks() {
+		final List<String> selectedPrompts = new ArrayList<>();
+		final int[] tourStarts = { 0 };
+		final ChatMessagePanel panel = new ChatMessagePanel(
+			ChatMessagePanel.MessageType.SYSTEM, FijiAssistantChat.WELCOME_MESSAGE,
+			13f, selectedPrompts::add, () -> tourStarts[0]++);
+		final JEditorPane editorPane = findEditorPane(panel);
+		final List<Element> links = new ArrayList<>();
+		collectLinks(editorPane.getDocument().getDefaultRootElement(), links);
+		assertEquals(5, links.size());
+
+		for (final Element link : links) {
+			final String href = linkHref(link);
+			final HyperlinkEvent event = new HyperlinkEvent(editorPane,
+				HyperlinkEvent.EventType.ACTIVATED, null, href, link);
+			for (final HyperlinkListener listener : editorPane.getHyperlinkListeners()) {
+				listener.hyperlinkUpdate(event);
+			}
+		}
+
+		assertEquals(1, tourStarts[0]);
+		assertEquals(4, selectedPrompts.size());
+		assertTrue(selectedPrompts.stream().noneMatch(p -> p.contains(
+			"Take a quick tour")));
+		assertTrue(selectedPrompts.stream().anyMatch(p -> p.contains(
+			"My script just failed")));
+	}
+
+	private static void collectLinks(final Element element,
+		final List<Element> links)
+	{
+		if (linkHref(element) != null) {
+			links.add(element);
+			return;
+		}
+		for (int index = 0; index < element.getElementCount(); index++) {
+			collectLinks(element.getElement(index), links);
+		}
+	}
+
+	private static String linkHref(final Element element) {
+		final AttributeSet attributes = element.getAttributes();
+		final Object direct = attributes.getAttribute(HTML.Attribute.HREF);
+		if (direct instanceof String href) return href;
+		final Object anchor = attributes.getAttribute(HTML.Tag.A);
+		if (anchor instanceof AttributeSet anchorAttributes) {
+			final Object anchorHref = anchorAttributes.getAttribute(
+				HTML.Attribute.HREF);
+			if (anchorHref instanceof String href) return href;
+		}
+		return null;
 	}
 
 	private static JEditorPane findEditorPane(final Container parent) {
