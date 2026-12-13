@@ -361,5 +361,6 @@ and live-state separation. Tests should not require exact model wording.
 - [Fiji script workflow](../.github/skills/fiji-script-workflow/SKILL.md)
 - [Fiji macro workflow](../.github/skills/fiji-macro-workflow/SKILL.md)
 - [Provider health review](../.github/skills/provider-health-review/SKILL.md)
+- [Deploy local build to Fiji](../.github/skills/deploy-fiji-local/SKILL.md)
 - [Verify Fiji application](../.github/skills/verify-fiji-app/SKILL.md)
 - [Verify Fiji MCP launcher](../.github/skills/verify-fiji-mcp/SKILL.md)

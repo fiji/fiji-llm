@@ -14,11 +14,7 @@ Drive a live Fiji installation with Fiji AI Connect (`fiji-llm`) installed throu
 
 Choose the launch mode that matches what you are verifying.
 
-1. **Test unreleased Java changes (when editing `src/main/java`).** Package and install the local artifact into a disposable or target Fiji directory:
-   ```bash
-   mvn package -DskipTests
-   ```
-   Copy `target/fiji-llm-*.jar` into `<fiji-dir>/jars/` (or run `mvn install -DskipTests -Dscijava.app.directory="<fiji-dir>"` when `pom.xml` dependencies also changed).
+1. **Deploy unreleased Java changes (when editing `src/main/java` or `pom.xml`).** Follow [`.github/skills/deploy-fiji-local/SKILL.md`](../deploy-fiji-local/SKILL.md) to stop Fiji first, remove stale `fiji-llm*.jar` versions across `jars/` and `plugins/`, install only the main artifact (or run the full `-Dscijava.app.directory` install when dependencies changed), and verify a single JAR on disk.
 2. **Start or connect through `fiji-mcp`.**
    - For read-only or non-destructive checks, connect to the active `fiji-mcp` session attached to a running Fiji.
    - For destructive or event-thread-blocking checks (such as the 40-second EDT stall in [`features/scripts.md`](features/scripts.md)), launch an isolated managed Fiji instance with `--auto-port` so you never disturb the user's open session:

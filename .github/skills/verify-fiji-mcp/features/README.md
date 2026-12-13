@@ -12,7 +12,7 @@ This directory is the maintained feature map for verifying the standalone `fiji-
 ## Driving conventions
 
 - Run CLI subcommands with `node fiji-mcp/dist/fiji-mcp.mjs <subcommand> ...` so you test the actual bundled ESM artifact shipped in `.mcpb` and npm.
-- When testing unreleased Java changes to `DefaultMCPService`, package with `mvn package -DskipTests` and copy `target/fiji-llm-*.jar` into `<tmp-data-dir>/Fiji/jars/` (or `mvn install -DskipTests -Dscijava.app.directory="<tmp-data-dir>/Fiji"` when dependencies changed).
+- When testing unreleased Java changes to `DefaultMCPService`, follow [`../../deploy-fiji-local/SKILL.md`](../../deploy-fiji-local/SKILL.md) to stop Fiji, clear stale `fiji-llm*.jar` files, and deploy only the main JAR (or full `-Dscijava.app.directory` install when dependencies changed) into `<tmp-data-dir>/Fiji`.
 - Never mutate a user's real Fiji installation unless testing against a disposable copy.
 
 ## Proof and skip reporting
