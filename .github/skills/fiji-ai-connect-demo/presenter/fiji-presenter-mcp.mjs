@@ -30,7 +30,7 @@ export const TOOLS = [
   {
     name: "present_stage_fiji",
     description:
-      "Raise Fiji to the foreground and tile Fiji windows inside the left stage area so nothing overlaps the right-side chat pane. Optionally raise a specific Fiji window by title substring and align the teacher chat client on the right. Currently implemented on macOS via Hammerspoon.",
+      "Raise Fiji to the foreground, tile Fiji windows inside the left stage area without resizing the chat client by default, and return a fast z-order and geometry space assessment (stage bounds, client overlap, per-window fit, and occluded_by windows). Automatically adapts stage_width to a right-parked chat client or defaults to 65% when the client stays wide in the background. Currently implemented on macOS via Hammerspoon.",
     inputSchema: {
       type: "object",
       properties: {
@@ -41,7 +41,7 @@ export const TOOLS = [
         stage_width: {
           type: "integer",
           description:
-            "Optional left stage width in logical pixels (default 65% of the primary screen, minimum 400).",
+            "Optional left stage width in logical pixels (minimum 400). When omitted, adapts to a right-parked chat client or defaults to 65% of the primary screen.",
         },
         raise_window: {
           type: "string",
@@ -51,7 +51,7 @@ export const TOOLS = [
         arrange_client: {
           type: "boolean",
           description:
-            "When true, also snap the teacher chat client (Antigravity or Claude) into the right 35% column.",
+            "Opt-in only (default false). When true, also resize the frontmost non-Fiji chat client window into the right column.",
         },
       },
       additionalProperties: false,
