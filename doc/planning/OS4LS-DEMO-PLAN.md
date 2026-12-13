@@ -54,7 +54,9 @@ Additional verified baseline facts:
 |---|---|
 | `.github/skills/fiji-ai-connect-demo/SKILL.md` | Operating rules, core user-facing framing, stage bounds, interactive menu, and 20-second wrap-up. |
 | `.github/skills/fiji-ai-connect-demo/PROMPT.md` | Compact copy-paste prompt for MCP clients that do not discover `.github/skills/`. |
-| `.github/skills/fiji-ai-connect-demo/PREFLIGHT.md` | Pre-session checklist for battery, `OLLAMA_KEEP_ALIVE`, Gemma4 warmup, clean Fiji setup, vault unlock, layout, and offline switch. |
+| `.github/skills/fiji-ai-connect-demo/PREFLIGHT.md` | Pre-session checklist (cross-platform steps separated from macOS-only Hammerspoon, `launchctl`, and `caffeinate` setup). |
+| `.github/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs` | Cross-platform zero-dependency Node MCP sidecar exposing `present_stage_fiji`, `present_point_to`, `present_caption`, and cross-platform `present_wait`. |
+| `.github/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua` | macOS Hammerspoon backend for foreground window staging, smooth cursor glide with ring flash, floating stage captions, and `Cmd+Ctrl+Option+F` re-tile hotkey. |
 | `.github/skills/fiji-ai-connect-demo/references/tour-update-site.md` | Stop `1`: update site tour, offline fallback, and Pass / Fail checks. |
 | `.github/skills/fiji-ai-connect-demo/references/tour-menus.md` | Stop `2`: API Key Vault (`2a`), MCP Server Management (`2b`), and Pass / Fail checks. |
 | `.github/skills/fiji-ai-connect-demo/references/tour-chat-setup.md` | Stop `3`: `"Fiji Chat..."` cloud vs. local selector and Pass / Fail checks. |
@@ -106,27 +108,27 @@ Additional verified baseline facts:
   - Ad-hoc branch: Stop `1` (`Manage Update Sites` filtered to 1 active `Fiji AI Connect (Preview)` row), Stop `2a` (`Unlock API Key Vault` opened and canceled), Stop `2b` (`Manage Fiji MCP Server...` + async `Fiji MCP Tools` opened and closed cleanly).
 - [ ] Run 1 human Wi-Fi-off recovery dry run of `references/human-fallback.md` on the MacBook Pro (target under 4 minutes).
 
-### Phase 4. MCP-level and OS presenter tooling (In progress)
+### Phase 4. MCP-level and OS presenter tooling (Done, optional QR prop pending)
 
 Keep presenter and demo mechanics out of Fiji's Java layer (`fiji-llm`). Do not add Java `ToolScope.PRESENTER` or `PresenterToolPlugin`. Existing `fiji_ui_windows_read` and `fiji_ui_controls_read` already return exact screen `bounds` (`x`, `y`, `width`, `height`), and existing `fiji-mcp` tools already run `reset` in about 10 seconds.
 
-Live Phase 3 rehearsals exposed three audience-facing gaps that Phase 4 must solve before December 16:
+Live Phase 3 rehearsals exposed three audience-facing gaps that Phase 4 solved:
 
 1. **Teacher narrative visibility.** Tool-calling chat clients collapse multi-call turns and delay prose until clicks finish, and standing visitors watching Fiji on the left do not read dense chat text on the right.
 2. **Fiji visibility, foreground focus, and stage overlap.** `AWTDialogUtils` does not raise Fiji above other macOS apps, and default Fiji windows spilled behind the right 35% chat pane (`x = 1123`): `(Fiji Is Just) ImageJ` reached `x = 1246`, `Fiji Chat` reached `x = 1313`, `Results` reached `x = 1361`, `*BlobsAnalysis.ijm` reached `x = 1220`, and tour callouts opened at `x = 1137..1433` completely behind the chat pane.
-3. **Pacing and interactive checkpoints.** `fiji-mcp` has no bounded wait helper for 1 to 2 second beats between clicks, and `express` in `SKILL.md` needs explicit stop-boundary checkpoints (`express` with questions and clickable choices where supported, plus `express-auto` for hands-free loops).
+3. **Pacing and interactive checkpoints.** `fiji-mcp` has no bounded wait helper for 1 to 2 second beats between clicks, and `express` in `SKILL.md` needed explicit stop-boundary checkpoints (`express` with questions and clickable choices where supported, plus `express-auto` for hands-free loops).
 
-Phase 4 goals and architecture:
+Phase 4 deliverables and verification:
 
 - **Skill protocol updates (client-portable, works with `fiji-mcp` alone).**
-  - [ ] Enforce a "Narrate, then act" beat rule in `SKILL.md`, `PROMPT.md`, and `references/tour-*.md` (1 to 2 plain-language sentences before every visible UI action or `Gemma4` run).
-  - [ ] Split `express` into explicit checkpoints between stops with a visitor question prompt and single-click steering (`ask_question` when the client supports it, single-token text fallback otherwise), and add `express-auto` for paced hands-free runs.
-  - [ ] Reference optional presenter tools gracefully so the skill degrades cleanly when only `fiji-mcp` is connected.
-- **Thin macOS presenter sidecar (OS / MCP layer only, zero Java changes).** Consolidate OS presenter mechanics behind one thin local layer (for example Hammerspoon with `hs.canvas`, `hs.window`, and `hs.mouse` exposed through a small MCP sidecar, or an existing macOS desktop MCP paired with `mac-mouse-highlighter` / `CursorFokus`):
-  - [ ] `present_stage_fiji`: raise Fiji to the foreground and tile Fiji windows inside the left `1123 px` stage (keeping `Fiji Chat`, tour callouts, `blobs.gif`, `Results`, and `Script Editor` non-overlapping and never behind the right 35% chat pane), plus a quick re-tile hotkey.
-  - [ ] `present_point_to`: smoothly glide the macOS cursor to the `bounds` center from `fiji_ui_controls_read` with a visual ring highlight and click flash while keeping real clicks on `fiji-mcp` so focus shifts never cause misclicks (requires macOS Accessibility permission).
-  - [ ] `present_caption`: render or clear a large-font 1-line status banner on the Fiji stage so visitors follow each beat and `Gemma4` wait directly on the Fiji side of the screen.
-  - [ ] `present_wait`: bounded pause (`500` to `5000 ms`) so any MCP client paces visible beats without shell `sleep` or Java changes.
+  - [x] Enforced the "Narrate, then act" beat rule in `SKILL.md`, `PROMPT.md`, and `references/tour-*.md` (1 to 2 plain-language sentences before every visible UI action or `Gemma4` run).
+  - [x] Split `express` into explicit checkpoints between stops with a visitor question prompt and single-click steering (`ask_question` when supported, single-token text fallback otherwise), and added `express-auto` for paced hands-free runs.
+  - [x] Referenced optional presenter tools gracefully so the skill degrades cleanly when only `fiji-mcp` is connected or on platforms without an OS overlay backend.
+- **Cross-platform presenter MCP sidecar with macOS Hammerspoon backend (zero Java or `fiji-mcp` changes).**
+  - [x] Built zero-dependency cross-platform MCP entrypoint `.github/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs` (`node --test`: 10 tests passed) and isolated macOS backend `.github/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua` (clearly separated from cross-platform instructions in `PREFLIGHT.md`).
+  - [x] Installed Hammerspoon 1.1.1 via Homebrew, enabled macOS Accessibility, wired `~/.hammerspoon/init.lua`, and registered `fiji-presenter` in `~/.gemini/config/mcp_config.json`.
+  - [x] Verified `present_stage_fiji` live against `/Applications/FijiLLM`: `(Fiji Is Just) ImageJ` snapped to `x=8..617`, `Fiji Chat` snapped to `x=8..768`, `Antigravity IDE` snapped to `x=1123..1728`, and tour callouts opened at `x=592..888` (235 px inside the left stage instead of hidden behind the chat pane). Bound `Cmd+Ctrl+Option+F` re-tile hotkey.
+  - [x] Verified `present_point_to` live (`(566, 185)` on **Explain chat components**, smooth glide + highlight flash), `present_caption` show and clear (`x=16, y=986, w=1091, h=46`), and cross-platform `present_wait` (`600 ms`) over MCP stdio.
 - **Booth takeaway prop (optional, zero code).**
   - [ ] Prepare a small table QR code or bottom-corner link pointing to `https://github.com/fiji/fiji-llm` and `https://sites.imagej.net/Fiji-chat/` for the 20-second wrap-up.
 

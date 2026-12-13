@@ -4,6 +4,8 @@ Show how Fiji Chat compares cloud providers and local open-weight models before 
 
 ## Procedure
 
+Narrate 1 to 2 short sentences before each selector change. When `fiji-presenter` is connected, call `present_caption(step: "Stop 3", text: "Comparing cloud APIs with local Gemma4 S (12B) in Fiji Chat")`, call `present_stage_fiji` after opening `"Fiji Chat..."` and `"Fiji Chat"`, and glide with `present_point_to` to control centers before clicking.
+
 1. Open the `"Fiji Chat..."` selector dialog (note the trailing ellipsis).
    - Call `fiji_ui_windows_read`.
    - If `"Fiji Chat..."` (`javax.swing.JDialog`) is already visible, go to step 2.
@@ -24,3 +26,7 @@ Show how Fiji Chat compares cloud providers and local open-weight models before 
 - **Pass.** `"Fiji Chat"` (`javax.swing.JFrame`) is open, the top-right model button shows `Gemma4 S (12B)`, `inputArea.enabled` is `true`, and `ThinkingIndicator` is absent.
 - **Fail.** `"Fiji Chat..."` did not open, the model button shows `XS (4B)` or another model instead of `Gemma4 S (12B)`, a download or error dialog stays open, or `inputArea.enabled` stays `false`.
 - **Recovery.** Check `fiji_ui_dialogs_read` (confirm any `"ImageJ2"` download prompt if appropriate). If the wrong model opened, click `configureChatButton` to reopen `"Fiji Chat..."` and select `S (12B)` once; otherwise report the blocker.
+
+## Checkpoint (`express` mode)
+
+After confirming **Pass**, pause and ask one short question (for example: "Any questions on local vs. cloud privacy before we inspect the chat controls?"). Present clickable options when supported (`Continue to Stop 4a`, `Branch to Update Site (1)`, `Branch to MCP Server (2)`, `Reset`) or show the single-token menu. In `express-auto`, call `present_wait(ms: 1800)` if available and continue to Stop `4a`.

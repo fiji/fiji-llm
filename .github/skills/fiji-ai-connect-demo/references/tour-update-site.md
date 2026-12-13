@@ -4,6 +4,8 @@ Show how users opt into Fiji AI Connect through Fiji's Updater without modifying
 
 ## Online procedure
 
+When `fiji-presenter` is connected, set `present_caption(step: "Stop 1", text: "Installing Fiji AI Connect from the ImageJ Updater")`, call `present_stage_fiji` after opening **ImageJ Updater** and **Manage Update Sites**, and call `present_point_to` on button centers before clicking. Narrate 1 to 2 short sentences before each click.
+
 1. If `"Fiji Chat..."` is currently open as a modal dialog, dismiss it first with `fiji_ui_dialog_respond("Fiji Chat...", "Cancel")` so `fiji_command_run` is not blocked.
 2. Launch **Help > Update...** via command search because `ij.ImageJ` uses an AWT `MenuBar` that `fiji_ui_menu_read` does not inspect.
    - Call `fiji_command_search(query: "Update")` and `fiji_command_run` for **Help > Update...**.
@@ -14,7 +16,7 @@ Show how users opt into Fiji AI Connect through Fiji's Updater without modifying
    - Call `fiji_ui_controls_read(window_title: "Manage Update Sites")`.
    - Set **Search** to `"Fiji AI Connect"` via `fiji_ui_control_interact(action: "set_text")`.
    - Read the filtered row (`Fiji AI Connect (Preview)` at `https://sites.imagej.net/Fiji-chat/`). If absent, search `"Fiji-chat"` for the legacy site name.
-6. Pause 1 to 2 seconds while noting that one update site installs both Fiji Chat and Fiji MCP, then close both windows.
+6. Pause 1 to 2 seconds (`present_wait(ms: 1500)` when available) while noting that one update site installs both Fiji Chat and Fiji MCP, then close both windows.
    - Call `fiji_ui_dialog_close(dialog_title: "Manage Update Sites")`.
    - Call `fiji_ui_window_close(window_title: "ImageJ Updater")`.
 

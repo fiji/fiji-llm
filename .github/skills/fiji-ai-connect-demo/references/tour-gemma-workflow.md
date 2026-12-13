@@ -4,6 +4,8 @@ Walk through Fiji Chat's in-app onboarding, run a local Blobs count with `Gemma4
 
 ## Stop 4a. Chat UI tour and inspect mode (45 s)
 
+When `fiji-presenter` is connected, set `present_caption(step: "Stop 4a", text: "In-app 13-step tour and safe Inspect Mode")`, call `present_stage_fiji(raise_window: "Fiji Chat")` first so tour popups open inside the left 65% stage, and use `present_point_to` on button centers before clicking. Narrate 1 to 2 sentences before each click.
+
 1. Confirm `"Fiji Chat"` is open via `fiji_ui_controls_read(window_title: "Fiji Chat")`.
 2. Click **Explain chat components** to start the 13-step tour.
 3. Step through 2 popups using blank-title targeting (because `fiji_ui_dialog_respond` rejects blank titles):
@@ -22,9 +24,13 @@ Walk through Fiji Chat's in-app onboarding, run a local Blobs count with `Gemma4
 - **Fail.** The tour dialog failed to open, advance, or close; an inspect click fired the control's real action; or Inspect Mode remains active.
 - **Recovery.** Click **Stop** or **Exit inspect mode**, verify clean `"Fiji Chat"` state with `fiji_ui_controls_read`, and report what failed.
 
+### Checkpoint (`express` mode)
+
+After confirming **Pass**, pause and ask: "Ready to watch local Gemma4 analyze a live sample image on battery power?" Present clickable options when supported (`Continue to Stop 4b`, `Branch to Update Site (1)`, `Branch to MCP Server (2)`, `Reset`) or show the single-token menu. In `express-auto`, call `present_wait(ms: 1800)` if available and continue to Stop `4b`.
+
 ## Stop 4b. Count objects in Blobs with local Gemma4 S (12B) (45 to 60 s)
 
-Use `Make Binary` in the prompt rather than `Auto Threshold` (which defaults to `Try all` and opens a `Montage` window).
+Use `Make Binary` in the prompt rather than `Auto Threshold` (which defaults to `Try all` and opens a `Montage` window). When `fiji-presenter` is connected, set `present_caption(step: "Stop 4b", text: "Running local Gemma4 S (12B) on Blobs (zero cloud calls)")` before sending the prompt, and call `present_stage_fiji(raise_window: "Results")` after completion so `blobs.gif` and `Results` sit visibly beside `"Fiji Chat"`.
 
 1. Call `fiji_ui_controls_read(window_title: "Fiji Chat")`. Confirm `Gemma4 S (12B)` is active and `inputArea.enabled` is `true`. Click **Start a new conversation** if enabled so chat starts clean.
 2. Send this prompt in `inputArea` (`action: "set_text"`) and click **Send message** (`sendStopButton`):
@@ -44,7 +50,13 @@ Use `Make Binary` in the prompt rather than `Auto Threshold` (which defaults to 
 - **Fail.** Model stalls past 90 seconds, an unresolved modal dialog blocks execution, `blobs.gif` is missing or a `Montage` opened, `fiji_results_read` is missing or has `row_count != 64`, or the reply contradicts `fiji_results_read`.
 - **Recovery.** Click `"Interrupt the assistant"` if looping, inspect `fiji_ui_dialogs_read`, state the actual observed count or error (never claim `64` without observing it), and ask whether to `reset` or retry.
 
+### Checkpoint (`express` mode)
+
+After confirming **Pass**, state the verified count (`64` rows in `Results`) and ask: "Would you like to turn those chat steps into a reusable ImageJ macro next?" Present clickable options when supported (`Continue to Stop 4c`, `Expand tool trace`, `Reset`) or show the single-token menu. In `express-auto`, call `present_wait(ms: 1800)` if available and continue to Stop `4c`.
+
 ## Stop 4c. Convert to a reusable ImageJ macro (35 to 45 s)
+
+When `fiji-presenter` is connected, set `present_caption(step: "Stop 4c", text: "Exporting the workflow to a reusable .ijm macro in the Script Editor")` before sending, and call `present_stage_fiji(raise_window: ".ijm")` once the tab opens so visitors see the macro beside `"Fiji Chat"`.
 
 1. Enter this prompt in `inputArea` and click **Send message**:
    ```text
@@ -69,6 +81,7 @@ Use `Make Binary` in the prompt rather than `Auto Threshold` (which defaults to 
    - **Recorder.** Call `fiji_macro_close_recorder`.
    - **ROI Manager.** Call `fiji_ui_window_close(window_title: "ROI Manager")`.
 3. If `"Fiji Chat"` (`javax.swing.JFrame`) is open, click `configureChatButton` to reopen `"Fiji Chat..."`.
+4. When `fiji-presenter` is connected, call `present_caption(text: "")` to clear the banner and `present_stage_fiji(raise_window: "Fiji Chat...")` so the fresh selector is centered in the left stage for the next visitor.
 
 ### Pass / Fail (`reset`)
 

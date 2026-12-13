@@ -2,7 +2,7 @@
 
 Show the two dialogs under **Help > Assistants** for managing cloud credentials and external MCP connections. Target time is 60 seconds.
 
-If `"Fiji Chat..."` is currently open as a modal dialog, dismiss it first with `fiji_ui_dialog_respond("Fiji Chat...", "Cancel")` so `fiji_command_run` is not blocked.
+If `"Fiji Chat..."` is currently open as a modal dialog, dismiss it first with `fiji_ui_dialog_respond("Fiji Chat...", "Cancel")` so `fiji_command_run` is not blocked. When `fiji-presenter` is connected, set `present_caption(step: "Stop 2", text: "Managing cloud API keys and the Fiji MCP server")` and call `present_stage_fiji` after opening each dialog so it stays centered in the left stage.
 
 Call `fiji_command_search(query: "Assistants")` once to get `command_id` values for **Help > Assistants > Manage API Keys...** and **Help > Assistants > Manage Fiji MCP Server...**.
 
