@@ -46,7 +46,7 @@ Steps:
   node fiji-mcp/dist/fiji-mcp.mjs headless --data-dir "<tmp-data-dir>" -- --update deactivate-update-site Fiji-chat
   ```
   Re-run `update` and verify it re-enables the existing entry via `edit-update-site` without adding a duplicate entry to `db.xml.gz`.
-- **Optional local Java overlay (`provision-local-jar-overlay`).** Skip if `https://sites.imagej.net/Fiji-chat/` already hosts the build under test. Otherwise run `mvn package -DskipTests` and copy `target/fiji-llm-*.jar` over `<tmp-data-dir>/Fiji/jars/fiji-llm-*.jar` (or run `mvn install -DskipTests -Dscijava.app.directory="<tmp-data-dir>/Fiji"` when `pom.xml` dependencies also changed).
+- **Optional local Java overlay (`provision-local-jar-overlay`).** Skip if `https://sites.imagej.net/Fiji-chat/` already hosts the build under test. Otherwise follow [`../../deploy-fiji-local/SKILL.md`](../../deploy-fiji-local/SKILL.md) targeting `<tmp-data-dir>/Fiji` so Fiji is stopped first, prior `fiji-llm*.jar` versions are removed from `jars/` and `plugins/`, and only the main artifact (not `-sources.jar` or `-tests.jar`) or full `-Dscijava.app.directory` install is deployed.
 
 ## Gotchas
 

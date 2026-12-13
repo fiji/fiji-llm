@@ -178,6 +178,7 @@ User-facing agent and workflow skills:
 
 Maintainer verification and review skills (not needed for general Fiji users):
 
+- [`.github/skills/deploy-fiji-local/`](.github/skills/deploy-fiji-local/)
 - [`.github/skills/verify-fiji-app/`](.github/skills/verify-fiji-app/)
 - [`.github/skills/verify-fiji-mcp/`](.github/skills/verify-fiji-mcp/)
 - [`.github/skills/provider-health-review/`](.github/skills/provider-health-review/)

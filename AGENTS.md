@@ -24,7 +24,7 @@ architecture.
 - Do not preserve backward compatibility unless the task explicitly requests it.
 
 ## Documentation and Diagrams
-- Keep `README.md`, `doc/TECHNICAL_SUMMARY.md`, `doc/GUIDANCE_ARCHITECTURE.md`, `doc/TESTING.md`, Javadoc, `AgentGuide` plugins, `.github/` skills (including `.github/skills/verify-fiji-app/` and `.github/skills/verify-fiji-mcp/`), and `doc/images/*.svg` in sync in the same change when modifying:
+- Keep `README.md`, `doc/TECHNICAL_SUMMARY.md`, `doc/GUIDANCE_ARCHITECTURE.md`, `doc/TESTING.md`, Javadoc, `AgentGuide` plugins, `.github/` skills (including `.github/skills/deploy-fiji-local/`, `.github/skills/verify-fiji-app/`, and `.github/skills/verify-fiji-mcp/`), and `doc/images/*.svg` in sync in the same change when modifying:
   - public APIs, agent-facing tool contracts, or `ToolScope` rules
   - core internal wiring, credential storage, or transport endpoints (such as `DefaultAssistantService`, `APIKeyService`, `DefaultMCPService`, or `fiji-mcp`)
   - added or removed dependencies in `pom.xml`
@@ -44,6 +44,7 @@ architecture.
 - Put heavy automated tests in integration tests (`*IT` run by Failsafe during `mvn verify`, and `fiji-mcp/test/*.it.ts` run by `npm --prefix fiji-mcp run test:integration`). Heavy tests start servers (such as the MCP Jetty server), open loopback sockets, spawn fake-Fiji subprocesses, show visible Swing or AWT top-level windows, need full `Setup.context()` ImageJ Legacy or plugin discovery, or run slow cryptography or file-format round trips (such as KeePass vault reads and writes).
 - Create a SciJava `Context` at most once per test class (`@BeforeClass`), never per test. Request only the services a test needs, for example `new Context(CommandService.class)`; reserve `Setup.context()` for `*IT` classes that genuinely need ImageJ Legacy or the complete plugin set.
 - Tests must not flood build output. Test logging prints WARN and above (`src/test/resources/logback-test.xml`). To assert on log output, capture it in memory, for example with a private logback `LoggerContext` or a capturing `LogService`, instead of printing to the console.
+- For deploying local unreleased Java builds into a local or disposable Fiji installation (stopping Fiji first, removing stale versions, avoiding `-sources.jar`/`-tests.jar`, and preserving Jackson 2/3 coexistence), follow `.github/skills/deploy-fiji-local/SKILL.md`.
 - For live end-to-end verification, use the project verification skills generated with `/create-verification-skill` from [`uw-loci/agent-skills`](https://github.com/uw-loci/agent-skills):
   - `.github/skills/verify-fiji-app/` when modifying Fiji AI Connect tools, services, Fiji Chat UI, local Ollama integration, or guides.
   - `.github/skills/verify-fiji-mcp/` when modifying `fiji-mcp/` provisioning, bridge lifecycle, supervisor meta-tools, `.mcpb` packaging, or `DefaultMCPService` `/health` and `/shutdown` endpoints.
