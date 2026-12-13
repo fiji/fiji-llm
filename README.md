@@ -163,6 +163,7 @@ This repository includes an interactive tour that drives a live Fiji instance ov
 
 - **Skill-aware MCP clients (VS Code, Antigravity, Claude Code).** Invoke the [Fiji AI Connect demo skill](.github/skills/fiji-ai-connect-demo/SKILL.md).
 - **Other MCP clients (such as Claude Desktop with `.mcpb`).** Paste the [standalone demo kickoff prompt](.github/skills/fiji-ai-connect-demo/PROMPT.md).
+- **Pre-flight preparation.** Review the [demo pre-flight checklist](.github/skills/fiji-ai-connect-demo/PREFLIGHT.md) before live sessions.
 - **Offline presenter fallback (no Wi-Fi).** Follow the [offline manual demo script](.github/skills/fiji-ai-connect-demo/references/human-fallback.md).
 
 ### Bundled agent and workflow skills

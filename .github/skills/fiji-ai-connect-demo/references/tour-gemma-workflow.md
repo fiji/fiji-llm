@@ -40,7 +40,7 @@ Use `Make Binary` in the prompt rather than `Auto Threshold` (which defaults to 
 
 ### Pass / Fail (Stop 4b)
 
-- **Pass.** Streaming finished cleanly (`inputArea.enabled == true`, `sendStopButton.text == "Send message"`, no `ThinkingIndicator`); `fiji_image_list` includes `blobs.gif` and no `Montage` window; `fiji_results_read` returns `row_count: 64`; and the assistant reply reports 64 objects matching the Results table.
+- **Pass.** Streaming finished cleanly (`inputArea.enabled == true`, `sendStopButton.text == "Send message"`, no `ThinkingIndicator`); `fiji_image_list` includes `blobs.gif` and no `Montage` window; `fiji_results_read` returns `row_count: 64`; and the assistant reply confirms completion without contradicting `64`. (Do not prompt `Gemma4 S (12B)` to read all `Results` rows directly, because unpaginated 64-row JSON stalls local 12B prefill; verify `row_count: 64` from the teacher's `fiji_results_read` call.)
 - **Fail.** Model stalls past 90 seconds, an unresolved modal dialog blocks execution, `blobs.gif` is missing or a `Montage` opened, `fiji_results_read` is missing or has `row_count != 64`, or the reply contradicts `fiji_results_read`.
 - **Recovery.** Click `"Interrupt the assistant"` if looping, inspect `fiji_ui_dialogs_read`, state the actual observed count or error (never claim `64` without observing it), and ask whether to `reset` or retry.
 

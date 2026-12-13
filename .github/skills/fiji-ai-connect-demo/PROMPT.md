@@ -20,7 +20,7 @@ Express loop (3 to 4 minutes):
 - Stop 4a (Chat tour and inspect mode). Click "Explain chat components", advance 2 blank-titled popups (window_title: "", window_class_name: "javax.swing.JDialog"), and click Stop. Toggle "Inspect chat components", click one control to show its callout without firing its action, then click "Exit inspect mode".
   Pass: Tour advanced and closed cleanly; inspect callout appeared without firing the control; Inspect Mode is off.
 - Stop 4b (Local Blobs analysis). Send "Open the Blobs sample image, run Make Binary, and count the objects with Analyze Particles." to Gemma4 S (12B). Wait until inputArea.enabled returns to true, sendStopButton.text is "Send message", and ThinkingIndicator is absent.
-  Pass: fiji_image_list shows blobs.gif (no Montage), fiji_results_read reports row_count 64, and the newest assistant reply matches 64 objects.
+  Pass: fiji_image_list shows blobs.gif (no Montage), fiji_results_read reports row_count 64, and the newest assistant reply confirms completion without contradicting 64.
 - Stop 4c (Reusable macro). Send "Convert those steps into a reusable ImageJ macro (.ijm) in the Script Editor." and wait until idle.
   Pass: fiji_script_list shows an open .ijm tab whose fiji_script_read_content includes Blobs, Make Binary, and Analyze Particles.
 - Wrap-up. Summarize that Fiji AI Connect turns plain-language questions into verified results and standard Fiji macros privately on local hardware, then show single-token replies: express, 1, 2, 3, 4a, 4b, 4c, next, back, reset.

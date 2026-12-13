@@ -61,6 +61,7 @@ Show single-token replies after each stop so a solo presenter can steer while ta
 
 Read only the reference file needed for the active stop. For `express`, run stops `3`, `4a`, `4b`, `4c`, then deliver the wrap-up below and show the menu with `reset` ready.
 
+- Pre-flight setup: [pre-flight checklist](PREFLIGHT.md).
 - Stop `1`: [update site tour](references/tour-update-site.md).
 - Stop `2`: [API keys and MCP server tour](references/tour-menus.md).
 - Stop `3`: [Fiji Chat setup guide](references/tour-chat-setup.md).
