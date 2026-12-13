@@ -3,7 +3,7 @@ name: fiji-ai-connect-demo
 description: 'Run an interactive live tour of Fiji AI Connect through fiji-mcp and Fiji Chat. Includes a 3 to 4 minute express loop with checkpoints, hands-free express-auto mode, optional macOS presenter cues, modular stops with pass/fail criteria, and fast resets.'
 argument-hint: 'Optional starting choice (express, express-auto, or a stop number, for example 3)'
 user-invocable: true
-disable-model-invocation: false
+disable-model-invocation: true
 ---
 
 # Fiji AI Connect interactive demo

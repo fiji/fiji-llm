@@ -30,7 +30,7 @@ export const TOOLS = [
   {
     name: "present_stage_fiji",
     description:
-      "Raise Fiji to the foreground, tile Fiji windows inside the left stage area without resizing the chat client by default, and return a fast z-order and geometry space assessment (stage bounds, client overlap, per-window fit, and occluded_by windows). Automatically adapts stage_width to a right-parked chat client or defaults to 65% when the client stays wide in the background. Currently implemented on macOS via Hammerspoon.",
+      "Use only during live demos or guided tours. Raise Fiji to the foreground, tile Fiji windows inside the left stage area without resizing the chat client by default, and return a fast z-order and geometry space assessment (stage bounds, client overlap, per-window fit, and occluded_by windows). Automatically adapts stage_width to a right-parked chat client or defaults to 65% when the client stays wide in the background. Currently implemented on macOS via Hammerspoon.",
     inputSchema: {
       type: "object",
       properties: {
@@ -60,7 +60,7 @@ export const TOOLS = [
   {
     name: "present_point_to",
     description:
-      "Smoothly glide the OS cursor to screen coordinates (for example the center of a control bounds from fiji_ui_controls_read) with a visual ring highlight and optional click flash. Keep actual clicks on fiji-mcp tools. Currently implemented on macOS via Hammerspoon.",
+      "Use only during live demos or guided tours. Smoothly glide the OS cursor to screen coordinates (for example the center of a control bounds from fiji_ui_controls_read) with a visual ring highlight and optional click flash. Keep actual clicks on fiji-mcp tools. Currently implemented on macOS via Hammerspoon.",
     inputSchema: {
       type: "object",
       properties: {
@@ -89,7 +89,7 @@ export const TOOLS = [
   {
     name: "present_caption",
     description:
-      "Show or clear a large-font one-line status banner pinned to the bottom of the left Fiji stage. Pass an empty string for text to hide the banner.",
+      "Use only during live demos or guided tours. Show or clear a large-font one-line status banner pinned to the bottom of the left Fiji stage. Pass an empty string for text to hide the banner.",
     inputSchema: {
       type: "object",
       properties: {
@@ -113,7 +113,7 @@ export const TOOLS = [
   },
   {
     name: "present_wait",
-    description: `Pause cleanly for a bounded presenter beat (${MIN_WAIT_MS}-${MAX_WAIT_MS} ms) between visible UI clicks without using shell sleep.`,
+    description: `Use only during live demos or guided tours. Pause cleanly for a bounded presenter beat (${MIN_WAIT_MS}-${MAX_WAIT_MS} ms) between visible UI clicks without using shell sleep.`,
     inputSchema: {
       type: "object",
       properties: {
