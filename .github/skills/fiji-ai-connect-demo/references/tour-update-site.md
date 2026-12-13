@@ -4,16 +4,17 @@ Show how users opt into Fiji AI Connect through Fiji's Updater without modifying
 
 ## Online procedure
 
-1. Launch **Help > Update...** via command search because `ij.ImageJ` uses an AWT `MenuBar` that `fiji_ui_menu_read` does not inspect.
+1. If `"Fiji Chat..."` is currently open as a modal dialog, dismiss it first with `fiji_ui_dialog_respond("Fiji Chat...", "Cancel")` so `fiji_command_run` is not blocked.
+2. Launch **Help > Update...** via command search because `ij.ImageJ` uses an AWT `MenuBar` that `fiji_ui_menu_read` does not inspect.
    - Call `fiji_command_search(query: "Update")` and `fiji_command_run` for **Help > Update...**.
-2. If `fiji_command_run` returns `status: "blocked_by_dialog"` (for example, a `"Warning"` about locally modified files or an up-to-date notice), read the dialog, click **OK** with `fiji_ui_dialog_respond`, and poll `fiji_command_run_status` until `status` is `"success"`.
-3. Open **Manage Update Sites**.
+3. If `fiji_command_run` returns `status: "blocked_by_dialog"` (for example, a `"Warning"` about locally modified files or an up-to-date notice), read the dialog, click **OK** with `fiji_ui_dialog_respond`, and poll `fiji_command_run_status` until `status` is `"success"`.
+4. Open **Manage Update Sites**.
    - Call `fiji_ui_controls_read(window_title: "ImageJ Updater")` and click **Manage Update Sites** with `fiji_ui_control_interact`.
-4. Filter before reading because `AWTDialogUtils` caps table reads at 100 rows. Never toggle column 0 checkboxes.
+5. Filter before reading because `AWTDialogUtils` caps table reads at 100 rows. Never toggle column 0 checkboxes.
    - Call `fiji_ui_controls_read(window_title: "Manage Update Sites")`.
    - Set **Search** to `"Fiji AI Connect"` via `fiji_ui_control_interact(action: "set_text")`.
    - Read the filtered row (`Fiji AI Connect (Preview)` at `https://sites.imagej.net/Fiji-chat/`). If absent, search `"Fiji-chat"` for the legacy site name.
-5. Pause 1 to 2 seconds while noting that one update site installs both Fiji Chat and Fiji MCP, then close both windows.
+6. Pause 1 to 2 seconds while noting that one update site installs both Fiji Chat and Fiji MCP, then close both windows.
    - Call `fiji_ui_dialog_close(dialog_title: "Manage Update Sites")`.
    - Call `fiji_ui_window_close(window_title: "ImageJ Updater")`.
 

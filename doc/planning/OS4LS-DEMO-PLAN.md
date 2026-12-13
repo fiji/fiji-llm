@@ -40,7 +40,9 @@ Additional verified baseline facts:
 - **macOS permissions.** `fiji_ui_screenshot` (`window_paint`) runs offscreen with no macOS Screen Recording prompt. Avoid `fiji_ui_screen_capture`.
 - **Verified UI quirks encoded in the skill.**
   - Launch menu commands with `fiji_command_search` and `fiji_command_run` because `ij.ImageJ` uses an AWT `MenuBar`.
-  - Filter **Search** in `Manage Update Sites` before reading (`AWTDialogUtils` caps table reads at 100 rows); clean up the legacy `Fiji-chat` site entry on `/Applications/FijiLLM` during pre-flight so `Fiji AI Connect (Preview)` appears checked.
+  - Filter **Search** in `Manage Update Sites` before reading (`AWTDialogUtils` caps table reads at 100 rows); re-provisioning `/Applications/FijiLLM` with `--update-site-name "Fiji AI Connect (Preview)"` eliminated the duplicate legacy `Fiji-chat` entry.
+  - Dismiss `"Fiji Chat..."` (`Cancel`) before running Stop `1` or Stop `2`, because `"Fiji Chat..."` is application-modal and blocks `fiji_command_run`.
+  - Keep Stop `4b` focused on running `Analyze Particles` without prompting `Gemma4 S (12B)` to read the `Results` table directly; unpaginated `fiji_results_read` JSON (64 rows x 19 columns, ~25 KB) stalls local 12B prefill past 111 s, whereas the teacher verifies `row_count: 64` via `fiji_results_read` in 4 ms.
   - Pre-unlock `.fiji-llm/api-keys.kdbx` in pre-flight if demonstrating `Manage_Keys`, because `AWTDialogUtils` blocks `set_text` on `JPasswordField`.
   - Click **View tools...** inside `Manage Fiji MCP Server...` with async `fiji_ui_control_interact` (not `fiji_ui_dialog_respond`) because `"Fiji MCP Tools"` is a nested modal dialog, and close it with `fiji_ui_dialog_close`.
   - Target the fresh selector with its ellipsis (`"Fiji Chat..."`), re-verify `S (12B)` after contrasting cloud providers (switching back to `Gemma4 (Ollama)` resets `Chat Model` to `XS (4B)`), and target `InteractiveGuide` popups via `window_title: ""` and `window_class_name: "javax.swing.JDialog"`.
@@ -52,6 +54,7 @@ Additional verified baseline facts:
 |---|---|
 | `.github/skills/fiji-ai-connect-demo/SKILL.md` | Operating rules, core user-facing framing, stage bounds, interactive menu, and 20-second wrap-up. |
 | `.github/skills/fiji-ai-connect-demo/PROMPT.md` | Compact copy-paste prompt for MCP clients that do not discover `.github/skills/`. |
+| `.github/skills/fiji-ai-connect-demo/PREFLIGHT.md` | Pre-session checklist for battery, `OLLAMA_KEEP_ALIVE`, Gemma4 warmup, clean Fiji setup, vault unlock, layout, and offline switch. |
 | `.github/skills/fiji-ai-connect-demo/references/tour-update-site.md` | Stop `1`: update site tour, offline fallback, and Pass / Fail checks. |
 | `.github/skills/fiji-ai-connect-demo/references/tour-menus.md` | Stop `2`: API Key Vault (`2a`), MCP Server Management (`2b`), and Pass / Fail checks. |
 | `.github/skills/fiji-ai-connect-demo/references/tour-chat-setup.md` | Stop `3`: `"Fiji Chat..."` cloud vs. local selector and Pass / Fail checks. |
@@ -69,6 +72,7 @@ Additional verified baseline facts:
 | Async nested modal dialogs | Make `fiji_ui_dialog_respond` non-blocking when a button opens another modal dialog (such as **View tools...**). | Phase 5 |
 | Interrupt draining in-flight tools | Stop queued background tool calls cleanly after clicking **Interrupt the assistant**. | Phase 5 |
 | `JTree`, `JTable`, `JPopupMenu`, links, AWT `MenuBar` | Expand/collapse `JTree` + `SwingMCPToolViewer` Close button, `JTable` pagination, `JPopupMenu` inspection, `EdtTextPane` link activation, read-only AWT `MenuBar` listing, and MCP Prompt discovery. | Phase 5 |
+| `fiji_results_read` pagination and summary | Add optional row limits and a summary-only mode to `fiji_results_read` so local 12B models do not ingest ~25 KB of unpaginated JSON on 64-row tables. | Phase 5 |
 | Password fields and update-site toggling | `AWTDialogUtils` redacts and blocks `JPasswordField`; `SitesDialog` boolean cells stay non-mutable. | Keep as-is (intentional safety boundary) |
 
 ## Phases and verification status
@@ -88,23 +92,29 @@ Additional verified baseline facts:
 
 - Landed `92440f0`, `086094d`, and `9a1e649` on `main` (`mvn clean verify`: 163 unit tests, 19 ITs) and verified live on `/Applications/FijiLLM`.
 - Fixed the bouncing `"Getting your assistant ready..."` preparation bubble by reusing `ThinkingIndicator` (`ChatMessagePanel.startWorking(String)`) and removing `preparationTimer` / `updateThinking()`.
-- [ ] Deploy updated `fiji-llm` JAR to `/Applications/FijiLLM` and confirm the preparation bubble stays steady live on macOS.
+- [x] Deployed updated `fiji-llm-0.2.0-SNAPSHOT.jar` (`c84f01f`) to freshly provisioned `/Applications/FijiLLM` and confirmed `ThinkingIndicator` stays steady (`height: 20 px`, rotating `StarIcon`) live on macOS.
 
-### Phase 3. MCP-level and OS presenter tooling (Optional)
+### Phase 3. macOS deployment, rehearsals, and pre-flight (In progress, human Wi-Fi-off dry run pending)
+
+- [x] Added `.github/skills/fiji-ai-connect-demo/PREFLIGHT.md` (battery, `caffeinate -di`, `OLLAMA_KEEP_ALIVE`, Gemma4 warmup, vault unlock, Antigravity font zoom, split-screen layout, clean Fiji provisioning, offline switch) and linked it in `SKILL.md` and `README.md`.
+- [x] Removed old `/Applications/FijiLLM`, re-provisioned a clean `Fiji-latest` with `Fiji AI Connect (Preview)` via `fiji-mcp setup`, deployed `fiji-llm-0.2.0-SNAPSHOT.jar` (582,817 bytes alongside Jackson 2 and Jackson 3), and verified live through `fiji-mcp` (54 tools ready, single active `Fiji AI Connect (Preview)` update site, clean startup log, steady `ThinkingIndicator`).
+- [x] Ran 3 consecutive timed express loops on `Battery Power` plus 1 cold-start loop and 1 ad-hoc branch through Stops `1`, `2a`, and `2b`:
+  - Cold baseline loop: 3 min 55 s (`235 s` including reset; Stop `4b`: 48 s, 9 tools; Stop `4c`: 21 s, 3 tools).
+  - Warm Loop 1: 3 min 37 s (`217 s` including reset; Stop `4b`: 32 s, 8 tools; Stop `4c`: 23 s, 3 tools; 64 Results rows, valid `.ijm`).
+  - Warm Loop 2: Stop `4b`: 32 s (8 tools), Stop `4c`: 23 s (3 tools), 64 Results rows, valid `.ijm`, clean reset (about 3 min 50 s active; 5 min 35 s wall clock due to ~105 s timer-wait delay).
+  - Warm Loop 3: 3 min 34 s (`214 s` including reset; Stop `4b`: 31 s, 8 tools; Stop `4c`: 22 s, 4 tools; 64 Results rows, valid `.ijm`).
+  - Ad-hoc branch: Stop `1` (`Manage Update Sites` filtered to 1 active `Fiji AI Connect (Preview)` row), Stop `2a` (`Unlock API Key Vault` opened and canceled), Stop `2b` (`Manage Fiji MCP Server...` + async `Fiji MCP Tools` opened and closed cleanly).
+- [ ] Run 1 human Wi-Fi-off recovery dry run of `references/human-fallback.md` on the MacBook Pro (target under 4 minutes).
+
+### Phase 4. MCP-level and OS presenter tooling (Next)
 
 Keep presenter and demo mechanics out of Fiji's Java layer (`fiji-llm`). Do not add Java `ToolScope.PRESENTER` or `PresenterToolPlugin`. Existing `fiji_ui_windows_read` and `fiji_ui_controls_read` already return exact screen `bounds` (`x`, `y`, `width`, `height`), and existing `fiji-mcp` tools already run `reset` in about 10 seconds.
 
-Available low-maintenance options if visual pointer feedback or pacing is wanted before December 16:
+Required presenter tooling options to select and wire up before December 16:
 
 - **Visual cursor highlight and click flash (zero custom code).** Run an existing open-source macOS menu-bar overlay such as `mac-mouse-highlighter` (MIT, halo/spotlight + click ripple) or `CursorFokus` (ring + click ripple) alongside the demo.
 - **Smooth cursor animation and window positioning (existing MCP / macOS tools).** Pair an existing macOS desktop MCP server (such as `ashwwwin/automation-mcp` with `mouseMovePath`, `CursorTouch/MacOS-MCP`, or a small Hammerspoon Lua bridge with `hs.canvas` overlays) to glide the cursor to `bounds` centers from `fiji_ui_controls_read`, while keeping real clicks on `fiji-mcp` so focus shifts never cause misclicks. Note that OS cursor control requires macOS Accessibility permission.
 - **Cross-client wait helper (MCP layer only, if needed).** Add a small bounded sleep tool in `fiji-mcp` (Node `setTimeout`) rather than in Java.
-
-### Phase 4. macOS deployment, rehearsals, and pre-flight (Next)
-
-- [ ] Add `.github/skills/fiji-ai-connect-demo/PREFLIGHT.md` (battery, `OLLAMA_KEEP_ALIVE`, Gemma4 warmup, vault unlock, Antigravity font zoom, split-screen layout, update-site cleanup on `/Applications/FijiLLM`, offline switch).
-- [ ] Deploy the latest `fiji-llm` JAR to `/Applications/FijiLLM` and verify live through `fiji-mcp`.
-- [ ] Run 3 consecutive timed express loops on battery (target under 4 minutes including reset), 1 ad-hoc branch into Stops `1` and `2`, and 1 Wi-Fi-off recovery to `references/human-fallback.md`.
 
 ### Phase 5. Post-OS4LS polish
 
