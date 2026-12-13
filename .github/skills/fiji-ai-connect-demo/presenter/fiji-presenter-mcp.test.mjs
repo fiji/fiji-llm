@@ -41,6 +41,9 @@ test("initialize and tools/list expose the four presenter tools", async () => {
     ],
   );
   assert.equal(listReply.result.tools.length, TOOLS.length);
+  for (const tool of listReply.result.tools) {
+    assert.match(tool.description, /^Use only during live demos or guided tours\./);
+  }
 });
 
 test("notifications return null and unknown methods return -32601", async () => {

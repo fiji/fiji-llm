@@ -161,7 +161,7 @@ When using a manual HTTP connection, start Fiji before connecting your client. A
 
 This repository includes an interactive tour that drives a live Fiji instance over `fiji-mcp` for lab demos, workshops, and onboarding. The 3 to 4 minute express loop covers the model selector, in-app chat tour, local `Gemma4 (Ollama)` Blobs analysis, and `.ijm` macro export.
 
-- **Skill-aware MCP clients (VS Code, Antigravity, Claude Code).** Invoke the [Fiji AI Connect demo skill](.github/skills/fiji-ai-connect-demo/SKILL.md).
+- **Skill-aware MCP clients.** Invoke the [Fiji AI Connect demo skill](.github/skills/fiji-ai-connect-demo/SKILL.md) explicitly by name or path.
 - **Other MCP clients (such as Claude Desktop with `.mcpb`).** Paste the [standalone demo kickoff prompt](.github/skills/fiji-ai-connect-demo/PROMPT.md).
 - **Pre-flight preparation.** Review the [demo pre-flight checklist](.github/skills/fiji-ai-connect-demo/PREFLIGHT.md) before live sessions.
 - **Offline presenter fallback (no Wi-Fi).** Follow the [offline manual demo script](.github/skills/fiji-ai-connect-demo/references/human-fallback.md).
@@ -184,10 +184,11 @@ Maintainer verification and review skills (not needed for general Fiji users):
 - [`.github/skills/verify-fiji-mcp/`](.github/skills/verify-fiji-mcp/)
 - [`.github/skills/provider-health-review/`](.github/skills/provider-health-review/)
 
-To use the user-facing customizations outside this repository in VS Code, symlink them to your user-level discovery paths, or copy them when symlinks are unavailable:
+Clients such as VS Code auto-load `.github/skills/` inside this repository. In other clients or outside this repository, ask your agent to check whether these skills are loaded and link them into your client's skills directory. For manual setup, symlink or copy the files to your client's discovery path:
 
-- `.github/agents/fiji-mcp.agent.md` to `<VS Code user profile>/prompts/fiji-mcp.agent.md`
-- `.github/skills/<skill-name>/` to `~/.copilot/skills/<skill-name>/`
+- **VS Code.** Link `.github/agents/fiji-mcp.agent.md` to `<VS Code user profile>/prompts/fiji-mcp.agent.md` and `.github/skills/<skill-name>/` to `~/.copilot/skills/<skill-name>/`.
+- **Antigravity.** Link `.github/skills/<skill-name>/` to `.agents/skills/<skill-name>/` or `~/.gemini/config/skills/<skill-name>/`.
+- **Claude Code.** Link `.github/skills/<skill-name>/` to `.claude/skills/<skill-name>/` or `~/.claude/skills/<skill-name>/`.
 
 ## User Guide
 
