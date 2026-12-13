@@ -51,10 +51,12 @@ local function findFijiApp(pid)
     end
   end
 
-  for _, app in ipairs(candidates) do
-    for _, win in ipairs(app:allWindows()) do
-      local title = win:title() or ""
-      if title == "(Fiji Is Just) ImageJ" or title == "Fiji Chat" or title == "Fiji Chat..." then
+  -- Query WindowServer once instead of calling app:allWindows() on every daemon.
+  for _, win in ipairs(hs.window.orderedWindows()) do
+    local title = win:title() or ""
+    if title == "(Fiji Is Just) ImageJ" or title == "Fiji Chat" or title == "Fiji Chat..." then
+      local app = win:application()
+      if app then
         return app
       end
     end
