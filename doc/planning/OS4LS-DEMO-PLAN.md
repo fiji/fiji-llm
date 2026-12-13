@@ -106,15 +106,29 @@ Additional verified baseline facts:
   - Ad-hoc branch: Stop `1` (`Manage Update Sites` filtered to 1 active `Fiji AI Connect (Preview)` row), Stop `2a` (`Unlock API Key Vault` opened and canceled), Stop `2b` (`Manage Fiji MCP Server...` + async `Fiji MCP Tools` opened and closed cleanly).
 - [ ] Run 1 human Wi-Fi-off recovery dry run of `references/human-fallback.md` on the MacBook Pro (target under 4 minutes).
 
-### Phase 4. MCP-level and OS presenter tooling (Next)
+### Phase 4. MCP-level and OS presenter tooling (In progress)
 
 Keep presenter and demo mechanics out of Fiji's Java layer (`fiji-llm`). Do not add Java `ToolScope.PRESENTER` or `PresenterToolPlugin`. Existing `fiji_ui_windows_read` and `fiji_ui_controls_read` already return exact screen `bounds` (`x`, `y`, `width`, `height`), and existing `fiji-mcp` tools already run `reset` in about 10 seconds.
 
-Required presenter tooling options to select and wire up before December 16:
+Live Phase 3 rehearsals exposed three audience-facing gaps that Phase 4 must solve before December 16:
 
-- **Visual cursor highlight and click flash (zero custom code).** Run an existing open-source macOS menu-bar overlay such as `mac-mouse-highlighter` (MIT, halo/spotlight + click ripple) or `CursorFokus` (ring + click ripple) alongside the demo.
-- **Smooth cursor animation and window positioning (existing MCP / macOS tools).** Pair an existing macOS desktop MCP server (such as `ashwwwin/automation-mcp` with `mouseMovePath`, `CursorTouch/MacOS-MCP`, or a small Hammerspoon Lua bridge with `hs.canvas` overlays) to glide the cursor to `bounds` centers from `fiji_ui_controls_read`, while keeping real clicks on `fiji-mcp` so focus shifts never cause misclicks. Note that OS cursor control requires macOS Accessibility permission.
-- **Cross-client wait helper (MCP layer only, if needed).** Add a small bounded sleep tool in `fiji-mcp` (Node `setTimeout`) rather than in Java.
+1. **Teacher narrative visibility.** Tool-calling chat clients collapse multi-call turns and delay prose until clicks finish, and standing visitors watching Fiji on the left do not read dense chat text on the right.
+2. **Fiji visibility, foreground focus, and stage overlap.** `AWTDialogUtils` does not raise Fiji above other macOS apps, and default Fiji windows spilled behind the right 35% chat pane (`x = 1123`): `(Fiji Is Just) ImageJ` reached `x = 1246`, `Fiji Chat` reached `x = 1313`, `Results` reached `x = 1361`, `*BlobsAnalysis.ijm` reached `x = 1220`, and tour callouts opened at `x = 1137..1433` completely behind the chat pane.
+3. **Pacing and interactive checkpoints.** `fiji-mcp` has no bounded wait helper for 1 to 2 second beats between clicks, and `express` in `SKILL.md` needs explicit stop-boundary checkpoints (`express` with questions and clickable choices where supported, plus `express-auto` for hands-free loops).
+
+Phase 4 goals and architecture:
+
+- **Skill protocol updates (client-portable, works with `fiji-mcp` alone).**
+  - [ ] Enforce a "Narrate, then act" beat rule in `SKILL.md`, `PROMPT.md`, and `references/tour-*.md` (1 to 2 plain-language sentences before every visible UI action or `Gemma4` run).
+  - [ ] Split `express` into explicit checkpoints between stops with a visitor question prompt and single-click steering (`ask_question` when the client supports it, single-token text fallback otherwise), and add `express-auto` for paced hands-free runs.
+  - [ ] Reference optional presenter tools gracefully so the skill degrades cleanly when only `fiji-mcp` is connected.
+- **Thin macOS presenter sidecar (OS / MCP layer only, zero Java changes).** Consolidate OS presenter mechanics behind one thin local layer (for example Hammerspoon with `hs.canvas`, `hs.window`, and `hs.mouse` exposed through a small MCP sidecar, or an existing macOS desktop MCP paired with `mac-mouse-highlighter` / `CursorFokus`):
+  - [ ] `present_stage_fiji`: raise Fiji to the foreground and tile Fiji windows inside the left `1123 px` stage (keeping `Fiji Chat`, tour callouts, `blobs.gif`, `Results`, and `Script Editor` non-overlapping and never behind the right 35% chat pane), plus a quick re-tile hotkey.
+  - [ ] `present_point_to`: smoothly glide the macOS cursor to the `bounds` center from `fiji_ui_controls_read` with a visual ring highlight and click flash while keeping real clicks on `fiji-mcp` so focus shifts never cause misclicks (requires macOS Accessibility permission).
+  - [ ] `present_caption`: render or clear a large-font 1-line status banner on the Fiji stage so visitors follow each beat and `Gemma4` wait directly on the Fiji side of the screen.
+  - [ ] `present_wait`: bounded pause (`500` to `5000 ms`) so any MCP client paces visible beats without shell `sleep` or Java changes.
+- **Booth takeaway prop (optional, zero code).**
+  - [ ] Prepare a small table QR code or bottom-corner link pointing to `https://github.com/fiji/fiji-llm` and `https://sites.imagej.net/Fiji-chat/` for the 20-second wrap-up.
 
 ### Phase 5. Post-OS4LS polish
 
