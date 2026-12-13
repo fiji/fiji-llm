@@ -1,6 +1,6 @@
 ---
 name: deploy-fiji-local
-description: 'Build local fiji-llm Java changes and safely deploy them into a local Fiji installation. Stops Fiji first, removes stale fiji-llm JARs across jars/ and plugins/, copies only the main artifact (or runs the full dependency install with Jackson 2/3 unification), restarts Fiji, and verifies the deployed build.'
+description: 'Build local fiji-llm Java changes and safely deploy them into a local Fiji installation. Stops Fiji first, removes stale fiji-llm JARs in jars/, copies only the main artifact (or runs the full dependency install with Jackson 2/3 unification), restarts Fiji, and verifies the deployed build.'
 argument-hint: 'Optional target Fiji directory path and mode (fast or full, for example /tmp/fiji-dev/Fiji full)'
 user-invocable: true
 disable-model-invocation: true
@@ -42,11 +42,11 @@ Check whether `pom.xml` dependencies changed relative to what `<fiji-dir>` alrea
      mvn package -DskipTests
      ```
   2. Resolve the exact artifact version (for example `0.2.0-SNAPSHOT` from `<version>` in `pom.xml`, or `mvn -q -DforceStdout help:evaluate -Dexpression=project.version`) so the source artifact is `target/fiji-llm-<version>.jar`. Never glob `target/fiji-llm-*.jar`, because `mvn package` also produces `*-sources.jar` and `*-tests.jar`.
-  3. Remove every existing `fiji-llm*.jar` from both `<fiji-dir>/jars/` and `<fiji-dir>/plugins/` so older versions do not remain on the classpath alongside the new JAR (avoid multi-glob `rm -f` in `zsh`, which aborts when `plugins/` has no match; delete per matching file, for example `find "<fiji-dir>/jars" "<fiji-dir>/plugins" -maxdepth 1 -name 'fiji-llm*.jar' -delete`).
+  3. Remove every existing `fiji-llm*.jar` from `<fiji-dir>/jars/` so older versions do not remain on the classpath alongside the new JAR.
   4. Copy `target/fiji-llm-<version>.jar` into `<fiji-dir>/jars/`.
 
 - **Full dependency install (`pom.xml` dependencies changed, or `<fiji-dir>` does not yet have `fiji-llm`'s dependencies):**
-  1. Remove every existing `fiji-llm*.jar` from both `<fiji-dir>/jars/` and `<fiji-dir>/plugins/`.
+  1. Remove every existing `fiji-llm*.jar` from `<fiji-dir>/jars/`.
   2. Run Maven install online (do not pass `-o`, because `scijava:populate-app` requires online mode and skips when offline) against the outer `<fiji-dir>` root:
      ```bash
      mvn install -DskipTests -Dscijava.app.directory="<fiji-dir>"
@@ -55,7 +55,7 @@ Check whether `pom.xml` dependencies changed relative to what `<fiji-dir>` alrea
 
 ## 4. Verify disk state and restart Fiji
 
-1. Verify `<fiji-dir>/jars/` and `<fiji-dir>/plugins/` together contain **exactly one** `fiji-llm*.jar`, matching `fiji-llm-<version>.jar` (no `-sources.jar`, no `-tests.jar`, no prior version), and confirm its file size matches `target/fiji-llm-<version>.jar`.
+1. Verify `<fiji-dir>/jars/` contains **exactly one** `fiji-llm*.jar`, matching `fiji-llm-<version>.jar` (no `-sources.jar`, no `-tests.jar`, no prior version), and confirm its file size matches `target/fiji-llm-<version>.jar`.
 2. If using the full dependency install, also confirm both Jackson 2 (`jackson-databind-*.jar`) and Jackson 3 (`jackson3-databind-*.jar`) exist in `<fiji-dir>/jars/`.
 3. Restart Fiji and prove the deployed build starts cleanly:
    - **Managed by `fiji-mcp`:** Call `fiji_app_restart` (which launches Fiji fresh and invalidates `fiji-mcp`'s `tools-cache.json` via the updated `fiji-llm-*.jar` fingerprint). Confirm readiness with `fiji_app_status` and `fiji_system_read`.
