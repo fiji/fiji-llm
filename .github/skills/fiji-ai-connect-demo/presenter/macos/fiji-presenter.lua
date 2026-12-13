@@ -20,11 +20,19 @@ local function primaryFrame()
   return screen:frame()
 end
 
-local function computeStageWidth(sf, requestedWidth)
+local function resolveStageWidth(sf, requestedWidth, clientWin, arrangeClient)
   if type(requestedWidth) == "number" and requestedWidth >= 400 then
-    return math.min(math.floor(requestedWidth), math.floor(sf.w))
+    return math.min(math.floor(requestedWidth), math.floor(sf.w)), "explicit"
   end
-  return math.floor(sf.w * 0.65)
+  if not arrangeClient and clientWin then
+    local cf = clientWin:frame()
+    local minRightColumnX = sf.x + math.floor(sf.w * 0.45)
+    local maxRightColumnX = sf.x + sf.w - 220
+    if cf.x >= minRightColumnX and cf.x <= maxRightColumnX then
+      return math.floor(cf.x - sf.x), "client_left_edge"
+    end
+  end
+  return math.floor(sf.w * 0.65), "default_65_percent"
 end
 
 local function findFijiApp(pid)
@@ -55,15 +63,93 @@ local function findFijiApp(pid)
   return nil
 end
 
-local function findTeacherClientApp()
-  local names = { "Antigravity IDE", "Antigravity", "Claude", "Code" }
-  for _, name in ipairs(names) do
-    local app = hs.application.find(name, true)
-    if app and app:mainWindow() then
-      return app
+local function findTeacherClientWindow(fijiPid)
+  for _, win in ipairs(hs.window.orderedWindows()) do
+    if win:isVisible() and win:isStandard() then
+      local app = win:application()
+      if app and app:pid() ~= fijiPid and app:name() ~= "Hammerspoon" then
+        return win, app
+      end
     end
   end
-  return nil
+  return nil, nil
+end
+
+local function framesIntersect(a, b)
+  return a.x < (b.x + b.w)
+    and (a.x + a.w) > b.x
+    and a.y < (b.y + b.h)
+    and (a.y + a.h) > b.y
+end
+
+local function isFrameInsideStage(cur, sf, stageW)
+  return cur.x >= sf.x
+    and (cur.x + cur.w) <= (sf.x + stageW)
+    and cur.y >= sf.y
+    and (cur.y + cur.h) <= (sf.y + sf.h)
+end
+
+local function computeStageOcclusions(fijiPid)
+  local ordered = hs.window.orderedWindows()
+  local fijiEntries = {}
+  for z, win in ipairs(ordered) do
+    local app = win:application()
+    if app and app:pid() == fijiPid and win:isVisible() then
+      local wf = win:frame()
+      table.insert(fijiEntries, {
+        z = z,
+        frame = {
+          x = math.floor(wf.x),
+          y = math.floor(wf.y),
+          w = math.floor(wf.w),
+          h = math.floor(wf.h),
+        },
+      })
+    end
+  end
+  if #fijiEntries == 0 then
+    return {}
+  end
+
+  local occluded = {}
+  for z, win in ipairs(ordered) do
+    local app = win:application()
+    if app and app:pid() ~= fijiPid and app:name() ~= "Hammerspoon" and win:isVisible() then
+      local wf = win:frame()
+      local rect = {
+        x = math.floor(wf.x),
+        y = math.floor(wf.y),
+        w = math.floor(wf.w),
+        h = math.floor(wf.h),
+      }
+      for _, fijiEntry in ipairs(fijiEntries) do
+        if fijiEntry.z > z and framesIntersect(rect, fijiEntry.frame) then
+          table.insert(occluded, {
+            app = app:name() or "",
+            title = win:title() or "",
+            z = z,
+            frame = rect,
+          })
+          break
+        end
+      end
+    end
+  end
+  return occluded
+end
+
+-- WindowServer commits application activation asynchronously, so sample briefly
+-- until Fiji rises or the 250 ms budget expires.
+local function waitForStageOcclusionsToSettle(fijiPid)
+  local occluded = computeStageOcclusions(fijiPid)
+  for _ = 1, 10 do
+    if #occluded == 0 then
+      return occluded
+    end
+    hs.timer.usleep(25000)
+    occluded = computeStageOcclusions(fijiPid)
+  end
+  return occluded
 end
 
 local function clampFrameToStage(frame, sf, stageW)
@@ -274,18 +360,20 @@ function M.stageFiji(opts)
   end
 
   local sf = primaryFrame()
-  local stageW = computeStageWidth(sf, opts.stageWidth)
   local fijiApp = findFijiApp(opts.pid)
   if not fijiApp then
+    local defaultW = math.floor(sf.w * 0.65)
     return {
       ok = false,
       error = "No running Fiji application found.",
-      stage = { x = sf.x, y = sf.y, w = stageW, h = sf.h },
+      stage = { x = sf.x, y = sf.y, w = defaultW, h = sf.h, source = "default_65_percent" },
     }
   end
 
-  fijiApp:unhide()
-  fijiApp:activate(true)
+  local fijiPid = fijiApp:pid()
+  local clientWin, clientApp = findTeacherClientWindow(fijiPid)
+  local arrangeClient = opts.arrangeClient == true
+  local stageW, stageSource = resolveStageWidth(sf, opts.stageWidth, clientWin, arrangeClient)
 
   local staged = {}
   local raisedTitle = nil
@@ -301,9 +389,16 @@ function M.stageFiji(opts)
         win:setFrame(target, 0)
         cur = win:frame()
       end
+      local frameObj = {
+        x = math.floor(cur.x),
+        y = math.floor(cur.y),
+        w = math.floor(cur.w),
+        h = math.floor(cur.h),
+      }
       table.insert(staged, {
         title = title,
-        frame = { x = math.floor(cur.x), y = math.floor(cur.y), w = math.floor(cur.w), h = math.floor(cur.h) },
+        frame = frameObj,
+        inside_stage = isFrameInsideStage(frameObj, sf, stageW),
       })
       if raiseNeedle and title:lower():find(raiseNeedle, 1, true) then
         winToRaise = win
@@ -313,21 +408,15 @@ function M.stageFiji(opts)
   end
 
   local clientArranged = nil
-  if opts.arrangeClient == true then
-    local clientApp = findTeacherClientApp()
-    if clientApp then
-      local cwin = clientApp:mainWindow()
-      if cwin then
-        local cframe = {
-          x = math.floor(sf.x + stageW),
-          y = math.floor(sf.y),
-          w = math.floor(sf.w - stageW),
-          h = math.floor(sf.h),
-        }
-        cwin:setFrame(cframe, 0)
-        clientArranged = { app = clientApp:name(), frame = cframe }
-      end
-    end
+  if arrangeClient and clientWin and clientApp then
+    local cframe = {
+      x = math.floor(sf.x + stageW),
+      y = math.floor(sf.y),
+      w = math.floor(sf.w - stageW),
+      h = math.floor(sf.h),
+    }
+    clientWin:setFrame(cframe, 0)
+    clientArranged = { app = clientApp:name(), frame = cframe }
   end
 
   fijiApp:unhide()
@@ -338,11 +427,33 @@ function M.stageFiji(opts)
     winToRaise:focus()
   end
 
+  local clientInfo = nil
+  if clientWin and clientApp then
+    local cf = clientWin:frame()
+    local cRect = {
+      x = math.floor(cf.x),
+      y = math.floor(cf.y),
+      w = math.floor(cf.w),
+      h = math.floor(cf.h),
+    }
+    local stageRect = { x = sf.x, y = sf.y, w = stageW, h = sf.h }
+    clientInfo = {
+      app = clientApp:name() or "",
+      title = clientWin:title() or "",
+      frame = cRect,
+      overlaps_stage = framesIntersect(cRect, stageRect),
+    }
+  end
+
+  local occludedBy = waitForStageOcclusionsToSettle(fijiPid)
+
   return {
     ok = true,
-    fiji_pid = fijiApp:pid(),
-    stage = { x = sf.x, y = sf.y, w = stageW, h = sf.h },
+    fiji_pid = fijiPid,
+    stage = { x = sf.x, y = sf.y, w = stageW, h = sf.h, source = stageSource },
+    client = clientInfo,
     windows = staged,
+    occluded_by = occludedBy,
     raised = raisedTitle,
     client_arranged = clientArranged,
   }
@@ -452,7 +563,9 @@ function M.setCaption(opts)
 
   local step = type(opts.step) == "string" and opts.step:gsub("^%s+", ""):gsub("%s+$", "") or ""
   local sf = primaryFrame()
-  local stageW = computeStageWidth(sf, opts.stageWidth)
+  local fijiApp = findFijiApp(nil)
+  local clientWin = findTeacherClientWindow(fijiApp and fijiApp:pid() or -1)
+  local stageW = resolveStageWidth(sf, opts.stageWidth, clientWin, false)
   local frame = {
     x = math.floor(sf.x + 16),
     y = math.floor(sf.y + sf.h - 56),
@@ -531,7 +644,7 @@ function M.bindHotkey()
     M._hotkey:delete()
   end
   M._hotkey = hs.hotkey.bind({ "cmd", "ctrl", "alt" }, "f", function()
-    local res = M.stageFiji({ arrangeClient = true })
+    local res = M.stageFiji({})
     if res.ok then
       hs.alert.show("Fiji demo stage aligned", 1.2)
     else

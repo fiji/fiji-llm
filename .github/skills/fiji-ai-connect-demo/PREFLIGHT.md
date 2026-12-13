@@ -72,7 +72,7 @@ The presenter package separates the cross-platform MCP server from OS-specific o
 
 ### Cross-platform MCP registration
 
-Register `fiji-presenter` in your MCP client config (for example `~/.gemini/config/mcp_config.json` in Antigravity, using the full path to `node` so GUI clients find it):
+Register `fiji-presenter` in your MCP client configuration file (using the full path to `node` so GUI clients find it):
 
 ```json
 {
@@ -98,16 +98,17 @@ Register `fiji-presenter` in your MCP client config (for example `~/.gemini/conf
    dofile("/absolute/path/to/fiji-llm/.github/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua")
    ```
    Reload Hammerspoon config from its menu-bar icon.
-4. Press **Cmd+Ctrl+Option+F** at any time during the booth session to snap Fiji windows back into the left 65% stage and the chat client into the right 35%.
+4. Press **Cmd+Ctrl+Option+F** at any time during the booth session to raise and re-tile Fiji windows inside the left stage without resizing your chat client.
 
 ## 6. Arrange split-screen layout and font zoom (cross-platform)
 
-Reserve the left 65% of the display for Fiji windows and the right 35% for the teacher chat client. On a 16-inch MacBook Pro (`1728 x 1007` usable area inside top menu bar `33 px` and bottom Dock `77 px`):
+Reserve the left 65% of the display for Fiji windows and keep the teacher chat pane visible on the right 35%. On a 16-inch MacBook Pro (`1728 x 1007` usable area inside top menu bar `33 px` and bottom Dock `77 px`):
 
-1. Position the Fiji toolbar, `"Fiji Chat..."` selector, and future image and Script Editor windows in the left 65% (`x=0, y=33, w=1123, h=1007`), or press **Cmd+Ctrl+Option+F** on macOS when Hammerspoon is running.
-2. Position Antigravity (or your MCP teacher client) in the right 35% (`x=1123, y=33, w=605, h=1007`).
-3. Zoom the chat client font (`Cmd+=` on macOS, `Ctrl+=` on Windows and Linux, typically 2 to 3 steps) so visitors standing 1 meter back can read prompts, checkpoint choices, and verification summaries.
-4. Keep visual verification on `fiji_ui_screenshot` (`window_paint`), which runs offscreen without triggering OS screen-recording prompts.
+1. Choose one of two chat-client layouts:
+   - **Right-column chat window (zero overlap).** Collapse sidebars and editors so only the chat pane occupies the right 35% (`x=1123, y=33, w=605, h=1007`). Clicking in chat never covers Fiji, and `present_stage_fiji` automatically fits Fiji into the exact space to the left of your chat window.
+   - **Wide background client.** Keep your IDE or chat client wide in the background with its chat panel docked on the right 35%. `present_stage_fiji` leaves its window size untouched and re-raises Fiji into the left 65% (`x=0, y=33, w=1123, h=1007`) at the start of each beat after you click a checkpoint.
+2. Zoom the chat client font (`Cmd+=` on macOS, `Ctrl+=` on Windows and Linux, typically 2 to 3 steps) so visitors standing 1 meter back can read prompts, checkpoint choices, and verification summaries.
+3. Keep visual verification on `fiji_ui_screenshot` (`window_paint`) and `present_stage_fiji` z-order checks, both of which avoid OS screen-recording prompts.
 
 ## 7. Stage the starting state (cross-platform)
 

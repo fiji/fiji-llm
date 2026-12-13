@@ -101,6 +101,36 @@ test("encodeDispatchLua safely base64-encodes special characters in captions", (
   });
 });
 
+test("present_stage_fiji leaves arrangeClient unset by default and returns space assessment", async () => {
+  let dispatched = null;
+  const result = await executeTool(
+    "present_stage_fiji",
+    { pid: 1234, raise_window: "Fiji Chat" },
+    {
+      platform: "darwin",
+      runHammerspoon: async (lua) => {
+        const match = lua.match(/dispatch\("([A-Za-z0-9+/=]+)"\)/);
+        dispatched = JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
+        return {
+          ok: true,
+          fiji_pid: 1234,
+          stage: { x: 0, y: 33, w: 1123, h: 1009, source: "default_65_percent" },
+          client: { app: "ChatClient", overlaps_stage: true },
+          windows: [{ title: "Fiji Chat", inside_stage: true }],
+          occluded_by: [],
+        };
+      },
+    },
+  );
+  assert.equal(result.isError, undefined);
+  assert.equal(dispatched.method, "stage_fiji");
+  assert.equal(dispatched.params.arrangeClient, undefined);
+  assert.equal(dispatched.params.raiseWindow, "Fiji Chat");
+  const body = JSON.parse(result.content[0].text);
+  assert.deepEqual(body.occluded_by, []);
+  assert.equal(body.client.overlaps_stage, true);
+});
+
 test("present_point_to waits for cursor glide arrival before returning", async () => {
   const waited = [];
   const calls = [];
