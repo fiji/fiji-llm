@@ -481,9 +481,24 @@ export function startStdioServer(input = process.stdin, output = process.stdout,
         return;
       }
 
-      const reply = await handleJsonRpcMessage(parsed, deps);
-      if (reply !== null) {
-        output.write(JSON.stringify(reply) + "\n");
+      try {
+        const reply = await handleJsonRpcMessage(parsed, deps);
+        if (reply !== null) {
+          output.write(JSON.stringify(reply) + "\n");
+        }
+      } catch (err) {
+        if (parsed && typeof parsed === "object" && Object.prototype.hasOwnProperty.call(parsed, "id")) {
+          output.write(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: parsed.id,
+              error: {
+                code: -32603,
+                message: err instanceof Error ? err.message : String(err),
+              },
+            }) + "\n",
+          );
+        }
       }
     });
   };

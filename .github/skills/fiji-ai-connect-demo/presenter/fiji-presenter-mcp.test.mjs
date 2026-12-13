@@ -241,3 +241,40 @@ test("stdio server processes newline-delimited JSON-RPC messages in order", asyn
     waited_ms: 250,
   });
 });
+
+test("stdio server recovers if a tool handler throws unexpectedly", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  let captured = "";
+  output.setEncoding("utf8");
+  output.on("data", (chunk) => {
+    captured += chunk;
+  });
+
+  const server = startStdioServer(input, output, {
+    platform: "darwin",
+    runHammerspoon: async () => {
+      throw new Error("unexpected boom");
+    },
+  });
+
+  input.write(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "present_stage_fiji", arguments: {} },
+    }) + "\n",
+  );
+  input.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" }) + "\n");
+  input.end();
+
+  await server.whenIdle();
+  const lines = captured.trim().split("\n").map((line) => JSON.parse(line));
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0].id, 1);
+  assert.equal(lines[0].error.code, -32603);
+  assert.match(lines[0].error.message, /unexpected boom/);
+  assert.equal(lines[1].id, 2);
+  assert.deepEqual(lines[1].result, {});
+});
