@@ -323,13 +323,12 @@
             "lifecycle": "shut-down"
           }
         }
-      },
-      "baseline_established": true
+      }
     },
     "api_key": {
       "url": "https://aistudio.google.com/api-keys",
       "status": 200,
-      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS-769419675:1797293112616828"
+      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS-465731939:1797299437358973"
     },
     "models_documentation_last_modified": "2026-12-15",
     "health": "healthy"
@@ -386,8 +385,7 @@
             "lifecycle": "active"
           }
         }
-      },
-      "baseline_established": true
+      }
     },
     "api_key": {
       "url": "https://platform.openai.com/api-keys",
@@ -455,7 +453,7 @@
     "models_documentation_last_modified": "2026-11-09",
     "health": "healthy"
   },
-  "checked_at": "2026-12-15T00:05:14.004555452Z",
+  "checked_at": "2026-12-15T01:50:38.786584825Z",
   "status": "healthy",
   "failures": []
 }
