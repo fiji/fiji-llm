@@ -141,7 +141,7 @@ npm run mcpb:pack
 - `npm run build` typechecks and produces the single-file ESM bundle `dist/fiji-mcp.mjs`.
 - `npm run mcpb:pack` stages `manifest.json`, `server/fiji-mcp.mjs`, `icon.png`, and `LICENSE`, validates the manifest against MCPB schema v0.4, and creates `fiji-mcp.mcpb`.
 
-See [../.github/skills/verify-fiji-mcp/SKILL.md](../.github/skills/verify-fiji-mcp/SKILL.md) for the live end-to-end verification skill and [../doc/TESTING.md](../doc/TESTING.md) for the repository testing tiers.
+See [../.agents/skills/verify-fiji-mcp/SKILL.md](../.agents/skills/verify-fiji-mcp/SKILL.md) for the live end-to-end verification skill and [../doc/TESTING.md](../doc/TESTING.md) for the repository testing tiers.
 
 ## Splitting into a separate repository
 

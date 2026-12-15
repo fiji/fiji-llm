@@ -1,7 +1,7 @@
 # Guidance Evaluation
 
 This is a human-facing evaluation companion to the live checks in
-[verify-fiji-app](../.github/skills/verify-fiji-app/SKILL.md). It evaluates whether an agent
+[verify-fiji-app](../.agents/skills/verify-fiji-app/SKILL.md). It evaluates whether an agent
 uses the shared Fiji guidance effectively while completing representative tasks.
 
 Do not provide this document to the agent under test. The prompts below are

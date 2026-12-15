@@ -66,8 +66,8 @@ Only needed if you plan to run Stop `2a` (`Manage API Keys...`) showing stored c
 
 The presenter package separates the cross-platform MCP server from OS-specific overlay backends:
 
-- **Cross-platform entrypoint:** `.github/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs` (runs on Node.js with zero dependencies; `present_wait` works on macOS, Windows, and Linux).
-- **macOS backend:** `.github/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua` (Hammerspoon backend for `present_stage_fiji`, `present_point_to`, and `present_caption`).
+- **Cross-platform entrypoint:** `.agents/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs` (runs on Node.js with zero dependencies; `present_wait` works on macOS, Windows, and Linux).
+- **macOS backend:** `.agents/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua` (Hammerspoon backend for `present_stage_fiji`, `present_point_to`, and `present_caption`).
 - **Windows and Linux status:** OS window-tiling and cursor-overlay backends are not implemented yet (`present_wait` and all `fiji-mcp` demo stops work cross-platform; OS overlay calls degrade cleanly with a platform notice).
 
 ### Cross-platform MCP registration
@@ -79,7 +79,7 @@ Register `fiji-presenter` in your MCP client configuration file (using the full 
   "mcpServers": {
     "fiji-presenter": {
       "command": "/path/to/node",
-      "args": ["/absolute/path/to/fiji-llm/.github/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs"]
+      "args": ["/absolute/path/to/fiji-llm/.agents/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs"]
     }
   }
 }
@@ -95,7 +95,7 @@ Register `fiji-presenter` in your MCP client configuration file (using the full 
 2. Open **System Settings > Privacy & Security > Accessibility** and enable **Hammerspoon**. If Hammerspoon still reports Accessibility disabled afterward, quit and reopen Hammerspoon so macOS refreshes the grant.
 3. Load the macOS Lua backend from `~/.hammerspoon/init.lua`:
    ```lua
-   dofile("/absolute/path/to/fiji-llm/.github/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua")
+   dofile("/absolute/path/to/fiji-llm/.agents/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua")
    ```
    Reload Hammerspoon config from its menu-bar icon.
 4. Press **Cmd+Ctrl+Option+F** at any time during the booth session to raise and re-tile Fiji windows inside the left stage without resizing your chat client.

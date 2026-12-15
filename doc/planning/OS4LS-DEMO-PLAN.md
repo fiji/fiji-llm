@@ -2,7 +2,7 @@
 
 ## Goal and event constraints
 
-Deliver a repeatable, LLM-guided live demonstration of Fiji AI Connect for the Open Source for Science Fund (OS4LS) Project Demonstration on Wednesday, December 16, 2026 (4:00 to 5:00 PM PT), packaged as a reusable user-facing teaching skill at `.github/skills/fiji-ai-connect-demo/`.
+Deliver a repeatable, LLM-guided live demonstration of Fiji AI Connect for the Open Source for Science Fund (OS4LS) Project Demonstration on Wednesday, December 16, 2026 (4:00 to 5:00 PM PT), packaged as a reusable user-facing teaching skill at `.agents/skills/fiji-ai-connect-demo/`.
 
 Constraints and locked-in setup:
 
@@ -55,16 +55,16 @@ Additional verified baseline facts:
 
 | File | Role |
 |---|---|
-| `.github/skills/fiji-ai-connect-demo/SKILL.md` | Operating rules, core user-facing framing, stage bounds, interactive menu, and 20-second wrap-up. |
-| `.github/skills/fiji-ai-connect-demo/PROMPT.md` | Compact copy-paste prompt for MCP clients that do not discover `.github/skills/`. |
-| `.github/skills/fiji-ai-connect-demo/PREFLIGHT.md` | Pre-session checklist (cross-platform steps separated from macOS-only Hammerspoon, `launchctl`, and `caffeinate` setup). |
-| `.github/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs` | Cross-platform zero-dependency Node MCP sidecar exposing `present_stage_fiji`, `present_point_to`, `present_caption`, and cross-platform `present_wait`. |
-| `.github/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua` | macOS Hammerspoon backend for foreground window staging, smooth cursor glide with ring flash, floating stage captions, and `Cmd+Ctrl+Option+F` re-tile hotkey. |
-| `.github/skills/fiji-ai-connect-demo/references/tour-update-site.md` | Stop `1`: update site tour, offline fallback, and Pass / Fail checks. |
-| `.github/skills/fiji-ai-connect-demo/references/tour-menus.md` | Stop `2`: API Key Vault (`2a`), MCP Server Management (`2b`), and Pass / Fail checks. |
-| `.github/skills/fiji-ai-connect-demo/references/tour-chat-setup.md` | Stop `3`: `"Fiji Chat..."` cloud vs. local selector and Pass / Fail checks. |
-| `.github/skills/fiji-ai-connect-demo/references/tour-gemma-workflow.md` | Stops `4a` (tour and inspect), `4b` (Blobs count), `4c` (`.ijm` macro), `reset`, and Pass / Fail checks. |
-| `.github/skills/fiji-ai-connect-demo/references/human-fallback.md` | Zero-Wi-Fi manual script matching the 3 to 4 minute express loop (`3`, `4a`, `4b`, `4c`, `reset`). |
+| `.agents/skills/fiji-ai-connect-demo/SKILL.md` | Operating rules, core user-facing framing, stage bounds, interactive menu, and 20-second wrap-up. |
+| `.agents/skills/fiji-ai-connect-demo/PROMPT.md` | Compact copy-paste prompt for MCP clients that do not discover `.agents/skills/`. |
+| `.agents/skills/fiji-ai-connect-demo/PREFLIGHT.md` | Pre-session checklist (cross-platform steps separated from macOS-only Hammerspoon, `launchctl`, and `caffeinate` setup). |
+| `.agents/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs` | Cross-platform zero-dependency Node MCP sidecar exposing `present_stage_fiji`, `present_point_to`, `present_caption`, and cross-platform `present_wait`. |
+| `.agents/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua` | macOS Hammerspoon backend for foreground window staging, smooth cursor glide with ring flash, floating stage captions, and `Cmd+Ctrl+Option+F` re-tile hotkey. |
+| `.agents/skills/fiji-ai-connect-demo/references/tour-update-site.md` | Stop `1`: update site tour, offline fallback, and Pass / Fail checks. |
+| `.agents/skills/fiji-ai-connect-demo/references/tour-menus.md` | Stop `2`: API Key Vault (`2a`), MCP Server Management (`2b`), and Pass / Fail checks. |
+| `.agents/skills/fiji-ai-connect-demo/references/tour-chat-setup.md` | Stop `3`: `"Fiji Chat..."` cloud vs. local selector and Pass / Fail checks. |
+| `.agents/skills/fiji-ai-connect-demo/references/tour-gemma-workflow.md` | Stops `4a` (tour and inspect), `4b` (Blobs count), `4c` (`.ijm` macro), `reset`, and Pass / Fail checks. |
+| `.agents/skills/fiji-ai-connect-demo/references/human-fallback.md` | Zero-Wi-Fi manual script matching the 3 to 4 minute express loop (`3`, `4a`, `4b`, `4c`, `reset`). |
 
 ## Codebase issues and safety boundaries
 
@@ -88,7 +88,7 @@ Additional verified baseline facts:
 
 ### Phase 1. MVP teacher skill and offline fallback (Done, Wi-Fi-off dry run pending)
 
-- Shipped `.github/skills/fiji-ai-connect-demo/` (`SKILL.md`, `PROMPT.md`, `references/tour-*.md`, `references/human-fallback.md`) and linked it in `README.md`.
+- Shipped `.agents/skills/fiji-ai-connect-demo/` (`SKILL.md`, `PROMPT.md`, `references/tour-*.md`, `references/human-fallback.md`) and linked it in `README.md`.
 - Verified live express loop (`3`, `4a`, `4b`, `4c`, `reset`) through `fiji-mcp` on `/Applications/FijiLLM` and `DocumentationSyncTest`.
 - Removed audience profiles, added observable Pass / Fail criteria to every stop, and trimmed duplicated prose.
 - [ ] Run one Wi-Fi-off dry run of `references/human-fallback.md` on the MacBook Pro (target under 4 minutes).
@@ -101,7 +101,7 @@ Additional verified baseline facts:
 
 ### Phase 3. macOS deployment, rehearsals, and pre-flight (In progress, human Wi-Fi-off dry run pending)
 
-- [x] Added `.github/skills/fiji-ai-connect-demo/PREFLIGHT.md` (battery, `caffeinate -di`, `OLLAMA_KEEP_ALIVE`, Gemma4 warmup, vault unlock, Antigravity font zoom, split-screen layout, clean Fiji provisioning, offline switch) and linked it in `SKILL.md` and `README.md`.
+- [x] Added `.agents/skills/fiji-ai-connect-demo/PREFLIGHT.md` (battery, `caffeinate -di`, `OLLAMA_KEEP_ALIVE`, Gemma4 warmup, vault unlock, Antigravity font zoom, split-screen layout, clean Fiji provisioning, offline switch) and linked it in `SKILL.md` and `README.md`.
 - [x] Removed old `/Applications/FijiLLM`, re-provisioned a clean `Fiji-latest` with `Fiji AI Connect (Preview)` via `fiji-mcp setup`, deployed `fiji-llm-0.2.0-SNAPSHOT.jar` (582,817 bytes alongside Jackson 2 and Jackson 3), and verified live through `fiji-mcp` (54 tools ready, single active `Fiji AI Connect (Preview)` update site, clean startup log, steady `ThinkingIndicator`).
 - [x] Ran 3 consecutive timed express loops on `Battery Power` plus 1 cold-start loop and 1 ad-hoc branch through Stops `1`, `2a`, and `2b`:
   - Cold baseline loop: 3 min 55 s (`235 s` including reset; Stop `4b`: 48 s, 9 tools; Stop `4c`: 21 s, 3 tools).
@@ -128,7 +128,7 @@ Phase 4 deliverables and verification:
   - [x] Split `express` into explicit checkpoints between stops with a visitor question prompt and single-click steering (`ask_question` when supported, single-token text fallback otherwise), and added `express-auto` for paced hands-free runs.
   - [x] Referenced optional presenter tools gracefully so the skill degrades cleanly when only `fiji-mcp` is connected or on platforms without an OS overlay backend.
 - **Cross-platform presenter MCP sidecar with macOS Hammerspoon backend (zero Java or `fiji-mcp` changes).**
-  - [x] Built zero-dependency cross-platform MCP entrypoint `.github/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs` (`node --test` unit suite passing) and isolated macOS backend `.github/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua` (clearly separated from cross-platform instructions in `PREFLIGHT.md`).
+  - [x] Built zero-dependency cross-platform MCP entrypoint `.agents/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs` (`node --test` unit suite passing) and isolated macOS backend `.agents/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua` (clearly separated from cross-platform instructions in `PREFLIGHT.md`).
   - [x] Installed Hammerspoon 1.1.1 via Homebrew, enabled macOS Accessibility, wired `~/.hammerspoon/init.lua`, and registered `fiji-presenter` in `~/.gemini/config/mcp_config.json`.
   - [x] Verified all four `fiji-presenter` MCP tools live through Antigravity against `/Applications/FijiLLM`: `present_stage_fiji` fails fast when Fiji is stopped, leaves the chat client's size untouched by default when running, auto-adapts `stage_width` to right-parked clients or defaults to 65% over wide background clients, returns fast z-order occlusion (`occluded_by`, waiting briefly for macOS WindowServer activation) and `inside_stage` checks, snaps `(Fiji Is Just) ImageJ` to `x=8..617`, `Fiji Chat` to `x=8..768`, and keeps tour callouts at `x=592..888` (235 px inside the left stage). Bound `Cmd+Ctrl+Option+F` re-tile hotkey without resizing the chat client.
   - [x] Verified `present_point_to` live (`(566, 185)` on **Explain chat components**, smooth glide + highlight flash), `present_caption` show and clear (`x=16, y=986, w=1091, h=46`), and cross-platform `present_wait` (`600 ms`) over MCP stdio.

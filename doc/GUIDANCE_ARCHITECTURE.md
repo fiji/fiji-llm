@@ -64,7 +64,7 @@ layers.
 flowchart TD
     Chat["Fiji Chat (in-app)"]
     MCP["Fiji MCP (local server)"]
-    Skills["Client adapters (.github/skills and agents)"]
+    Skills["Client adapters (.agents/skills and .github/agents)"]
     Guides["Shared Fiji guidance (AgentGuide plugins)"]
     Live["Live Fiji state (AiToolPlugin tools)"]
     External["External references (planned links)"]
@@ -357,10 +357,10 @@ and live-state separation. Tests should not require exact model wording.
 - [Testing Architecture](TESTING.md)
 - [README](../README.md)
 - [Fiji MCP agent](../.github/agents/fiji-mcp.agent.md)
-- [Fiji AI Connect interactive demo](../.github/skills/fiji-ai-connect-demo/SKILL.md)
-- [Fiji script workflow](../.github/skills/fiji-script-workflow/SKILL.md)
-- [Fiji macro workflow](../.github/skills/fiji-macro-workflow/SKILL.md)
-- [Provider health review](../.github/skills/provider-health-review/SKILL.md)
-- [Deploy local build to Fiji](../.github/skills/deploy-fiji-local/SKILL.md)
-- [Verify Fiji application](../.github/skills/verify-fiji-app/SKILL.md)
-- [Verify Fiji MCP launcher](../.github/skills/verify-fiji-mcp/SKILL.md)
+- [Fiji AI Connect interactive demo](../.agents/skills/fiji-ai-connect-demo/SKILL.md)
+- [Fiji script workflow](../.agents/skills/fiji-script-workflow/SKILL.md)
+- [Fiji macro workflow](../.agents/skills/fiji-macro-workflow/SKILL.md)
+- [Provider health review](../.agents/skills/provider-health-review/SKILL.md)
+- [Deploy local build to Fiji](../.agents/skills/deploy-fiji-local/SKILL.md)
+- [Verify Fiji application](../.agents/skills/verify-fiji-app/SKILL.md)
+- [Verify Fiji MCP launcher](../.agents/skills/verify-fiji-mcp/SKILL.md)
