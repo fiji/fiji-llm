@@ -158,7 +158,7 @@ public class OpenAIProvider extends AbstractHostedProvider {
 
 	@Override
 	public LocalDate getModelsDocumentationLastModified() {
-		return LocalDate.of(2026, 11, 18);
+		return LocalDate.of(2026, 12, 14);
 	}
 
 	@Override
