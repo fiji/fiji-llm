@@ -9,7 +9,7 @@ Opening line if Wi-Fi drops: "Wi-Fi just went down, which lets us prove somethin
 - Ollama is running locally with `Gemma4 S (12B)` pulled and warmed up.
 - Fiji with `Fiji AI Connect` is open on the left 65% of the screen.
 
-## 3 to 4 minute offline express loop
+## 3 to 4 minute offline core tour
 
 ### Step 1. Model selector (45 s)
 

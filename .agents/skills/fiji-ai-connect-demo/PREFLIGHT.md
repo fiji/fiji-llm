@@ -41,7 +41,7 @@ Ollama unloads idle models after 5 minutes by default. Set `OLLAMA_KEEP_ALIVE=90
    Confirm `hf.co/google/gemma-4-12B-it-qat-q4_0-gguf:latest` appears in the output. If it is absent, open **Fiji Chat...**, choose **Gemma4 (Ollama)** and **S (12B)**, click **OK**, and confirm the download dialog while on reliable Wi-Fi.
 3. Warm up the model once through Fiji Chat before the session starts:
    - Open **Help > Assistants > Fiji Chat...**, select **Gemma4 (Ollama)** and **S (12B)**, and click **OK**.
-   - Send one short test prompt (or run one express loop) and wait for the reply so weights stay resident in unified memory.
+   - Send one short test prompt (or run one guided tour) and wait for the reply so weights stay resident in unified memory.
    - Verify with `ollama ps` that `hf.co/google/gemma-4-12B-it-qat-q4_0-gguf:latest` is loaded and its `UNTIL` column exceeds the demo window.
 
 ## 3. Verify Fiji installation and update sites (cross-platform)

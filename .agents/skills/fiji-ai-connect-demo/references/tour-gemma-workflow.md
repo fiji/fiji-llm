@@ -24,9 +24,9 @@ When `fiji-presenter` is connected, set `present_caption(step: "Stop 4a", text: 
 - **Fail.** The tour dialog failed to open, advance, or close; an inspect click fired the control's real action; or Inspect Mode remains active.
 - **Recovery.** Click **Stop** or **Exit inspect mode**, verify clean `"Fiji Chat"` state with `fiji_ui_controls_read`, and report what failed.
 
-### Checkpoint (`express` mode)
+### Checkpoint (`guided` mode)
 
-After confirming **Pass**, pause and ask: "Ready to watch local Gemma4 analyze a live sample image on battery power?" Present clickable options when supported (`Continue to Stop 4b`, `Branch to Update Site (1)`, `Branch to MCP Server (2)`, `Reset`) or show the single-token menu. In `express-auto`, call `present_wait(ms: 1800)` if available and continue to Stop `4b`.
+After confirming **Pass**, pause and ask: "Ready to watch local Gemma4 analyze a live sample image on battery power?" Present clickable options when supported (`Continue to Stop 4b`, `Branch to Update Site (1)`, `Branch to MCP Server (2)`, `Reset`) or show the single-token menu. In `auto` mode, call `present_wait(ms: 1800)` if available and continue to Stop `4b`.
 
 ## Stop 4b. Count objects in Blobs with local Gemma4 S (12B) (45 to 60 s)
 
@@ -50,9 +50,9 @@ Use `Make Binary` in the prompt rather than `Auto Threshold` (which defaults to 
 - **Fail.** Model stalls past 90 seconds, an unresolved modal dialog blocks execution, `blobs.gif` is missing or a `Montage` opened, `fiji_results_read` is missing or has `row_count != 64`, or the reply contradicts `fiji_results_read`.
 - **Recovery.** Click `"Interrupt the assistant"` if looping, inspect `fiji_ui_dialogs_read`, state the actual observed count or error (never claim `64` without observing it), and ask whether to `reset` or retry.
 
-### Checkpoint (`express` mode)
+### Checkpoint (`guided` mode)
 
-After confirming **Pass**, state the verified count (`64` rows in `Results`) and ask: "Would you like to turn those chat steps into a reusable ImageJ macro next?" Present clickable options when supported (`Continue to Stop 4c`, `Expand tool trace`, `Reset`) or show the single-token menu. In `express-auto`, call `present_wait(ms: 1800)` if available and continue to Stop `4c`.
+After confirming **Pass**, state the verified count (`64` rows in `Results`) and ask: "Would you like to turn those chat steps into a reusable ImageJ macro next?" Present clickable options when supported (`Continue to Stop 4c`, `Expand tool trace`, `Reset`) or show the single-token menu. In `auto` mode, call `present_wait(ms: 1800)` if available and continue to Stop `4c`.
 
 ## Stop 4c. Convert to a reusable ImageJ macro (35 to 45 s)
 
