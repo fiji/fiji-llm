@@ -130,7 +130,7 @@ Use `npx` if your client configures stdio MCP servers instead of `.mcpb` bundles
    ```
 2. Register `npx -y @fiji/fiji-mcp` as a stdio MCP server in your client's MCP configuration.
 
-See [`fiji-mcp/README.md`](fiji-mcp/README.md) for CLI flags, environment variables, and client configuration snippets. See [`.github/skills/verify-fiji-mcp/SKILL.md`](.github/skills/verify-fiji-mcp/SKILL.md) and [`doc/TESTING.md`](doc/TESTING.md) for end-to-end verification.
+See [`fiji-mcp/README.md`](fiji-mcp/README.md) for CLI flags, environment variables, and client configuration snippets. See [`.agents/skills/verify-fiji-mcp/SKILL.md`](.agents/skills/verify-fiji-mcp/SKILL.md) and [`doc/TESTING.md`](doc/TESTING.md) for end-to-end verification.
 
 ### Manual connection to a running Fiji
 
@@ -161,34 +161,34 @@ When using a manual HTTP connection, start Fiji before connecting your client. A
 
 This repository includes an interactive tour that drives a live Fiji instance over `fiji-mcp` for lab demos, workshops, and onboarding. The 3 to 4 minute express loop covers the model selector, in-app chat tour, local `Gemma4 (Ollama)` Blobs analysis, and `.ijm` macro export.
 
-- **Skill-aware MCP clients.** Invoke the [Fiji AI Connect demo skill](.github/skills/fiji-ai-connect-demo/SKILL.md) explicitly by name or path.
-- **Other MCP clients (such as Claude Desktop with `.mcpb`).** Paste the [standalone demo kickoff prompt](.github/skills/fiji-ai-connect-demo/PROMPT.md).
-- **Pre-flight preparation.** Review the [demo pre-flight checklist](.github/skills/fiji-ai-connect-demo/PREFLIGHT.md) before live sessions.
-- **Offline presenter fallback (no Wi-Fi).** Follow the [offline manual demo script](.github/skills/fiji-ai-connect-demo/references/human-fallback.md).
+- **Skill-aware MCP clients.** Invoke the [Fiji AI Connect demo skill](.agents/skills/fiji-ai-connect-demo/SKILL.md) explicitly by name or path.
+- **Other MCP clients (such as Claude Desktop with `.mcpb`).** Paste the [standalone demo kickoff prompt](.agents/skills/fiji-ai-connect-demo/PROMPT.md).
+- **Pre-flight preparation.** Review the [demo pre-flight checklist](.agents/skills/fiji-ai-connect-demo/PREFLIGHT.md) before live sessions.
+- **Offline presenter fallback (no Wi-Fi).** Follow the [offline manual demo script](.agents/skills/fiji-ai-connect-demo/references/human-fallback.md).
 
 ### Bundled agent and workflow skills
 
-This repository includes an MCP agent definition and skills in `.github/` for clients that discover project-scoped customizations, such as VS Code.
+This repository includes cross-client skills in `.agents/skills/` (auto-discovered by VS Code, Antigravity, Cursor, Codex, and Gemini CLI) and a VS Code custom agent definition in `.github/agents/`.
 
 User-facing agent and workflow skills:
 
 - [`.github/agents/fiji-mcp.agent.md`](.github/agents/fiji-mcp.agent.md)
-- [`.github/skills/fiji-script-workflow/`](.github/skills/fiji-script-workflow/)
-- [`.github/skills/fiji-macro-workflow/`](.github/skills/fiji-macro-workflow/)
-- [`.github/skills/fiji-ai-connect-demo/`](.github/skills/fiji-ai-connect-demo/)
+- [`.agents/skills/fiji-script-workflow/`](.agents/skills/fiji-script-workflow/)
+- [`.agents/skills/fiji-macro-workflow/`](.agents/skills/fiji-macro-workflow/)
+- [`.agents/skills/fiji-ai-connect-demo/`](.agents/skills/fiji-ai-connect-demo/)
 
 Maintainer verification and review skills (not needed for general Fiji users):
 
-- [`.github/skills/deploy-fiji-local/`](.github/skills/deploy-fiji-local/)
-- [`.github/skills/verify-fiji-app/`](.github/skills/verify-fiji-app/)
-- [`.github/skills/verify-fiji-mcp/`](.github/skills/verify-fiji-mcp/)
-- [`.github/skills/provider-health-review/`](.github/skills/provider-health-review/)
+- [`.agents/skills/deploy-fiji-local/`](.agents/skills/deploy-fiji-local/)
+- [`.agents/skills/verify-fiji-app/`](.agents/skills/verify-fiji-app/)
+- [`.agents/skills/verify-fiji-mcp/`](.agents/skills/verify-fiji-mcp/)
+- [`.agents/skills/provider-health-review/`](.agents/skills/provider-health-review/)
 
-Clients such as VS Code auto-load `.github/skills/` inside this repository. In other clients or outside this repository, ask your agent to check whether these skills are loaded and link them into your client's skills directory. For manual setup, symlink or copy the files to your client's discovery path:
+VS Code, Antigravity, Cursor, Codex, and Gemini CLI auto-load `.agents/skills/` inside this repository. For other clients (such as Claude Code) or use outside this repository, ask your agent to check whether these skills are loaded and link them into your client's skills directory. For manual setup, symlink, register, or copy the files to your client's discovery path:
 
-- **VS Code.** Link `.github/agents/fiji-mcp.agent.md` to `<VS Code user profile>/prompts/fiji-mcp.agent.md` and `.github/skills/<skill-name>/` to `~/.copilot/skills/<skill-name>/`.
-- **Antigravity.** Link `.github/skills/<skill-name>/` to `.agents/skills/<skill-name>/` or `~/.gemini/config/skills/<skill-name>/`.
-- **Claude Code.** Link `.github/skills/<skill-name>/` to `.claude/skills/<skill-name>/` or `~/.claude/skills/<skill-name>/`.
+- **VS Code.** Link `.github/agents/fiji-mcp.agent.md` to `<VS Code user profile>/prompts/fiji-mcp.agent.md` and `.agents/skills/<skill-name>/` to `~/.copilot/skills/<skill-name>/` (or `~/.agents/skills/<skill-name>/`).
+- **Antigravity.** Register `.agents/skills` in `~/.gemini/config/skills.json` or link `.agents/skills/<skill-name>/` to `~/.gemini/config/skills/<skill-name>/` for global use outside this repository.
+- **Claude Code.** Link `.agents/skills/<skill-name>/` to `.claude/skills/<skill-name>/` (project-local) or `~/.claude/skills/<skill-name>/` (global).
 
 ## User Guide
 
@@ -363,8 +363,8 @@ See [`doc/TESTING.md`](doc/TESTING.md) for the complete four-tier testing model:
 - **Unit tests:** `mvn test` runs headless, offline Java unit tests (`*Test`). `npm --prefix fiji-mcp test` runs offline, zero-socket `fiji-mcp` unit tests.
 - **Automated integration tests:** `mvn verify` also runs Maven Failsafe integration tests (`*IT`) covering Jetty MCP endpoints, KeePass vault crypto, full-context tool discovery, and visible Swing windows. `npm --prefix fiji-mcp run test:integration` runs fake-Fiji loopback bridge and lifecycle tests.
 - **Live agentic verification:** Run the modular verification skills against a live Fiji instance over `fiji-mcp`:
-  - [Verify Fiji application](.github/skills/verify-fiji-app/SKILL.md) for live MCP tools, Fiji Chat UI, and local Ollama checks.
-  - [Verify Fiji MCP launcher and MCPB bundle](.github/skills/verify-fiji-mcp/SKILL.md) for standalone `fiji-mcp` provisioning, lifecycle, and `.mcpb` packaging checks.
+  - [Verify Fiji application](.agents/skills/verify-fiji-app/SKILL.md) for live MCP tools, Fiji Chat UI, and local Ollama checks.
+  - [Verify Fiji MCP launcher and MCPB bundle](.agents/skills/verify-fiji-mcp/SKILL.md) for standalone `fiji-mcp` provisioning, lifecycle, and `.mcpb` packaging checks.
 
 Related human-facing blind evaluation material (kept out of auto-discovered skills):
 
