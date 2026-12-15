@@ -159,9 +159,9 @@ When using a manual HTTP connection, start Fiji before connecting your client. A
 
 ### Interactive live tour
 
-This repository includes an interactive tour that drives a live Fiji instance over `fiji-mcp` for lab demos, workshops, and onboarding. The 3 to 4 minute express loop covers the model selector, in-app chat tour, local `Gemma4 (Ollama)` Blobs analysis, and `.ijm` macro export.
+This repository includes an interactive tour that drives a live Fiji instance over `fiji-mcp` for lab demos, workshops, and onboarding. The 3 to 4 minute core tour covers the model selector, in-app chat tour, local `Gemma4 (Ollama)` Blobs analysis, and `.ijm` macro export. Optional stops cover the Fiji Updater and API key or MCP server management.
 
-- **Skill-aware MCP clients.** Invoke the [Fiji AI Connect demo skill](.agents/skills/fiji-ai-connect-demo/SKILL.md) explicitly by name or path.
+- **Skill-aware MCP clients.** Run `/fiji-ai-connect-demo` from the [Fiji AI Connect demo skill](.agents/skills/fiji-ai-connect-demo/SKILL.md) with no arguments to open the interactive menu. Pass `guided` (pauses at checkpoints), `auto` (hands-free), a single stop (`1`, `2`, `3`, `4a`, `4b`, or `4c`), or `reset` to start directly.
 - **Other MCP clients (such as Claude Desktop with `.mcpb`).** Paste the [standalone demo kickoff prompt](.agents/skills/fiji-ai-connect-demo/PROMPT.md).
 - **Pre-flight preparation.** Review the [demo pre-flight checklist](.agents/skills/fiji-ai-connect-demo/PREFLIGHT.md) before live sessions.
 - **Offline presenter fallback (no Wi-Fi).** Follow the [offline manual demo script](.agents/skills/fiji-ai-connect-demo/references/human-fallback.md).

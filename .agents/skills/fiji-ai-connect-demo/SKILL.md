@@ -1,7 +1,7 @@
 ---
 name: fiji-ai-connect-demo
-description: 'Run an interactive live tour of Fiji AI Connect through fiji-mcp and Fiji Chat. Includes a 3 to 4 minute express loop with checkpoints, hands-free express-auto mode, optional macOS presenter cues, modular stops with pass/fail criteria, and fast resets.'
-argument-hint: 'Optional starting choice (express, express-auto, or a stop number, for example 3)'
+description: 'Run a live Fiji AI Connect demo through fiji-mcp and Fiji Chat. Run with no arguments for the interactive menu, or pass guided (3 to 4 min core tour that pauses at checkpoints), auto (same tour hands-free), a single stop (1, 2, 3, 4a, 4b, or 4c), or reset.'
+argument-hint: '[guided | auto | 1 | 2 | 3 | 4a | 4b | 4c | reset] (leave blank for menu)'
 user-invocable: true
 disable-model-invocation: true
 ---
@@ -17,7 +17,7 @@ Apply these rules across every stop.
 - **Use first-party tools only.** Drive Fiji through `fiji-mcp` (which attaches to a running Fiji or provisions `Fiji-latest` with Fiji AI Connect automatically). Let Fiji Chat handle local model selection and Ollama downloads instead of running shell commands or standalone `ollama pull`.
 - **Narrate, then act.** Emit 1 to 2 short plain-language sentences for bench scientists *before* each visible UI click or `Gemma4` run so visitors know what is about to happen instead of watching silent collapsed tool calls. Never batch multiple stops into one silent turn.
 - **Pace visible clicks.** Pause 1 to 2 seconds between visible UI clicks (via `present_wait` or `present_point_to` glide when the presenter sidecar is connected).
-- **Pause at checkpoints in `express`.** After each stop (`3`, `4a`, `4b`, `4c`), verify Pass/Fail, ask one short visitor question, and wait before advancing. In clients with a clickable question tool, show quick-pick choices (`Next stop`, branch to `1` or `2`, `Reset`, plus free-text `Other` for visitor questions) so a solo presenter advances with one click. Otherwise show the single-token menu.
+- **Pause at checkpoints in `guided`.** After stops `3`, `4a`, and `4b`, verify Pass/Fail, ask one short visitor question, and wait before advancing. In clients with a clickable question tool, show quick-pick choices (`Next stop`, branch to `1` or `2`, `Reset`, plus free-text `Other` for visitor questions) so a solo presenter advances with one click. Otherwise show the single-token menu. After stop `4c`, verify Pass/Fail, deliver the wrap-up, and show the menu.
 - **Keep Fiji visible and staged.** When the optional `fiji-presenter` MCP sidecar is connected (`presenter/fiji-presenter-mcp.mjs`, currently backed by `presenter/macos/fiji-presenter.lua` on macOS), call `present_stage_fiji` at startup, at the start of every stop after a checkpoint reply (so Fiji rises back in front even when a wide chat client stays in the background), and after opening new windows (`blobs.gif`, `Results`, Script Editor). Leave `arrange_client` omitted so the presenter respects your chat client size and adapts automatically to a right-parked client window. Check the returned `occluded_by` and `inside_stage` fields for a fast space assessment instead of taking repeated screenshots. Call `present_point_to` on the center of `bounds` (`x + width/2`, `y + height/2`) before visible clicks, update `present_caption` per beat, and clear `present_caption(text: "")` on `reset`. If `fiji-presenter` is not connected (or an OS overlay backend is unavailable on the current platform), skip OS-overlay calls silently while still using `present_wait` when available.
 - **Respect safety boundaries.** Never call `set_text` on `JPasswordField` inputs (such as the API key vault prompt), and never toggle update-site checkboxes in `SitesDialog`.
 - **Use offscreen screenshots.** When verifying visuals, call `fiji_ui_screenshot` (`window_paint`), not `fiji_ui_screen_capture`.
@@ -41,29 +41,41 @@ Use a split-screen layout on a laptop display. On a 16-inch MacBook Pro (usable 
 
 1. Call `fiji_app_status` (when available) or `fiji_ui_windows_read` to confirm Fiji responds over `fiji-mcp`.
 2. If `present_stage_fiji` is available, call `present_stage_fiji(pid: <pid>)` to assess desktop geometry and z-order, raise Fiji into the left stage without resizing your chat client, and confirm `occluded_by` is empty.
-3. If the user already passed `express`, `express-auto`, or a stop number, start it immediately.
-4. Otherwise show the interactive menu below (using clickable options when supported).
+3. Route the starting argument if provided:
+   - **`guided`.** Start the 3 to 4 minute core tour (`3`, `4a`, `4b`, `4c`, and wrap-up) with checkpoints between stops.
+   - **`auto`.** Run the same core tour continuously with paced waits and no checkpoint pauses.
+   - **A single stop (`1`, `2`, `3`, `4a`, `4b`, or `4c`).** Run that stop, then show the menu.
+   - **`reset`.** Run the reset flow to clear demo windows and reopen `"Fiji Chat..."`.
+4. If no argument was passed, or if the argument is unrecognized, show the interactive menu below (using clickable options when supported).
 
 ## Interactive menu
 
-Show single-token replies (or clickable checkpoint buttons) after each stop so a solo presenter can steer while talking. Answer free-form visitor questions at any prompt.
+The 3 to 4 minute **core tour** runs stops `3`, `4a`, `4b`, and `4c`, followed by the wrap-up. Stops `1` and `2` are optional setup topics that you can start directly or branch into at any checkpoint.
 
-| Reply | Action | Target time |
+Pass any argument below after `/fiji-ai-connect-demo`, or run `/fiji-ai-connect-demo` with no arguments to pick from this menu. Show clickable options when the client supports them, or single-token replies otherwise.
+
+| Argument or reply | Action | Target time |
 |---|---|---|
-| `express` | Run stops `3`, `4a`, `4b`, `4c`, and wrap-up with interactive checkpoints | 3 to 4 min |
-| `express-auto` | Run stops `3`, `4a`, `4b`, `4c`, and wrap-up continuously with paced waits | 3 to 4 min |
-| `1` | Show installation via the Fiji AI Connect update site | 45 s |
-| `2` | Show the API Key Vault and MCP Server Management dialogs | 60 s |
-| `3` | Show the fresh `"Fiji Chat..."` model and provider selector | 45 s |
-| `4a` | Step through the Chat UI tour and inspect mode | 45 s |
-| `4b` | Count objects in Blobs with local `Gemma4 S (12B)` | 45 to 60 s |
-| `4c` | Convert the Blobs workflow into a reusable `.ijm` macro | 35 to 45 s |
-| `next` or `back` | Advance to the next stop or repeat the previous stop | Varies |
+| `guided` | Run the core tour (`3`, `4a`, `4b`, `4c`, and wrap-up) with checkpoints between stops | 3 to 4 min |
+| `auto` | Run the core tour (`3`, `4a`, `4b`, `4c`, and wrap-up) continuously with paced waits | 3 to 4 min |
+| `1` | Optional stop. Show installation via the Fiji AI Connect update site | 45 s |
+| `2` | Optional stop. Show the API Key Vault (`2a`) and MCP Server Management (`2b`) dialogs | 60 s |
+| `3` | Core stop. Show the fresh `"Fiji Chat..."` model and provider selector | 45 s |
+| `4a` | Core stop. Step through the Chat UI tour and Inspect Mode | 45 s |
+| `4b` | Core stop. Count objects in Blobs with local `Gemma4 S (12B)` | 45 to 60 s |
+| `4c` | Core stop. Convert the Blobs workflow into a reusable `.ijm` macro | 35 to 45 s |
 | `reset` | Close sample windows, clear results and captions, and reopen `"Fiji Chat..."` | 10 s |
 
-## Express loops and reference map
+During an active tour, also accept `next` (advance to the next stop), `back` (repeat the previous stop), or any free-form visitor question.
 
-Read only the reference file needed for the active stop. For `express`, run one stop at a time (`3` -> checkpoint -> `4a` -> checkpoint -> `4b` -> checkpoint -> `4c` -> wrap-up -> `reset` ready). For `express-auto`, run stops `3`, `4a`, `4b`, and `4c` continuously with 1.5 to 2 second beats between clicks and stops, then deliver the wrap-up and show the menu.
+## Core tour modes and reference map
+
+Read only the reference file needed for the active stop.
+
+- **`guided`.** Run one stop at a time (`3`, checkpoint, `4a`, checkpoint, `4b`, checkpoint, `4c`, wrap-up, then offer `reset` or the menu).
+- **`auto`.** Run stops `3`, `4a`, `4b`, and `4c` continuously with 1.5 to 2 second beats between clicks and stops, then deliver the wrap-up and show the menu.
+
+Use these reference guides:
 
 - Pre-flight setup: [pre-flight checklist](PREFLIGHT.md).
 - Stop `1`: [update site tour](references/tour-update-site.md).
