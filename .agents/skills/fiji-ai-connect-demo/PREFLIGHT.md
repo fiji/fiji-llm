@@ -66,9 +66,9 @@ Only needed if you plan to run Stop `2a` (`Manage API Keys...`) showing stored c
 
 The presenter package separates the cross-platform MCP server from OS-specific overlay backends:
 
-- **Cross-platform entrypoint:** `.agents/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs` (runs on Node.js with zero dependencies; `present_wait` works on macOS, Windows, and Linux).
-- **macOS backend:** `.agents/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua` (Hammerspoon backend for `present_stage_fiji`, `present_point_to`, and `present_caption`).
-- **Windows and Linux status:** OS window-tiling and cursor-overlay backends are not implemented yet (`present_wait` and all `fiji-mcp` demo stops work cross-platform; OS overlay calls degrade cleanly with a platform notice).
+- **Cross-platform entrypoint:** `.agents/skills/fiji-ai-connect-demo/presenter/fiji-presenter-mcp.mjs` (runs on Node.js with zero dependencies; `present_wait` up to `30000 ms` and `present_point_and_interact` Fiji forwarding work on macOS, Windows, and Linux).
+- **macOS backend:** `.agents/skills/fiji-ai-connect-demo/presenter/macos/fiji-presenter.lua` (Hammerspoon backend for `present_stage_fiji`, `present_point_to`, cursor glide and arrival ring in `present_point_and_interact`, and `present_caption`).
+- **Windows and Linux status:** OS window-tiling and cursor-overlay backends are not implemented yet (`present_wait`, `present_point_and_interact` without OS cursor animation, and all `fiji-mcp` demo stops work cross-platform; macOS-only overlay calls degrade cleanly with a platform notice).
 
 ### Cross-platform MCP registration
 
@@ -117,7 +117,8 @@ Reserve the left 65% of the display for Fiji windows and keep the teacher chat p
    - No **Results**, **ROI Manager**, **Recorder**, **Script Editor**, or `"Fiji Chat"` frame is open.
    - Any floating stage caption is cleared (`present_caption(text: "")`).
    - `"Fiji Chat..."` (`javax.swing.JDialog`) is visible and ready for Stop `3`.
-2. Open [references/human-fallback.md](references/human-fallback.md) in a background tab or printed sheet so you can read it immediately if conference Wi-Fi drops.
+2. Run `/compact` (or open a fresh chat) before the first visitor and after each `reset` so controller context stays small and per-turn latency stays fast.
+3. Open [references/human-fallback.md](references/human-fallback.md) in a background tab or printed sheet so you can read it immediately if conference Wi-Fi drops.
 
 ## 8. Switch to offline mode if Wi-Fi drops (cross-platform)
 

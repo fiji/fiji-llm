@@ -478,7 +478,7 @@ function M.pointTo(opts)
     return { ok = false, error = "x and y coordinates are required numbers." }
   end
 
-  local durationMs = math.max(150, math.min(2000, math.floor(tonumber(opts.durationMs) or 550)))
+  local durationMs = math.max(150, math.min(2000, math.floor(tonumber(opts.durationMs) or 350)))
   local flash = opts.flash ~= false
 
   clearPointerOverlay()
@@ -512,7 +512,7 @@ function M.pointTo(opts)
           M._pointerCanvas = nil
         end
         local pulseFrame = 0
-        local pulseSteps = 18
+        local pulseSteps = 10
         M._pointerCanvas = buildPointerCanvas(tx, ty, 18, 0.98, 0.30)
         M._flashTimer = hs.timer.doEvery(0.032, function()
           pulseFrame = pulseFrame + 1
@@ -641,6 +641,36 @@ function M.setCaption(opts)
   }
 end
 
+local function cleanupPresenterState(mod)
+  if type(mod) ~= "table" then
+    return
+  end
+  if mod._pointerTimer then
+    mod._pointerTimer:stop()
+    mod._pointerTimer = nil
+  end
+  if mod._flashTimer then
+    mod._flashTimer:stop()
+    mod._flashTimer = nil
+  end
+  if mod._pointerCanvas then
+    mod._pointerCanvas:delete()
+    mod._pointerCanvas = nil
+  end
+  if mod._captionCanvas then
+    mod._captionCanvas:delete()
+    mod._captionCanvas = nil
+  end
+  if mod._hotkey then
+    mod._hotkey:delete()
+    mod._hotkey = nil
+  end
+end
+
+function M.cleanup()
+  cleanupPresenterState(M)
+end
+
 function M.bindHotkey()
   if M._hotkey then
     M._hotkey:delete()
@@ -683,6 +713,7 @@ function M.dispatch(base64Payload)
   return hs.json.encode(result)
 end
 
+cleanupPresenterState(_G.fijiPresenter)
 _G.fijiPresenter = M
 M.bindHotkey()
 

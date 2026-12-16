@@ -25,8 +25,8 @@ Call `fiji_command_search(query: "Assistants")` once to get `command_id` values 
 2. Read and narrate the live fields: **Server Status** (`Server Running`), **MCP Server URL**, exact **Available tools** count, **Copy** presets, and read-only `FIJI_MCP_PORT` / `FIJI_MCP_LAUNCH_ON_STARTUP` overrides when launched by `fiji-mcp`.
 3. Open **Fiji MCP Tools** with async `fiji_ui_control_interact` (never `fiji_ui_dialog_respond`, which blocks on the nested modal dialog).
    - Call `fiji_ui_controls_read(window_title: "Manage Fiji MCP Server...")` to find **View tools...**.
-   - Click **View tools...** with `fiji_ui_control_interact` (returns `status: "blocked_by_dialog"` and `run_id`).
-   - Pause 1 to 2 seconds while pointing out the tool families (`command`, `guide`, `image`, `log`, `macro`, `results`, `rois`, `script`, `system`, `ui`).
+   - Click **View tools...** with `present_point_and_interact` or `fiji_ui_control_interact` (returns `status: "blocked_by_dialog"` and `run_id`).
+   - Point out the tool families (`command`, `guide`, `image`, `log`, `macro`, `results`, `rois`, `script`, `system`, `ui`; in `auto` mode, pause `1500 ms` with `present_wait`).
    - Close with `fiji_ui_dialog_close(dialog_title: "Fiji MCP Tools")` (no **Close** button exists) and poll `fiji_ui_control_interact_status` until `"completed"`.
 4. Close `"Manage Fiji MCP Server..."` with `fiji_ui_dialog_respond("Manage Fiji MCP Server...", "Cancel")` and poll `fiji_command_run_status` until `"success"`.
 
