@@ -221,7 +221,7 @@ public final class ProviderHealthProbe {
 			}
 
 			final JsonObject facts = provider.getModelsDocumentationFacts(response.body());
-			if (provider instanceof GeminiProvider gemini) enrichNewGeminiModelLifecycles(
+			if (provider instanceof GeminiProvider gemini) enrichGeminiModelLifecycles(
 				gemini, response.body(), facts);
 			current.add("facts", facts);
 			if (establishBaseline) {
@@ -237,12 +237,12 @@ public final class ProviderHealthProbe {
 		}
 	}
 
-	private static void enrichNewGeminiModelLifecycles(
+	private static void enrichGeminiModelLifecycles(
 		final GeminiProvider provider, final String modelCatalog, final JsonObject facts)
 		throws IOException, InterruptedException
 	{
 		for (final Map.Entry<String, URI> entry : provider
-			.modelDocumentationUrlsForNewModels(modelCatalog).entrySet())
+			.modelDocumentationUrlsForUnknownLifecycles(modelCatalog, facts).entrySet())
 		{
 			final HttpRequest request = HttpRequest.newBuilder(entry.getValue()).timeout(
 				REQUEST_TIMEOUT).GET().build();

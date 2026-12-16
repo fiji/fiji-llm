@@ -32,6 +32,8 @@ package sc.fiji.llm.provider;
 import java.io.IOException;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -39,7 +41,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.scijava.plugin.Plugin;
@@ -59,20 +60,18 @@ import dev.langchain4j.model.googleai.GoogleAiGeminiTokenCountEstimator;
 @Plugin(type = LLMProvider.class, name = "Gemini", priority = ProviderPriority.GEMINI)
 public class GeminiProvider extends AbstractHostedProvider {
 
-	private static final Pattern SOURCE_CARD = Pattern.compile(
-		"\\{%\\s*card\\b([^%]*?)%\\}");
-	private static final Pattern SOURCE_TABLE = Pattern.compile(
-		"\\{%\\s*table\\b.*?%\\}(.*?)\\{%\\s*/table\\s*%\\}",
+	private static final Pattern HTML_TABLE = Pattern.compile(
+		"<table\\b[^>]*>.*?</table>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+	private static final Pattern HEADING = Pattern.compile(
+		"(?im)^\\s*#{1,6}\\s+([^\\r\\n]+)|<h[1-6]\\b[^>]*>(.*?)</h[1-6]>",
 		Pattern.DOTALL);
-	private static final Pattern SOURCE_MODEL_HREF = Pattern.compile(
-		"href\\s*=\\s*\"[^\"]*/docs/models/([^\"/?#]+)\"");
-	private static final Pattern SOURCE_BADGE = Pattern.compile(
-		"badge\\s*=\\s*\"([^\"]+)\"");
-	private static final Pattern SOURCE_ENDPOINT = Pattern.compile(
-		"(?m)^\\s*\\*\\s*`([^`]+)`\\s*$");
-	private static final Pattern SOURCE_HEADING = Pattern.compile(
-		"(?m)^\\s*#{1,6}\\s+([^\\r\\n]+)");
-	private static final Pattern SOURCE_EXPLICIT_LIFECYCLE = Pattern.compile(
+	private static final Pattern SUMMARY_BADGE = Pattern.compile(
+		"\\[[^\\]]+\\]\\([^)]*/docs/models/([^)/?#]+)\\)\\s*[\\u2014\\u2013-]\\s*" +
+			"([^\\u2014\\u2013\\r\\n]+?)\\s*[\\u2014\\u2013-]");
+	private static final Pattern MODEL_DOC_LINK = Pattern.compile(
+		"\\(/docs/models/([^)/?#\\s]+)\\)");
+	private static final Pattern BACKTICK_CODE = Pattern.compile("`([^`]+)`");
+	private static final Pattern EXPLICIT_LIFECYCLE = Pattern.compile(
 		"(?im)^\\s*\\*\\s*(stable|preview|experimental)\\s*:\\s*`([^`]+)`\\s*$");
 	private static final Pattern SHUT_DOWN = Pattern.compile("shut down",
 		Pattern.CASE_INSENSITIVE);
@@ -84,7 +83,10 @@ public class GeminiProvider extends AbstractHostedProvider {
 		super(new HostedModel("gemini-3.5-flash-lite", "gemini-3.5-flash-lite", 0.30,
 			2.50), new HostedModel("gemini-3.1-flash-lite", "gemini-3.1-flash-lite",
 			0.25, 1.50), new HostedModel("gemini-3.6-flash", "gemini-3.6-flash", 0.75,
-			3.75), new HostedModel("gemini-3.8-flash", "gemini-3.8-flash", 0.75, 3.75));
+			3.75), new HostedModel("gemini-3.8-flash", "gemini-3.8-flash", 0.75,
+			3.75), new HostedModel("gemini-4-hydrogen", "gemini-4-hydrogen", 1.50,
+			7.50), new HostedModel("gemini-4-neon", "gemini-4-neon", 3.00, 15.00),
+			new HostedModel("gemini-4-carbon", "gemini-4-carbon", 4.00, 20.00));
 	}
 
 	@Override
@@ -103,13 +105,14 @@ public class GeminiProvider extends AbstractHostedProvider {
 	}
 
 	@Override
-	public JsonObject getModelsDocumentationFacts(final String html)
+	public JsonObject getModelsDocumentationFacts(final String source)
 		throws IOException
 	{
-		final Map<String, String> modelLifecycles = new TreeMap<>();
-		parseHtml(html, modelLifecycles);
-		parsePlainText(html, modelLifecycles);
-		if (modelLifecycles.isEmpty()) throw new IOException("Gemini model facts not found");
+		final Map<String, String> summaryLifecycles = extractSummaryLifecycles(source);
+		final Map<String, String> modelLifecycles = parseTables(source,
+			summaryLifecycles);
+		if (modelLifecycles.isEmpty()) throw new IOException(
+			"Gemini model facts not found");
 		final JsonObject models = new JsonObject();
 		for (final Map.Entry<String, String> entry : modelLifecycles.entrySet()) {
 			final JsonObject model = new JsonObject();
@@ -121,16 +124,20 @@ public class GeminiProvider extends AbstractHostedProvider {
 		return facts;
 	}
 
-	Map<String, URI> modelDocumentationUrlsForNewModels(final String source) {
+	Map<String, URI> modelDocumentationUrlsForUnknownLifecycles(
+		final String source, final JsonObject facts)
+	{
 		final Map<String, URI> modelDocumentationUrls = new TreeMap<>();
-		final Matcher cards = SOURCE_CARD.matcher(source);
-		while (cards.find()) {
-			final Matcher modelHref = SOURCE_MODEL_HREF.matcher(cards.group(1));
-			final Matcher badge = SOURCE_BADGE.matcher(cards.group(1));
-			if (!modelHref.find() || !badge.find() || !"New".equalsIgnoreCase(badge
-				.group(1))) continue;
-			final String modelId = modelHref.group(1);
+		final JsonObject models = facts.getAsJsonObject("models");
+		if (models == null) return modelDocumentationUrls;
+
+		final Matcher links = MODEL_DOC_LINK.matcher(source);
+		while (links.find()) {
+			final String modelId = links.group(1);
 			if (!getAvailableModels().contains(modelId)) continue;
+			final JsonObject model = models.getAsJsonObject(modelId);
+			if (model == null || !model.has("lifecycle") || !"unknown".equals(model
+				.get("lifecycle").getAsString())) continue;
 			modelDocumentationUrls.put(modelId, URI.create(getModelsDocumentationUrl())
 				.resolve("/docs/models/" + modelId));
 		}
@@ -143,7 +150,7 @@ public class GeminiProvider extends AbstractHostedProvider {
 		final JsonObject models = facts.getAsJsonObject("models");
 		if (models == null || !models.has(modelId)) return;
 
-		final Matcher lifecycle = SOURCE_EXPLICIT_LIFECYCLE.matcher(modelDocumentation);
+		final Matcher lifecycle = EXPLICIT_LIFECYCLE.matcher(modelDocumentation);
 		while (lifecycle.find()) {
 			if (!modelId.equals(lifecycle.group(2))) continue;
 			models.getAsJsonObject(modelId).addProperty("lifecycle", lifecycle.group(1)
@@ -152,70 +159,83 @@ public class GeminiProvider extends AbstractHostedProvider {
 		}
 	}
 
-	/**
-	 * Extracts model facts from rendered HTML tables.
-	 */
-	private void parseHtml(final String html,
-		final Map<String, String> modelLifecycles)
+	private static Map<String, String> extractSummaryLifecycles(
+		final String source)
 	{
-		final Document document = Jsoup.parse(html, getModelsDocumentationUrl());
-		String lifecycle = "unknown";
-		for (final Element element : document.select("h2, h3, h4, table")) {
-			if (!"table".equals(element.tagName())) {
-				lifecycle = lifecycleFromHeading(element.text(), lifecycle);
-				continue;
-			}
-			for (final Element row : element.select("tr")) {
-				final Elements cells = row.select("th, td");
-				if (cells.size() < 2) continue;
-				final String modelId = cells.get(1).text().trim();
-				if (modelId.isBlank() || !modelId.contains("-")) continue;
-				final String rowLifecycle = cells.first().text().toLowerCase(Locale.ROOT)
-					.contains("shut down") ? "shut-down" : lifecycle;
-				modelLifecycles.put(modelId, rowLifecycle);
-			}
-		}
-	}
-
-	/**
-	 * Extracts model facts from Google's plain-text documentation directives.
-	 */
-	private static void parsePlainText(final String source,
-		final Map<String, String> modelLifecycles)
-	{
-		final Map<String, String> cardLifecycles = new TreeMap<>();
-		final Matcher cards = SOURCE_CARD.matcher(source);
-		while (cards.find()) {
-			final Matcher modelHref = SOURCE_MODEL_HREF.matcher(cards.group(1));
-			final Matcher badge = SOURCE_BADGE.matcher(cards.group(1));
-			if (!modelHref.find() || !badge.find()) continue;
-			final String lifecycle = lifecycleFromHeading(badge.group(1), "unknown");
-			if (!"unknown".equals(lifecycle)) cardLifecycles.put(modelHref.group(1),
+		final Map<String, String> summaryLifecycles = new TreeMap<>();
+		final Matcher badges = SUMMARY_BADGE.matcher(source);
+		while (badges.find()) {
+			final String lifecycle = lifecycleFromHeading(badges.group(2), "unknown");
+			if (!"unknown".equals(lifecycle)) summaryLifecycles.put(badges.group(1),
 				lifecycle);
 		}
+		return summaryLifecycles;
+	}
 
-		final Matcher tables = SOURCE_TABLE.matcher(source);
+	private static Map<String, String> parseTables(final String source,
+		final Map<String, String> summaryLifecycles)
+	{
+		final Map<String, String> modelLifecycles = new TreeMap<>();
+		final Matcher tables = HTML_TABLE.matcher(source);
 		while (tables.find()) {
+			final Element table = Jsoup.parseBodyFragment(tables.group())
+				.selectFirst("table");
+			if (table == null) continue;
+			final Elements rows = table.select("tr");
+			if (rows.isEmpty()) continue;
+			final int endpointColumn = findEndpointColumn(rows.first());
+			if (endpointColumn < 0) continue;
+
 			final String sectionLifecycle = lifecycleBefore(source, tables.start());
-			for (final String row : tables.group(1).split("(?m)^\\s*---\\s*$")) {
-				final Matcher endpoint = SOURCE_ENDPOINT.matcher(row);
-				if (!endpoint.find()) continue;
-				final String modelId = endpoint.group(1).trim();
-				if (modelId.isBlank() || !modelId.contains("-")) continue;
-				final String lifecycle;
-				if (SHUT_DOWN.matcher(row).find()) lifecycle = "shut-down";
-				else if ("previous".equals(sectionLifecycle)) lifecycle = "previous";
-				else lifecycle = cardLifecycles.getOrDefault(modelId, sectionLifecycle);
-				modelLifecycles.put(modelId, lifecycle);
+			for (int i = 1; i < rows.size(); i++) {
+				final Element row = rows.get(i);
+				final Elements cells = row.select("th, td");
+				if (cells.size() <= endpointColumn) continue;
+				final String rowText = row.text();
+				for (final String modelId : extractModelIds(cells.get(endpointColumn)
+					.text()))
+				{
+					final String lifecycle;
+					if (SHUT_DOWN.matcher(rowText).find()) lifecycle = "shut-down";
+					else if ("previous".equals(sectionLifecycle)) lifecycle = "previous";
+					else lifecycle = summaryLifecycles.getOrDefault(modelId,
+						sectionLifecycle);
+					modelLifecycles.put(modelId, lifecycle);
+				}
 			}
 		}
+		return modelLifecycles;
+	}
+
+	private static int findEndpointColumn(final Element headerRow) {
+		final Elements cells = headerRow.select("th, td");
+		for (int i = 0; i < cells.size(); i++) {
+			if ("endpoint".equalsIgnoreCase(cells.get(i).text().trim())) return i;
+		}
+		return -1;
+	}
+
+	private static List<String> extractModelIds(final String cellText) {
+		final List<String> modelIds = new ArrayList<>();
+		final Matcher codes = BACKTICK_CODE.matcher(cellText);
+		while (codes.find()) {
+			final String modelId = codes.group(1).trim();
+			if (!modelId.isBlank() && modelId.contains("-")) modelIds.add(modelId);
+		}
+		if (!modelIds.isEmpty()) return modelIds;
+		final String trimmed = cellText.trim();
+		if (!trimmed.isBlank() && trimmed.contains("-")) modelIds.add(trimmed);
+		return modelIds;
 	}
 
 	private static String lifecycleBefore(final String source, final int position) {
-		final Matcher headings = SOURCE_HEADING.matcher(source.substring(0, position));
+		final Matcher headings = HEADING.matcher(source.substring(0, position));
 		String lifecycle = "unknown";
-		while (headings.find()) lifecycle = lifecycleFromHeading(headings.group(1),
-			lifecycle);
+		while (headings.find()) {
+			final String text = headings.group(1) != null ? headings.group(1) :
+				Jsoup.parseBodyFragment(headings.group(2)).text();
+			lifecycle = lifecycleFromHeading(text, lifecycle);
+		}
 		return lifecycle;
 	}
 
@@ -233,7 +253,7 @@ public class GeminiProvider extends AbstractHostedProvider {
 
 	@Override
 	public LocalDate getModelsDocumentationLastModified() {
-		return LocalDate.of(2026, 12, 15);
+		return LocalDate.of(2026, 12, 16);
 	}
 
 	@Override

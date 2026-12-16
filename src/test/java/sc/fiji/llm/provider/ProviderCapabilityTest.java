@@ -37,6 +37,7 @@ import java.net.URI;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -104,42 +105,72 @@ public class ProviderCapabilityTest {
 			geminiProvider.getModelsDocumentationFacts(gemini.replace(
 				"gemini-lite", "gemini-new")));
 
-		final String geminiSource = "## Gemini 3 {% id=\"gemini-3\" %}\n" +
-			"{% card badge=\"New\" href=\"/docs/models/gemini-3.8-flash\" " +
-			"title=\"Gemini 3.8 Flash\" variant=\"model\" /%}\n" +
-			"{% card badge=\"Stable\" href=\"/docs/models/gemini-3.6-flash\" " +
-			"title=\"Gemini 3.6 Flash\" variant=\"model\" /%}\n" +
-			"## All Gemini 3 models {% id=\"all-gemini-3-models\" %}\n" +
-			"{% table variant=\"model\" %}\n" +
-			"  * Model\n  * Endpoint\n\n  ---\n\n" +
-			"  * [Gemini 3.8 Flash](/docs/models/gemini-3.8-flash)\n" +
-			"  * `gemini-3.8-flash`\n\n  ---\n\n" +
-			"  * [Gemini 3.6 Flash](/docs/models/gemini-3.6-flash)\n" +
-			"  * `gemini-3.6-flash`\n{% /table %}\n" +
-			"## Previous models {% id=\"previous-models\" %}\n" +
-			"{% table variant=\"model\" %}\n  * Model\n  * Endpoint\n" +
-			"\n  ---\n\n  * [Gemini 2.0 Flash](/docs/models/" +
-			"gemini-2.0-flash) (Shut down)\n  * `gemini-2.0-flash`\n" +
-			"{% /table %}";
+		final String geminiSource = "## Gemini 4 {#gemini-4}\n" +
+			"Gemini 4 Hydrogen — Fast model.\n" +
+			"[/docs/models/gemini-4-hydrogen](/docs/models/gemini-4-hydrogen)\n" +
+			"## All Gemini 4 models {#all-gemini-4-models}\n" +
+			"<table><thead><tr><th>Model</th><th>Endpoint</th></tr></thead>" +
+			"<tbody><tr><th>[Gemini 4 Hydrogen](/docs/models/gemini-4-hydrogen)</th>" +
+			"<th>`gemini-4-hydrogen`</th></tr></tbody></table>\n" +
+			"## Gemini 3 {#gemini-3}\n" +
+			"[Gemini 3.8 Flash](/docs/models/gemini-3.8-flash) — Stable — Flash model.\n" +
+			"[Gemini 3.6 Flash](/docs/models/gemini-3.6-flash) — New — New model.\n" +
+			"[Gemini 3 Flash](/docs/models/gemini-3-flash-preview) — Preview — Preview model.\n" +
+			"## All Gemini 3 models {#all-gemini-3-models}\n" +
+			"<table><thead><tr><th>Model</th><th>Endpoint</th></tr></thead>" +
+			"<tbody><tr><th>[Gemini 3.8 Flash](/docs/models/gemini-3.8-flash)</th>" +
+			"<th>`gemini-3.8-flash`</th></tr>" +
+			"<tr><td>[Gemini 3.6 Flash](/docs/models/gemini-3.6-flash)</td>" +
+			"<td>`gemini-3.6-flash`</td></tr>" +
+			"<tr><td>[Gemini 3 Flash](/docs/models/gemini-3-flash-preview)</td>" +
+			"<td>`gemini-3-flash-preview`</td></tr>" +
+			"<tr><td>[Gemini 3.5 Transcribe](/docs/models/gemini-3.5-transcribe)</td>" +
+			"<td>`gemini-3.5-transcribe`\n`gemini-3.5-transcribe-live`</td></tr>" +
+			"</tbody></table>\n" +
+			"## Audio models {#audio-models}\n" +
+			"<table><thead><tr><th>Model</th><th>Description</th><th>Endpoint</th></tr></thead>" +
+			"<tbody><tr><td>[Gemini Transcribe Live 1](/docs/models/gemini-transcribe-live-1)</td>" +
+			"<td>Low-latency streaming speech-to-text model.</td>" +
+			"<td>`gemini-transcribe-live-1`</td></tr></tbody></table>\n" +
+			"## Previous models {#previous-models}\n" +
+			"<table><thead><tr><th>Model</th><th>Description</th><th>Endpoint</th></tr></thead>" +
+			"<tbody><tr><th>[Gemini 2.0 Flash](/docs/models/gemini-2.0-flash) (Shut down)</th>" +
+			"<th>Second-generation model.</th><th>`gemini-2.0-flash`</th></tr>" +
+			"<tr><td>[Gemini Legacy](/docs/models/gemini-legacy-1)</td>" +
+			"<td>Deprecated-only model.</td><td>`gemini-legacy-1`</td></tr>" +
+			"</tbody></table>";
 		final JsonObject geminiDocumentationFacts = geminiProvider
 			.getModelsDocumentationFacts(geminiSource);
 		final JsonObject geminiSourceFacts = geminiDocumentationFacts.getAsJsonObject(
 			"models");
-		assertEquals("unknown", geminiSourceFacts.get("gemini-3.8-flash")
+		assertEquals(Set.of("gemini-4-hydrogen", "gemini-3.8-flash",
+			"gemini-3.6-flash", "gemini-3-flash-preview", "gemini-3.5-transcribe",
+			"gemini-3.5-transcribe-live", "gemini-transcribe-live-1",
+			"gemini-2.0-flash", "gemini-legacy-1"), geminiSourceFacts.keySet());
+		assertEquals("unknown", geminiSourceFacts.get("gemini-4-hydrogen")
 			.getAsJsonObject().get("lifecycle").getAsString());
-		assertEquals("stable", geminiSourceFacts.get("gemini-3.6-flash")
+		assertEquals("stable", geminiSourceFacts.get("gemini-3.8-flash")
+			.getAsJsonObject().get("lifecycle").getAsString());
+		assertEquals("unknown", geminiSourceFacts.get("gemini-3.6-flash")
+			.getAsJsonObject().get("lifecycle").getAsString());
+		assertEquals("preview", geminiSourceFacts.get("gemini-3-flash-preview")
+			.getAsJsonObject().get("lifecycle").getAsString());
+		assertEquals("unknown", geminiSourceFacts.get("gemini-transcribe-live-1")
 			.getAsJsonObject().get("lifecycle").getAsString());
 		assertEquals("shut-down", geminiSourceFacts.get("gemini-2.0-flash")
 			.getAsJsonObject().get("lifecycle").getAsString());
-		assertEquals(URI.create("https://aistudio.google.com/docs/models/" +
-			"gemini-3.8-flash"), geminiProvider.modelDocumentationUrlsForNewModels(
-				geminiSource).get("gemini-3.8-flash"));
-		assertEquals(1, geminiProvider.modelDocumentationUrlsForNewModels(geminiSource)
-			.size());
+		assertEquals("previous", geminiSourceFacts.get("gemini-legacy-1")
+			.getAsJsonObject().get("lifecycle").getAsString());
+		assertEquals(Map.of("gemini-3.6-flash", URI.create(
+			"https://aistudio.google.com/docs/models/gemini-3.6-flash"),
+			"gemini-4-hydrogen", URI.create(
+				"https://aistudio.google.com/docs/models/gemini-4-hydrogen")),
+			geminiProvider.modelDocumentationUrlsForUnknownLifecycles(geminiSource,
+				geminiDocumentationFacts));
 
 		geminiProvider.updateModelLifecycle(geminiDocumentationFacts,
-			"gemini-3.8-flash", "* Stable: `gemini-3.8-flash`\n");
-		assertEquals("stable", geminiSourceFacts.get("gemini-3.8-flash")
+			"gemini-4-hydrogen", "*   Stable: `gemini-4-hydrogen`\n");
+		assertEquals("stable", geminiSourceFacts.get("gemini-4-hydrogen")
 			.getAsJsonObject().get("lifecycle").getAsString());
 	}
 
@@ -299,6 +330,12 @@ public class ProviderCapabilityTest {
 			"gemini-3.6-flash").get());
 		assertEquals(new LLMProvider.ModelCost(0.75, 3.75), gemini.getCost(
 			"gemini-3.8-flash").get());
+		assertEquals(new LLMProvider.ModelCost(1.50, 7.50), gemini.getCost(
+			"gemini-4-hydrogen").get());
+		assertEquals(new LLMProvider.ModelCost(3.00, 15.00), gemini.getCost(
+			"gemini-4-neon").get());
+		assertEquals(new LLMProvider.ModelCost(4.00, 20.00), gemini.getCost(
+			"gemini-4-carbon").get());
 		assertEquals(Optional.empty(), gemini.getCost("future-model"));
 		assertEquals(Optional.empty(), gemini.getCost(null));
 	}
@@ -312,6 +349,9 @@ public class ProviderCapabilityTest {
 	@Test
 	public void testHostedVisionSupport() {
 		final GeminiProvider gemini = new GeminiProvider();
+		assertEquals(List.of("gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
+			"gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-hydrogen",
+			"gemini-4-neon", "gemini-4-carbon"), gemini.getAvailableModels());
 		for (final String model : gemini.getAvailableModels()) {
 			assertEquals(model, LLMProvider.VisionSupport.SUPPORTED, gemini
 				.getVisionSupport(model));
