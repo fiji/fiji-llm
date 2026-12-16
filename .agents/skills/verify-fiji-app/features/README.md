@@ -26,7 +26,7 @@ This directory is the maintained feature map for verifying live Fiji AI Connect 
 
 ## Features
 
-- [Fiji Chat and local Ollama](./fiji-chat-and-ollama.md) covers chat attachments, image privacy mode, conversation naming, inspect mode, `ActivityLog`, and lazy local Ollama startup.
+- [Fiji Chat and local Ollama](./fiji-chat-and-ollama.md) covers chat attachments, image privacy mode, conversation naming, inspect mode, `ActivityLog`, thinking auto-scroll, and lazy local Ollama startup.
 - [Images and ImageJ data objects](./images-and-data.md) covers image listing, activation, details, view/preview rendering, overlays, virtual stacks, composite metadata, Results Table, and ROI Manager.
 - [Scripts](./scripts.md) covers Script Editor CRUD, languages, line reads, logs, execution diagnostics, virtual-stack safety, wait expiry, and EDT-blocked startup wait expiry.
 - [ImageJ macros](./macros.md) covers macro function discovery, recorder mode switching and transfer, `.ijm` execution, dialogs, error diagnostics, and timeouts.
