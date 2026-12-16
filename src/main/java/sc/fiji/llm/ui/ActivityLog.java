@@ -45,7 +45,6 @@ import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import javax.swing.text.DefaultCaret;
 import javax.swing.text.html.HTMLEditorKit;
 import javax.swing.text.html.StyleSheet;
 
@@ -78,6 +77,7 @@ public class ActivityLog extends JPanel {
 	private final float detailsFontSize;
 	private boolean expanded = true;
 	private boolean finished;
+	private Runnable onCompletedExpand;
 
 	public ActivityLog(final float fontSize) {
 		super(new MigLayout("insets 0, wrap 1, hidemode 3, fillx", "[grow, fill]",
@@ -90,7 +90,12 @@ public class ActivityLog extends JPanel {
 		styleToggle(ChatMessagePanel.uiBackground());
 		toggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		toggle.setToolTipText("Show or hide what the assistant did");
-		toggle.addActionListener(e -> setExpanded(!expanded));
+		toggle.addActionListener(e -> {
+			if (finished && !expanded && onCompletedExpand != null) {
+				onCompletedExpand.run();
+			}
+			setExpanded(!expanded);
+		});
 		arrowsSupported = toggle.getFont().canDisplayUpTo(EXPANDED +
 			COLLAPSED) == -1;
 
@@ -212,6 +217,10 @@ public class ActivityLog extends JPanel {
 		setExpanded(false);
 	}
 
+	void setOnCompletedExpand(final Runnable onCompletedExpand) {
+		this.onCompletedExpand = onCompletedExpand;
+	}
+
 	/** @return a short summary, such as "Thoughts and 2 tool uses (12s)" */
 	String summary() {
 		final List<Step> steps = record.getSteps();
@@ -328,9 +337,6 @@ public class ActivityLog extends JPanel {
 		pane.setEditorKit(kit);
 		pane.setContentType("text/html");
 		applyDetailsStyles(kit.getStyleSheet());
-		// Note: never move the caret, so updates do not scroll the chat.
-		((DefaultCaret) pane.getCaret()).setUpdatePolicy(
-			DefaultCaret.NEVER_UPDATE);
 		return pane;
 	}
 

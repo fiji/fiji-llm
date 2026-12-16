@@ -48,7 +48,7 @@ architecture.
 - For live end-to-end verification, use the project verification skills generated with `/create-verification-skill` from [`uw-loci/agent-skills`](https://github.com/uw-loci/agent-skills):
   - `.agents/skills/verify-fiji-app/` when modifying Fiji AI Connect tools, services, Fiji Chat UI, local Ollama integration, or guides.
   - `.agents/skills/verify-fiji-mcp/` when modifying `fiji-mcp/` provisioning, bridge lifecycle, supervisor meta-tools, `.mcpb` packaging, or `DefaultMCPService` `/health` and `/shutdown` endpoints.
-  `/develop` prefers these `verify-*` skills for end-to-end verification, and `/maintain-verification-skill` audits and updates their feature maps as the repository changes. Add or update a feature file under those skills when a change affects behavior only a live Fiji session can verify; if an automated `*Test` or `*IT` can check it, write that automated test instead.
+  `/develop` prefers these `verify-*` skills for end-to-end verification, and `/maintain-verification-skill` audits and updates their feature maps as the repository changes. Add or update a feature file under those skills when a change affects behavior only a live Fiji session can verify; if an automated `*Test` or `*IT` can check it cleanly, write that automated test instead. For full `FijiAssistantChat` window workflows, verify via `.agents/skills/verify-fiji-app/features/fiji-chat-and-ollama.md` rather than writing stub-heavy `*IT` harnesses; keep automated tests for chat UI components headless in Tier 1 (`*Test`, such as `BottomScrollTrackerTest`, `ChatMessagePanelTest`, and `ActivityLogTest`).
 
 ## Writing agent tools
 - See tool guidance in `README.md`

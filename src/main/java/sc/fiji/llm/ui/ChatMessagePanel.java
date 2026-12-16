@@ -37,6 +37,7 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
@@ -62,6 +63,7 @@ import javax.swing.border.AbstractBorder;
 import javax.swing.event.HyperlinkEvent;
 import javax.swing.event.HyperlinkListener;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.DefaultCaret;
 import javax.swing.text.Document;
 import javax.swing.text.Element;
 import javax.swing.text.SimpleAttributeSet;
@@ -142,7 +144,25 @@ public class ChatMessagePanel extends JPanel {
 
 		@Override
 		public void updateUI() {
-			updateUIOnEdt(() -> super.updateUI());
+			updateUIOnEdt(() -> {
+				super.updateUI();
+				setCaret(new FocusOnlyScrollCaret());
+			});
+		}
+	}
+
+	private static final class FocusOnlyScrollCaret extends DefaultCaret {
+
+		FocusOnlyScrollCaret() {
+			setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
+		}
+
+		@Override
+		protected void adjustVisibility(final Rectangle nloc) {
+			final Component component = getComponent();
+			if (component != null && component.isFocusOwner()) {
+				super.adjustVisibility(nloc);
+			}
 		}
 	}
 
@@ -748,6 +768,10 @@ public class ChatMessagePanel extends JPanel {
 		});
 	}
 
+	void setOnCompletedActivityExpand(final Runnable listener) {
+		if (activityLog != null) activityLog.setOnCompletedExpand(listener);
+	}
+
 	private static void onEdt(final Runnable runnable) {
 		if (javax.swing.SwingUtilities.isEventDispatchThread()) runnable.run();
 		else javax.swing.SwingUtilities.invokeLater(runnable);
@@ -781,11 +805,6 @@ public class ChatMessagePanel extends JPanel {
 					.toString());
 				renderedHtml = safeHtml;
 				textPane.setText(renderedHtml);
-				// Try to move caret to end so view scrolls with content
-				try {
-					textPane.setCaretPosition(textPane.getDocument().getLength());
-				}
-				catch (Exception ignore) {}
 			}
 			catch (Exception ex) {
 				// If rendering fails for any reason, fall back to inserting plain text

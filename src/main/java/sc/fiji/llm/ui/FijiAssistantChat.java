@@ -70,7 +70,6 @@ import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
-import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
@@ -254,6 +253,7 @@ Be concise, patient, humble, and collaborative.
 	private final JFrame frame;
 	private final JPanel chatPanel;
 	private final JScrollPane chatScrollPane;
+	private final BottomScrollTracker chatScrollTracker;
 	private final JTextArea inputArea;
 	private final JButton sendStopButton;
 	private final JPanel contextTagsPanel;
@@ -449,6 +449,7 @@ Be concise, patient, humble, and collaborative.
 		chatScrollPane = new ChatMessagePanel.EdtScrollPane(chatPanel);
 		chatScrollPane.setPreferredSize(new Dimension(INITIAL_CHAT_WIDTH, 400));
 		chatScrollPane.getVerticalScrollBar().setUnitIncrement(16);
+		chatScrollTracker = new BottomScrollTracker(chatScrollPane);
 
 		// Context tags panel (shows active context items as removable tags)
 		// Create inner panel for tags that will wrap
@@ -871,7 +872,6 @@ Be concise, patient, humble, and collaborative.
 				final Conversation requestConversation = currentConversation;
 				final ChatMemory requestMemory = chatMemory;
 
-				final long[] lastScrollTime = {System.currentTimeMillis()};
 				// Build user message with context items as attributes
 				final List<Content> userContents = new ArrayList<>();
 				String requestText = mergedContextItems.isEmpty() ? userText :
@@ -958,15 +958,6 @@ Be concise, patient, humble, and collaborative.
 							}
 						} else {
 							SwingUtilities.invokeLater(() -> currentStreamingPanel.appendText(partialResponse.text()));
-							// Scroll to bottom periodically (every 200ms) to avoid excessive updates
-							final long now = System.currentTimeMillis();
-							if (now - lastScrollTime[0] > updateDelay) {
-								lastScrollTime[0] = now;
-								SwingUtilities.invokeLater(() -> {
-									final JScrollBar vertical = chatScrollPane.getVerticalScrollBar();
-									vertical.setValue(vertical.getMaximum());
-								});
-							}
 						}
 					})
 					.onCompleteResponse(response -> {
@@ -983,12 +974,7 @@ Be concise, patient, humble, and collaborative.
 							requestConversation.addMessage(text[0], response.aiMessage(),
 								activity[0]);
 
-							SwingUtilities.invokeLater(() -> {
-								final JScrollBar vertical = chatScrollPane
-									.getVerticalScrollBar();
-								vertical.setValue(vertical.getMaximum());
-								setSendMode();
-							});
+							SwingUtilities.invokeLater(this::setSendMode);
 						}
 						catch (Exception e) {
 							handleAssistantFailure(e,
@@ -1061,13 +1047,9 @@ Be concise, patient, humble, and collaborative.
 	private void removeChatBubble(ChatMessagePanel chatMessagePanel) {
 		chatMessagePanel.finishWorking();
 		SwingUtilities.invokeLater(() -> {
-				chatPanel.remove(chatMessagePanel);
-				chatPanel.revalidate();
-				chatPanel.repaint();
-				SwingUtilities.invokeLater(() -> {
-					JScrollBar vertical = chatScrollPane.getVerticalScrollBar();
-					vertical.setValue(vertical.getMaximum());
-				});
+			chatPanel.remove(chatMessagePanel);
+			chatPanel.revalidate();
+			chatPanel.repaint();
 		});
 	}
 
@@ -1351,6 +1333,11 @@ Be concise, patient, humble, and collaborative.
 	}
 
 	private void addMessagePanelToChat(final ChatMessagePanel messagePanel) {
+		messagePanel.setOnCompletedActivityExpand(() -> {
+			if (!isLastMessagePanel(messagePanel)) {
+				chatScrollTracker.pauseFollowing();
+			}
+		});
 
 		// Remove the glue and bottom spacer, add message, re-add glue and spacer to
 		// keep messages at bottom
@@ -1373,13 +1360,16 @@ Be concise, patient, humble, and collaborative.
 
 		chatPanel.revalidate();
 		chatPanel.repaint();
+		chatScrollTracker.followBottom();
+	}
 
-		// Scroll to bottom
-		SwingUtilities.invokeLater(() -> {
-			final javax.swing.JScrollBar vertical = chatScrollPane
-				.getVerticalScrollBar();
-			vertical.setValue(vertical.getMaximum());
-		});
+	private boolean isLastMessagePanel(final ChatMessagePanel messagePanel) {
+		for (int i = chatPanel.getComponentCount() - 1; i >= 0; i--) {
+			if (chatPanel.getComponent(i) instanceof ChatMessagePanel last) {
+				return last == messagePanel;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1391,32 +1381,9 @@ Be concise, patient, humble, and collaborative.
 			throw new IllegalStateException("Must be called on EDT");
 		}
 
-		// Create an empty assistant message panel
 		final ChatMessagePanel messagePanel = new ChatMessagePanel(
 			ChatMessagePanel.MessageType.ASSISTANT, "", CHAT_FONT_SIZE);
-
-		// Remove the glue and bottom spacer, add message, re-add glue and spacer to
-		// keep messages at bottom
-		final int componentCount = chatPanel.getComponentCount();
-		if (componentCount >= 2) {
-			final java.awt.Component glue = chatPanel.getComponent(0);
-			final java.awt.Component bottomSpacer = chatPanel.getComponent(
-				componentCount - 1);
-			chatPanel.remove(0); // Remove glue
-			chatPanel.remove(componentCount - 2); // Remove bottom spacer (index
-			// shifts after first removal)
-			chatPanel.add(messagePanel, "growx"); // Grow horizontally only
-			chatPanel.add(glue, "pushy, growy", 0); // Re-add glue at top (index 0)
-			chatPanel.add(bottomSpacer, "growx, height 8!"); // Re-add bottom spacer
-			// at end
-		}
-		else {
-			chatPanel.add(messagePanel, "growx");
-		}
-
-		chatPanel.revalidate();
-		chatPanel.repaint();
-
+		addMessagePanelToChat(messagePanel);
 		return messagePanel;
 	}
 
@@ -1912,6 +1879,7 @@ Be concise, patient, humble, and collaborative.
 		welcomePanel = null;
 		chatPanel.revalidate();
 		chatPanel.repaint();
+		chatScrollTracker.followBottom();
 	}
 
 	/**

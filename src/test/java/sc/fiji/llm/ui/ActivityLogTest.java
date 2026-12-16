@@ -114,6 +114,32 @@ public class ActivityLogTest {
 		});
 	}
 
+	@Test
+	public void testOnCompletedExpandFiresOnlyWhenExpandingCompletedLog()
+		throws Exception
+	{
+		final int[] calls = { 0 };
+		SwingUtilities.invokeAndWait(() -> {
+			final ActivityLog log = new ActivityLog(13f);
+			log.setOnCompletedExpand(() -> calls[0]++);
+			final JButton toggle = findChild(log, JButton.class);
+
+			log.appendThinking("Live thinking");
+			toggle.doClick();
+			toggle.doClick();
+			assertEquals(0, calls[0]);
+
+			log.finish(1);
+			assertEquals(0, calls[0]);
+
+			toggle.doClick();
+			assertEquals(1, calls[0]);
+
+			toggle.doClick();
+			assertEquals(1, calls[0]);
+		});
+	}
+
 	private static void flushEdt() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {});
 	}
