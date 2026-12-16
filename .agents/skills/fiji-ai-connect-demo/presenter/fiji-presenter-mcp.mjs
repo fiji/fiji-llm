@@ -18,13 +18,17 @@ export const SUPPORTED_PROTOCOL_VERSIONS = [
 ];
 
 export const MIN_WAIT_MS = 100;
-export const MAX_WAIT_MS = 5000;
+export const MAX_WAIT_MS = 30_000;
 export const MIN_GLIDE_MS = 150;
 export const MAX_GLIDE_MS = 2000;
-export const DEFAULT_GLIDE_MS = 550;
+export const DEFAULT_GLIDE_MS = 350;
 export const GLIDE_SETTLE_MS = 120;
+export const RING_FLASH_WAIT_MS = 380;
 export const MAX_CAPTION_LENGTH = 220;
 export const MAX_STEP_LENGTH = 32;
+export const DEFAULT_FIJI_MCP_URL = "http://127.0.0.1:9090/mcp";
+const FIJI_MCP_TIMEOUT_MS = 15_000;
+const INTERACT_ACTIONS = new Set(["click", "set_text", "set_checked", "select"]);
 
 export const TOOLS = [
   {
@@ -83,6 +87,71 @@ export const TOOLS = [
         },
       },
       required: ["x", "y"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "present_point_and_interact",
+    description:
+      "Use only during live demos or guided tours. Smoothly glide the OS cursor to screen coordinates, wait for the arrival ring pulse to finish, and then execute fiji_ui_control_interact on Fiji's localhost MCP server in one turn. On non-macOS platforms, skips the OS cursor overlay and executes the Fiji interaction directly.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        x: {
+          type: "number",
+          description: "Target screen X coordinate in logical pixels.",
+        },
+        y: {
+          type: "number",
+          description: "Target screen Y coordinate in logical pixels.",
+        },
+        duration_ms: {
+          type: "integer",
+          description: `Smooth cursor glide duration in milliseconds (${MIN_GLIDE_MS}-${MAX_GLIDE_MS}, default ${DEFAULT_GLIDE_MS}).`,
+        },
+        flash: {
+          type: "boolean",
+          description:
+            "When true (default), wait for the expanding arrival ring pulse before invoking Fiji.",
+        },
+        mcp_url: {
+          type: "string",
+          description: `Optional loopback Fiji MCP URL from fiji_app_status (default ${DEFAULT_FIJI_MCP_URL}).`,
+        },
+        window_title: {
+          type: "string",
+          description:
+            "Exact window title from fiji_ui_windows_read; pass an empty string for a blank-titled window.",
+        },
+        window_class_name: {
+          type: "string",
+          description:
+            "Exact window class name to filter matching windows, especially when the title is blank or duplicated.",
+        },
+        component_path: {
+          type: "string",
+          description:
+            "Exact component path from fiji_ui_controls_read for the target control.",
+        },
+        action: {
+          type: "string",
+          enum: ["click", "set_text", "set_checked", "select"],
+          description: "Interaction to perform: click, set_text, set_checked, or select.",
+        },
+        text: {
+          type: "string",
+          description: "Text to set; required only for set_text.",
+        },
+        checked: {
+          type: "boolean",
+          description: "Desired true/false state; required only for set_checked.",
+        },
+        index: {
+          type: "integer",
+          description: "Zero-based item or row index; required only for select.",
+        },
+      },
+      required: ["x", "y", "window_title", "component_path", "action"],
       additionalProperties: false,
     },
   },
@@ -182,6 +251,108 @@ function assertFiniteCoordinate(value, name) {
   return value;
 }
 
+export function validateLoopbackMcpUrl(rawUrl) {
+  if (rawUrl === undefined) {
+    return DEFAULT_FIJI_MCP_URL;
+  }
+  if (typeof rawUrl !== "string" || rawUrl.trim().length === 0) {
+    throw new Error("mcp_url must be a non-empty loopback http URL.");
+  }
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("mcp_url must be a valid loopback http URL.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  const isLoopback = host === "127.0.0.1" || host === "localhost";
+  const isMcpPath = parsed.pathname === "/mcp" || parsed.pathname.startsWith("/mcp/");
+  if (
+    parsed.protocol !== "http:" ||
+    !isLoopback ||
+    !isMcpPath ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    parsed.search !== "" ||
+    parsed.hash !== ""
+  ) {
+    throw new Error(
+      "mcp_url must target loopback http://127.0.0.1:<port>/mcp or http://localhost:<port>/mcp.",
+    );
+  }
+  return parsed.toString();
+}
+
+function validatePointArgs(args) {
+  const x = assertFiniteCoordinate(args.x, "x");
+  const y = assertFiniteCoordinate(args.y, "y");
+  const durationMs =
+    assertOptionalInt(args.duration_ms, "duration_ms", MIN_GLIDE_MS, MAX_GLIDE_MS) ??
+    DEFAULT_GLIDE_MS;
+  let flash = true;
+  if (args.flash !== undefined) {
+    if (typeof args.flash !== "boolean") {
+      throw new Error("flash must be a boolean.");
+    }
+    flash = args.flash;
+  }
+  return { x, y, durationMs, flash };
+}
+
+function validateInteractArgs(args) {
+  if (typeof args.window_title !== "string") {
+    throw new Error("window_title must be a string.");
+  }
+  if (args.window_class_name !== undefined && typeof args.window_class_name !== "string") {
+    throw new Error("window_class_name must be a string.");
+  }
+  if (typeof args.component_path !== "string" || args.component_path.length === 0) {
+    throw new Error("component_path must be a non-empty string.");
+  }
+  if (typeof args.action !== "string" || !INTERACT_ACTIONS.has(args.action)) {
+    throw new Error("action must be one of click, set_text, set_checked, or select.");
+  }
+
+  const interactArgs = {
+    window_title: args.window_title,
+    component_path: args.component_path,
+    action: args.action,
+  };
+  if (args.window_class_name !== undefined) {
+    interactArgs.window_class_name = args.window_class_name;
+  }
+
+  if (args.action === "set_text") {
+    if (typeof args.text !== "string") {
+      throw new Error("text is required and must be a string for set_text.");
+    }
+    interactArgs.text = args.text;
+  } else if (args.text !== undefined) {
+    throw new Error("text is only valid for set_text.");
+  }
+
+  if (args.action === "set_checked") {
+    if (typeof args.checked !== "boolean") {
+      throw new Error("checked is required and must be a boolean for set_checked.");
+    }
+    interactArgs.checked = args.checked;
+  } else if (args.checked !== undefined) {
+    throw new Error("checked is only valid for set_checked.");
+  }
+
+  if (args.action === "select") {
+    const index = assertOptionalInt(args.index, "index", 0, 2_147_483_647);
+    if (index === undefined) {
+      throw new Error("index is required and must be a non-negative integer for select.");
+    }
+    interactArgs.index = index;
+  } else if (args.index !== undefined) {
+    throw new Error("index is only valid for select.");
+  }
+
+  return interactArgs;
+}
+
 export function validateToolArgs(name, rawArgs) {
   const args = assertObject(rawArgs);
   switch (name) {
@@ -211,21 +382,14 @@ export function validateToolArgs(name, rawArgs) {
       }
       return { pid, stageWidth, raiseWindow, arrangeClient };
     }
-    case "present_point_to": {
-      const x = assertFiniteCoordinate(args.x, "x");
-      const y = assertFiniteCoordinate(args.y, "y");
-      const durationMs =
-        assertOptionalInt(args.duration_ms, "duration_ms", MIN_GLIDE_MS, MAX_GLIDE_MS) ??
-        DEFAULT_GLIDE_MS;
-      let flash = true;
-      if (args.flash !== undefined) {
-        if (typeof args.flash !== "boolean") {
-          throw new Error("flash must be a boolean.");
-        }
-        flash = args.flash;
-      }
-      return { x, y, durationMs, flash };
-    }
+    case "present_point_to":
+      return validatePointArgs(args);
+    case "present_point_and_interact":
+      return {
+        ...validatePointArgs(args),
+        mcpUrl: validateLoopbackMcpUrl(args.mcp_url),
+        interactArgs: validateInteractArgs(args),
+      };
     case "present_caption": {
       if (typeof args.text !== "string") {
         throw new Error("text is required and must be a string.");
@@ -338,6 +502,153 @@ export function defaultRunHammerspoon(luaExpr, options = {}) {
   });
 }
 
+export function parseMcpHttpBody(contentType, bodyText, expectedId) {
+  const isSse = typeof contentType === "string" && contentType.toLowerCase().includes("text/event-stream");
+  if (!isSse) {
+    return JSON.parse(bodyText);
+  }
+
+  let matched = null;
+  let lastParsed = null;
+  let dataLines = [];
+  const flushEvent = () => {
+    if (dataLines.length === 0) return;
+    const raw = dataLines.join("\n").trim();
+    dataLines = [];
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    lastParsed = parsed;
+    if (expectedId !== undefined && parsed && parsed.id === expectedId) {
+      matched = parsed;
+    }
+  };
+
+  for (const line of bodyText.split(/\r?\n/)) {
+    if (line.startsWith("data:")) {
+      dataLines.push(line.slice(5).trimStart());
+    } else if (line.trim() === "") {
+      flushEvent();
+    }
+  }
+  flushEvent();
+
+  const message = matched ?? lastParsed;
+  if (!message) {
+    throw new Error("Fiji MCP server returned an empty event stream.");
+  }
+  return message;
+}
+
+export function createFijiMcpClient(options = {}) {
+  const fetchFn = options.fetchFn ?? globalThis.fetch;
+  const sessions = new Map();
+  let nextId = 1;
+
+  const postJsonRpc = async (mcpUrl, payload, sessionId) => {
+    const headers = {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+    };
+    if (sessionId) {
+      headers["Mcp-Session-Id"] = sessionId;
+    }
+    return fetchFn(mcpUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(FIJI_MCP_TIMEOUT_MS),
+    });
+  };
+
+  const initializeSession = async (mcpUrl) => {
+    const initId = nextId++;
+    const initResp = await postJsonRpc(mcpUrl, {
+      jsonrpc: "2.0",
+      id: initId,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: SERVER_INFO,
+      },
+    });
+    const initBody = await initResp.text();
+    if (!initResp.ok) {
+      throw new Error(`Fiji MCP initialize failed (HTTP ${initResp.status}): ${initBody.trim()}`);
+    }
+    const initRpc = parseMcpHttpBody(initResp.headers.get("content-type"), initBody, initId);
+    if (initRpc.error) {
+      throw new Error(`Fiji MCP initialize error: ${initRpc.error.message ?? JSON.stringify(initRpc.error)}`);
+    }
+
+    const sessionId = initResp.headers.get("mcp-session-id") ?? null;
+    const notifResp = await postJsonRpc(
+      mcpUrl,
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      sessionId,
+    );
+    await notifResp.text();
+    sessions.set(mcpUrl, sessionId);
+    return sessionId;
+  };
+
+  const callTool = async (mcpUrl, toolName, toolArgs) => {
+    const hadCached = sessions.has(mcpUrl);
+    let sessionId = hadCached ? sessions.get(mcpUrl) : await initializeSession(mcpUrl);
+
+    const invoke = async (sid) => {
+      const id = nextId++;
+      const resp = await postJsonRpc(
+        mcpUrl,
+        {
+          jsonrpc: "2.0",
+          id,
+          method: "tools/call",
+          params: { name: toolName, arguments: toolArgs },
+        },
+        sid,
+      );
+      return { id, resp, body: await resp.text() };
+    };
+
+    let attempt = await invoke(sessionId);
+    if (hadCached && (attempt.resp.status === 400 || attempt.resp.status === 404)) {
+      sessions.delete(mcpUrl);
+      sessionId = await initializeSession(mcpUrl);
+      attempt = await invoke(sessionId);
+    }
+
+    if (!attempt.resp.ok) {
+      throw new Error(
+        `Fiji MCP ${toolName} failed (HTTP ${attempt.resp.status}): ${attempt.body.trim()}`,
+      );
+    }
+    const rpc = parseMcpHttpBody(
+      attempt.resp.headers.get("content-type"),
+      attempt.body,
+      attempt.id,
+    );
+    if (rpc.error) {
+      throw new Error(`Fiji MCP ${toolName} error: ${rpc.error.message ?? JSON.stringify(rpc.error)}`);
+    }
+    const result = rpc.result ?? {};
+    const firstText = result.content?.[0]?.text;
+    let payload = result;
+    if (typeof firstText === "string") {
+      try {
+        payload = JSON.parse(firstText);
+      } catch {
+        payload = { text: firstText };
+      }
+    }
+    return { payload, isError: result.isError === true };
+  };
+
+  return { callTool };
+}
+
+const defaultFijiMcpClient = createFijiMcpClient();
+
 function toToolResult(payload, isError) {
   return {
     content: [{ type: "text", text: JSON.stringify(payload) }],
@@ -349,6 +660,7 @@ export async function executeTool(name, rawArgs, deps = {}) {
   const waitFn = deps.waitFn ?? ((ms) => delay(ms));
   const platform = deps.platform ?? process.platform;
   const runHs = deps.runHammerspoon ?? defaultRunHammerspoon;
+  const callFijiTool = deps.callFijiTool ?? defaultFijiMcpClient.callTool;
 
   let validated;
   try {
@@ -362,6 +674,55 @@ export async function executeTool(name, rawArgs, deps = {}) {
     return toToolResult({ ok: true, waited_ms: validated.ms }, false);
   }
 
+  if (name === "present_point_and_interact") {
+    let pointerResult;
+    if (platform === "darwin") {
+      const luaExpr = encodeDispatchLua("point_to", {
+        x: validated.x,
+        y: validated.y,
+        durationMs: validated.durationMs,
+        flash: validated.flash,
+      });
+      pointerResult = await runHs(luaExpr);
+      if (!pointerResult || pointerResult.ok !== true) {
+        return toToolResult(
+          pointerResult ?? { ok: false, error: "No response from presenter." },
+          true,
+        );
+      }
+      await waitForPointCompletion(validated.durationMs, validated.flash, waitFn);
+    } else {
+      pointerResult = { ok: false, skipped: true, platform };
+    }
+
+    try {
+      const interaction = await callFijiTool(
+        validated.mcpUrl,
+        "fiji_ui_control_interact",
+        validated.interactArgs,
+      );
+      return toToolResult(
+        {
+          ok: !interaction.isError,
+          pointer: pointerResult,
+          interaction: interaction.payload,
+        },
+        interaction.isError,
+      );
+    } catch (err) {
+      return toToolResult(
+        {
+          ok: false,
+          pointer: pointerResult,
+          error: err instanceof Error ? err.message : String(err),
+          action:
+            "Confirm Fiji is running and pass mcp_url from fiji_app_status if Fiji uses a non-default port.",
+        },
+        true,
+      );
+    }
+  }
+
   if (platform !== "darwin") {
     return toToolResult(
       {
@@ -369,7 +730,7 @@ export async function executeTool(name, rawArgs, deps = {}) {
         platform,
         error: `${name} does not have an OS backend for ${platform} yet (currently macOS via presenter/macos/fiji-presenter.lua).`,
         action:
-          "Skip OS-overlay presenter calls on this platform; present_wait and all fiji-mcp demo steps work cross-platform.",
+          "Skip OS-overlay presenter calls on this platform; present_wait, present_point_and_interact (without overlay), and all fiji-mcp demo steps work cross-platform.",
       },
       true,
     );
@@ -393,6 +754,10 @@ export async function executeTool(name, rawArgs, deps = {}) {
 
 function waitForCursorGlide(durationMs, waitFn) {
   return waitFn(durationMs + GLIDE_SETTLE_MS);
+}
+
+function waitForPointCompletion(durationMs, flash, waitFn) {
+  return waitFn(durationMs + (flash ? RING_FLASH_WAIT_MS : GLIDE_SETTLE_MS));
 }
 
 export async function handleJsonRpcMessage(message, deps = {}) {
