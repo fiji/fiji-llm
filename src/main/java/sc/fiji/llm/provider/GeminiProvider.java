@@ -253,7 +253,7 @@ public class GeminiProvider extends AbstractHostedProvider {
 
 	@Override
 	public LocalDate getModelsDocumentationLastModified() {
-		return LocalDate.of(2026, 12, 16);
+		return LocalDate.of(2026, 12, 21);
 	}
 
 	@Override
