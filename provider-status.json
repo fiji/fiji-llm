@@ -301,6 +301,15 @@
           "gemini-embedding-2": {
             "lifecycle": "unknown"
           },
+          "gemini-helium": {
+            "lifecycle": "unknown"
+          },
+          "gemini-live-1": {
+            "lifecycle": "unknown"
+          },
+          "gemini-live-duplex-1": {
+            "lifecycle": "unknown"
+          },
           "gemini-nano-banana-2.1": {
             "lifecycle": "stable"
           },
@@ -345,21 +354,15 @@
           }
         }
       },
-      "changes": [
-        "models.gemini-helium added: {\"lifecycle\":\"unknown\"}",
-        "models.gemini-live-1 added: {\"lifecycle\":\"unknown\"}",
-        "models.gemini-live-duplex-1 added: {\"lifecycle\":\"unknown\"}"
-      ],
-      "changed_since_previous": true,
-      "models_review_required": true
+      "baseline_established": true
     },
     "api_key": {
       "url": "https://aistudio.google.com/api-keys",
       "status": 200,
-      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS-1793003493:1797682446302952"
+      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS471735793:1797868276435232"
     },
-    "models_documentation_last_modified": "2026-12-16",
-    "health": "review_required"
+    "models_documentation_last_modified": "2026-12-21",
+    "health": "healthy"
   },
   "ChatGPT": {
     "models_documentation": {
@@ -481,9 +484,7 @@
     "models_documentation_last_modified": "2026-11-09",
     "health": "healthy"
   },
-  "checked_at": "2026-12-19T12:14:07.848957446Z",
-  "status": "review_required",
-  "failures": [
-    "Gemini models documentation changed:\n- models.gemini-helium added: {\"lifecycle\":\"unknown\"}\n- models.gemini-live-1 added: {\"lifecycle\":\"unknown\"}\n- models.gemini-live-duplex-1 added: {\"lifecycle\":\"unknown\"}\nReview the extracted facts and update getModelsDocumentationLastModified()"
-  ]
+  "checked_at": "2026-12-21T15:51:17.369640779Z",
+  "status": "healthy",
+  "failures": []
 }
