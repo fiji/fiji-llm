@@ -353,13 +353,12 @@
             "lifecycle": "shut-down"
           }
         }
-      },
-      "baseline_established": true
+      }
     },
     "api_key": {
       "url": "https://aistudio.google.com/api-keys",
       "status": 200,
-      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS471735793:1797868276435232"
+      "final_url": "https://accounts.google.com/v3/signin/identifier?continue\u003dhttps://aistudio.google.com/api-keys\u0026followup\u003dhttps://aistudio.google.com/api-keys\u0026ltmpl\u003daistudio\u0026passive\u003d1209600\u0026flowName\u003dWebLiteSignIn\u0026flowEntry\u003dServiceLogin\u0026dsh\u003dS-1476348562:1797948385421110"
     },
     "models_documentation_last_modified": "2026-12-21",
     "health": "healthy"
@@ -441,14 +440,14 @@
           ],
           "Claude API ID": [
             "claude-fable-5-2",
-            "claude-opus-5-5",
-            "claude-sonnet-5-5",
+            "claude-opus-5-6",
+            "claude-sonnet-5-6",
             "claude-haiku-5-5"
           ],
           "Retirement": [
             "Not sooner than November 9, 2027",
-            "Not sooner than September 22, 2027",
-            "Not sooner than September 28, 2027",
+            "Not sooner than December 21, 2027",
+            "Not sooner than December 21, 2027",
             "Not sooner than October 7, 2027"
           ]
         }
@@ -474,7 +473,15 @@
             "Not sooner than October 7, 2027"
           ]
         }
-      }
+      },
+      "changes": [
+        "model_table.Claude API ID[1] changed from \"claude-opus-5-5\" to \"claude-opus-5-6\"",
+        "model_table.Claude API ID[2] changed from \"claude-sonnet-5-5\" to \"claude-sonnet-5-6\"",
+        "model_table.Retirement[1] changed from \"Not sooner than September 22, 2027\" to \"Not sooner than December 21, 2027\"",
+        "model_table.Retirement[2] changed from \"Not sooner than September 28, 2027\" to \"Not sooner than December 21, 2027\""
+      ],
+      "changed_since_previous": true,
+      "models_review_required": true
     },
     "api_key": {
       "url": "https://platform.claude.com/settings/keys",
@@ -482,9 +489,11 @@
       "final_url": "https://platform.claude.com/keys/api-keys"
     },
     "models_documentation_last_modified": "2026-11-09",
-    "health": "healthy"
+    "health": "review_required"
   },
-  "checked_at": "2026-12-21T15:51:17.369640779Z",
-  "status": "healthy",
-  "failures": []
+  "checked_at": "2026-12-22T14:06:26.321878397Z",
+  "status": "review_required",
+  "failures": [
+    "Claude models documentation changed:\n- model_table.Claude API ID[1] changed from \"claude-opus-5-5\" to \"claude-opus-5-6\"\n- model_table.Claude API ID[2] changed from \"claude-sonnet-5-5\" to \"claude-sonnet-5-6\"\n- model_table.Retirement[1] changed from \"Not sooner than September 22, 2027\" to \"Not sooner than December 21, 2027\"\n- model_table.Retirement[2] changed from \"Not sooner than September 28, 2027\" to \"Not sooner than December 21, 2027\"\nReview the extracted facts and update getModelsDocumentationLastModified()"
+  ]
 }
